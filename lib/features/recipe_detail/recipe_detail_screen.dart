@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,13 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/constants/api_config.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
-import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/utils/macrolab_link_builder.dart';
 import '../../core/utils/recipe_share_formatter.dart';
+import '../../core/widgets/gemini_key_onboarding_dialog.dart';
 import '../../core/widgets/platform_badge.dart';
 import '../../core/widgets/recipe_image.dart';
 import '../../core/widgets/region_badge.dart';
@@ -52,59 +55,50 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   bool _wasTranslatedInSession = false;
 
   bool _isAdapting = false;
+  bool _isAiBackendWaking = false;
+  Timer? _aiColdStartTimer;
   Recipe? _adaptedRecipe;
   DietTag? _adaptedDiet;
   String? _adaptationNote;
   DietTag? _infeasibleDiet;
   String? _infeasibleMessage;
 
+  @override
+  void dispose() {
+    _aiColdStartTimer?.cancel();
+    super.dispose();
+  }
+
+  void _startAiColdStartTimer() {
+    _aiColdStartTimer?.cancel();
+    _isAiBackendWaking = false;
+    _aiColdStartTimer = Timer(ApiConfig.coldStartNoticeDelay, () {
+      if (!mounted || (!_isTranslating && !_isAdapting)) return;
+      setState(() => _isAiBackendWaking = true);
+    });
+  }
+
+  void _stopAiColdStartTimer() {
+    _aiColdStartTimer?.cancel();
+    _aiColdStartTimer = null;
+  }
+
   bool _canShowTranslateButton(Recipe recipe) {
     if (_wasTranslatedInSession || _adaptedRecipe != null) return false;
     return recipe.id.startsWith('mealdb_') || recipe.id.startsWith('sp_');
   }
 
-  Future<void> _showMissingApiKeyDialog(String message) async {
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final l10n = dialogContext.l10n;
-        return AlertDialog(
-          icon: const Icon(Icons.vpn_key_outlined),
-          title: Text(l10n.byokDialogTitle),
-          content: Text(message),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(l10n.commonCancel),
-            ),
-            FilledButton.icon(
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-                context.go('/settings');
-              },
-              icon: const Icon(Icons.settings_outlined, size: 18),
-              label: Text(l10n.commonGoToSettings),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
   Future<void> _translateRecipe(Recipe recipe) async {
     if (_isTranslating) return;
 
-    final userApiKey = await ref
-        .read(geminiApiKeyProvider.notifier)
-        .ensureLoaded();
-    if (!mounted) return;
-    if (userApiKey == null || userApiKey.isEmpty) {
-      await _showMissingApiKeyDialog(context.l10n.byokMissingKeyMessage);
-      return;
-    }
+    final keyReady = await ensureGeminiApiKeyConfigured(context, ref);
+    if (!mounted || !keyReady) return;
 
-    setState(() => _isTranslating = true);
+    setState(() {
+      _isTranslating = true;
+      _isAiBackendWaking = false;
+    });
+    _startAiColdStartTimer();
 
     final baseUrl = ref.read(settingsProvider).importApiBaseUrl;
     final service = ref.read(recipeImportServiceProvider);
@@ -114,6 +108,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         baseUrl: baseUrl,
         recipe: recipe,
       );
+      _stopAiColdStartTimer();
       if (!mounted) return;
 
       ref.read(remoteRecipesCacheProvider.notifier).putAll([translated]);
@@ -126,6 +121,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
 
       setState(() {
         _isTranslating = false;
+        _isAiBackendWaking = false;
         _wasTranslatedInSession = true;
       });
 
@@ -139,31 +135,47 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
           ),
         );
     } on RecipeImportException catch (error) {
+      _stopAiColdStartTimer();
       if (!mounted) return;
-      setState(() => _isTranslating = false);
+      setState(() {
+        _isTranslating = false;
+        _isAiBackendWaking = false;
+      });
       if (error.isAuthError) {
-        await _showMissingApiKeyDialog(error.message);
+        final saved = await showGeminiKeyOnboardingDialog(
+          context,
+          isInvalidKey: error.kind == RecipeImportErrorKind.invalidApiKey,
+        );
+        if (saved && mounted) {
+          await _translateRecipe(recipe);
+        }
         return;
       }
+      final displayMessage =
+          error.kind.localizedMessage(context.l10n) ?? error.message;
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: const Duration(seconds: 3),
-            content: Text(error.message),
+            duration: const Duration(seconds: 4),
+            content: Text(displayMessage),
           ),
         );
     } catch (_) {
+      _stopAiColdStartTimer();
       if (!mounted) return;
-      setState(() => _isTranslating = false);
+      setState(() {
+        _isTranslating = false;
+        _isAiBackendWaking = false;
+      });
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: const Duration(seconds: 2),
-            content: Text(context.l10n.detailTranslateError),
+            duration: const Duration(seconds: 4),
+            content: Text(context.l10n.backendWakingOrUnavailable),
           ),
         );
     }
@@ -238,20 +250,16 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     required Recipe baseRecipe,
     required DietTag targetDiet,
   }) async {
-    final userApiKey = await ref
-        .read(geminiApiKeyProvider.notifier)
-        .ensureLoaded();
-    if (!mounted) return;
-    if (userApiKey == null || userApiKey.isEmpty) {
-      await _showMissingApiKeyDialog(context.l10n.byokMissingKeyMessage);
-      return;
-    }
+    final keyReady = await ensureGeminiApiKeyConfigured(context, ref);
+    if (!mounted || !keyReady) return;
 
     setState(() {
       _isAdapting = true;
+      _isAiBackendWaking = false;
       _infeasibleDiet = null;
       _infeasibleMessage = null;
     });
+    _startAiColdStartTimer();
 
     final settings = ref.read(settingsProvider);
     final baseUrl = settings.importApiBaseUrl;
@@ -265,6 +273,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         targetDiet: targetDiet,
         lang: lang,
       );
+      _stopAiColdStartTimer();
       if (!mounted) return;
 
       if (result.feasible && result.adaptedRecipe != null) {
@@ -272,6 +281,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         ref.read(remoteRecipesCacheProvider.notifier).putAll([adapted]);
         setState(() {
           _isAdapting = false;
+          _isAiBackendWaking = false;
           _adaptedRecipe = adapted;
           _adaptedDiet = targetDiet;
           _adaptationNote =
@@ -287,6 +297,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         final l10n = context.l10n;
         setState(() {
           _isAdapting = false;
+          _isAiBackendWaking = false;
           _infeasibleDiet = targetDiet;
           _infeasibleMessage = result.message.isNotEmpty
               ? result.message
@@ -294,31 +305,50 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         });
       }
     } on RecipeImportException catch (error) {
+      _stopAiColdStartTimer();
       if (!mounted) return;
-      setState(() => _isAdapting = false);
+      setState(() {
+        _isAdapting = false;
+        _isAiBackendWaking = false;
+      });
       if (error.isAuthError) {
-        await _showMissingApiKeyDialog(error.message);
+        final saved = await showGeminiKeyOnboardingDialog(
+          context,
+          isInvalidKey: error.kind == RecipeImportErrorKind.invalidApiKey,
+        );
+        if (saved && mounted) {
+          await _runRecipeAdaptation(
+            baseRecipe: baseRecipe,
+            targetDiet: targetDiet,
+          );
+        }
         return;
       }
+      final displayMessage =
+          error.kind.localizedMessage(context.l10n) ?? error.message;
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: const Duration(seconds: 3),
-            content: Text(error.message),
+            duration: const Duration(seconds: 4),
+            content: Text(displayMessage),
           ),
         );
     } catch (_) {
+      _stopAiColdStartTimer();
       if (!mounted) return;
-      setState(() => _isAdapting = false);
+      setState(() {
+        _isAdapting = false;
+        _isAiBackendWaking = false;
+      });
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: const Duration(seconds: 2),
-            content: Text(context.l10n.detailAdaptError),
+            duration: const Duration(seconds: 4),
+            content: Text(context.l10n.backendWakingOrUnavailable),
           ),
         );
     }
@@ -841,6 +871,40 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         ),
                     ],
                   ),
+                  if ((_isAdapting || _isTranslating) &&
+                      _isAiBackendWaking) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: colorScheme.tertiaryContainer.withValues(
+                          alpha: 0.7,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.hourglass_top_rounded,
+                            size: 18,
+                            color: colorScheme.onTertiaryContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.backendWakingHint,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onTertiaryContainer,
+                                fontWeight: FontWeight.w600,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (_adaptedRecipe != null && _adaptedDiet != null) ...[
                     const SizedBox(height: 14),
                     _AdaptedNoticeCard(

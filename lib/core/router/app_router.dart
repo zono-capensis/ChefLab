@@ -19,7 +19,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/explore',
     redirect: (context, state) {
-      if (state.uri.path == '/recipes') {
+      final path = state.uri.path;
+      if (path == '/recipes' ||
+          path == '/' ||
+          path.isEmpty ||
+          state.uri.host.toLowerCase() == 'recipes') {
         return '/explore';
       }
       return null;

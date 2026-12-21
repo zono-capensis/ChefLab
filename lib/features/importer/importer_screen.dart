@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
+import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/widgets/gemini_key_onboarding_dialog.dart';
 import '../../core/widgets/platform_badge.dart';
 import '../../core/widgets/recipe_image.dart';
+import 'data/recipe_import_service.dart';
 import 'importer_providers.dart';
 
 class ImporterScreen extends ConsumerStatefulWidget {
@@ -56,12 +59,40 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
     ref.read(importerProvider.notifier).updateUrl(text);
   }
 
+  Future<void> _startImportWithKeyGuard() async {
+    final notifier = ref.read(importerProvider.notifier);
+    final currentUrl = ref.read(importerProvider).url.trim();
+    if (currentUrl.isEmpty || SourcePlatform.detectFromUrl(currentUrl) == null) {
+      await notifier.importRecipe();
+      return;
+    }
+
+    final keyReady = await ensureGeminiApiKeyConfigured(context, ref);
+    if (!mounted || !keyReady) return;
+    await notifier.importRecipe();
+  }
+
+  Future<void> _openKeyOnboarding({
+    bool isInvalidKey = false,
+    bool retryImportOnSave = false,
+  }) async {
+    final saved = await showGeminiKeyOnboardingDialog(
+      context,
+      isInvalidKey: isInvalidKey,
+    );
+    if (!mounted || !saved) return;
+    if (retryImportOnSave) {
+      await ref.read(importerProvider.notifier).importRecipe();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final state = ref.watch(importerProvider);
+    final geminiKeyState = ref.watch(geminiApiKeyProvider);
     final serverUrl = ref.watch(
       settingsProvider.select((settings) => settings.importApiBaseUrl),
     );
@@ -154,6 +185,13 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
               ],
             ),
           ),
+          if (geminiKeyState.isLoaded && !geminiKeyState.hasKey) ...[
+            const SizedBox(height: 14),
+            _MissingGeminiKeyBanner(
+              onConfigureKey: () => _openKeyOnboarding(),
+              onOpenSettings: () => context.go('/settings'),
+            ),
+          ],
           if (state.receivedFromShare) ...[
             const SizedBox(height: 14),
             Container(
@@ -200,7 +238,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
               ref.read(importerProvider.notifier).updateUrl(value);
             },
             onSubmitted: (_) {
-              ref.read(importerProvider.notifier).importRecipe();
+              _startImportWithKeyGuard();
             },
             decoration: InputDecoration(
               hintText: 'https://www.youtube.com/watch?v=...',
@@ -251,10 +289,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: isLoading
-                      ? null
-                      : () =>
-                            ref.read(importerProvider.notifier).importRecipe(),
+                  onPressed: isLoading ? null : _startImportWithKeyGuard,
                   icon: isLoading
                       ? SizedBox(
                           width: 18,
@@ -312,9 +347,15 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
             const SizedBox(height: 12),
             _ImportErrorCard(
               message: state.errorMessage!,
+              errorKind: state.errorKind,
               isConnectionError: state.isConnectionError,
               isAuthError: state.isAuthError,
-              onRetry: () => ref.read(importerProvider.notifier).importRecipe(),
+              onRetry: _startImportWithKeyGuard,
+              onConfigureKey: () => _openKeyOnboarding(
+                isInvalidKey:
+                    state.errorKind == RecipeImportErrorKind.invalidApiKey,
+                retryImportOnSave: true,
+              ),
               onOpenSettings: () => context.go('/settings'),
             ),
           ],
@@ -323,6 +364,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
             _ExtractionProgressCard(
               activeStep: state.progressStep,
               platform: state.detectedPlatform,
+              isSlowBackendWait: state.isSlowBackendWait,
             ),
           ],
           if (state.status == ImportStatus.review &&
@@ -374,14 +416,96 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
   }
 }
 
+class _MissingGeminiKeyBanner extends StatelessWidget {
+  const _MissingGeminiKeyBanner({
+    required this.onConfigureKey,
+    required this.onOpenSettings,
+  });
+
+  final VoidCallback onConfigureKey;
+  final VoidCallback onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Card(
+      key: const Key('importer_no_key_banner'),
+      color: colorScheme.secondaryContainer.withValues(alpha: 0.65),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.vpn_key_outlined,
+                  size: 20,
+                  color: colorScheme.onSecondaryContainer,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.importerNoKeyBannerTitle,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.importerNoKeyBannerBody,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSecondaryContainer.withValues(alpha: 0.9),
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.icon(
+                  onPressed: onConfigureKey,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                  ),
+                  icon: const Icon(Icons.key_rounded, size: 18),
+                  label: Text(l10n.byokConfigureKeyBtn),
+                ),
+                TextButton.icon(
+                  onPressed: onOpenSettings,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                  ),
+                  icon: const Icon(Icons.settings_outlined, size: 18),
+                  label: Text(l10n.importerGoToSettings),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ExtractionProgressCard extends StatelessWidget {
   const _ExtractionProgressCard({
     required this.activeStep,
     this.platform,
+    this.isSlowBackendWait = false,
   });
 
   final ImportProgressStep activeStep;
   final SourcePlatform? platform;
+  final bool isSlowBackendWait;
 
   @override
   Widget build(BuildContext context) {
@@ -455,6 +579,37 @@ class _ExtractionProgressCard extends StatelessWidget {
                 ],
               ),
             ],
+            if (isSlowBackendWait) ...[
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: colorScheme.tertiaryContainer.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.hourglass_top_rounded,
+                      size: 18,
+                      color: colorScheme.onTertiaryContainer,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.backendWakingHint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onTertiaryContainer,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -465,16 +620,20 @@ class _ExtractionProgressCard extends StatelessWidget {
 class _ImportErrorCard extends StatelessWidget {
   const _ImportErrorCard({
     required this.message,
+    this.errorKind,
     required this.isConnectionError,
     required this.isAuthError,
     required this.onRetry,
+    required this.onConfigureKey,
     required this.onOpenSettings,
   });
 
   final String message;
+  final RecipeImportErrorKind? errorKind;
   final bool isConnectionError;
   final bool isAuthError;
   final VoidCallback onRetry;
+  final VoidCallback onConfigureKey;
   final VoidCallback onOpenSettings;
 
   @override
@@ -482,12 +641,10 @@ class _ImportErrorCard extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final displayMessage =
-        isAuthError &&
-            message ==
-                'Configura tu propia API key de Gemini en Ajustes para usar esta función.'
-        ? l10n.byokMissingKeyMessage
-        : message;
+    final displayMessage = errorKind?.localizedMessage(l10n) ?? message;
+    final isBackendDown =
+        isConnectionError ||
+        errorKind == RecipeImportErrorKind.serviceUnavailable;
 
     return Card(
       color: colorScheme.errorContainer.withValues(alpha: 0.6),
@@ -502,20 +659,37 @@ class _ImportErrorCard extends StatelessWidget {
                 Icon(
                   isAuthError
                       ? Icons.vpn_key_off_outlined
-                      : isConnectionError
-                      ? Icons.wifi_off_rounded
+                      : isBackendDown
+                      ? Icons.cloud_off_rounded
                       : Icons.error_outline_rounded,
                   color: colorScheme.onErrorContainer,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    displayMessage,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.onErrorContainer,
-                      fontWeight: FontWeight.w600,
-                      height: 1.35,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayMessage,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colorScheme.onErrorContainer,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                        ),
+                      ),
+                      if (isBackendDown) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          l10n.backendOfflineLocalFallbackNote,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onErrorContainer.withValues(
+                              alpha: 0.88,
+                            ),
+                            height: 1.35,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],
@@ -525,15 +699,24 @@ class _ImportErrorCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (isAuthError)
+                if (isAuthError) ...[
                   FilledButton.icon(
-                    onPressed: onOpenSettings,
+                    onPressed: onConfigureKey,
                     style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                    ),
+                    icon: const Icon(Icons.key_rounded, size: 18),
+                    label: Text(l10n.byokConfigureKeyBtn),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: onOpenSettings,
+                    style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 40),
                     ),
                     icon: const Icon(Icons.settings_outlined, size: 18),
                     label: Text(l10n.importerGoToSettings),
                   ),
+                ],
                 FilledButton.tonalIcon(
                   onPressed: onRetry,
                   style: FilledButton.styleFrom(
@@ -542,7 +725,7 @@ class _ImportErrorCard extends StatelessWidget {
                   icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: Text(l10n.exploreRetry),
                 ),
-                if (isConnectionError && !isAuthError)
+                if (isBackendDown && !isAuthError)
                   OutlinedButton.icon(
                     onPressed: onOpenSettings,
                     style: OutlinedButton.styleFrom(

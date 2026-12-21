@@ -1040,7 +1040,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsServerTestFail.
   ///
   /// In es, this message translates to:
-  /// **'No se pudo conectar a {url}/health'**
+  /// **'El servicio de IA en {url} no está disponible o está despertando, intenta en unos segundos.'**
   String settingsServerTestFail(String url);
 
   /// No description provided for @settingsSectionGeminiKey.
@@ -1168,6 +1168,138 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'API Key de Gemini requerida'**
   String get byokDialogTitle;
+
+  /// No description provided for @byokOnboardingTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Configura tu clave gratuita de Gemini'**
+  String get byokOnboardingTitle;
+
+  /// No description provided for @byokOnboardingUpdateTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Actualiza tu clave de Gemini'**
+  String get byokOnboardingUpdateTitle;
+
+  /// No description provided for @byokOnboardingSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Las funciones con IA (importar videos, generar, adaptar y traducir recetas) usan tu propia clave de Google AI Studio.'**
+  String get byokOnboardingSubtitle;
+
+  /// No description provided for @byokOnboardingInvalidNotice.
+  ///
+  /// In es, this message translates to:
+  /// **'La clave guardada no fue aceptada o venció. Pega una clave válida para continuar.'**
+  String get byokOnboardingInvalidNotice;
+
+  /// No description provided for @byokBenefitPrivacyTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Privacidad total'**
+  String get byokBenefitPrivacyTitle;
+
+  /// No description provided for @byokBenefitPrivacyBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu clave se guarda cifrada solo en este dispositivo y nunca se almacena en el servidor.'**
+  String get byokBenefitPrivacyBody;
+
+  /// No description provided for @byokBenefitFreeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Costo cero'**
+  String get byokBenefitFreeTitle;
+
+  /// No description provided for @byokBenefitFreeBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Crea una clave gratuita en Google AI Studio en menos de 1 minuto, sin costos ni límites compartidos.'**
+  String get byokBenefitFreeBody;
+
+  /// No description provided for @byokOfflineReassurance.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin clave puedes seguir consultando tus recetas locales, Mi despensa y enlaces desde FormLab.'**
+  String get byokOfflineReassurance;
+
+  /// No description provided for @byokOpenAiStudioBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Abrir Google AI Studio'**
+  String get byokOpenAiStudioBtn;
+
+  /// No description provided for @byokPasteKeyTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Pegar clave del portapapeles'**
+  String get byokPasteKeyTooltip;
+
+  /// No description provided for @byokSaveAndContinueBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar y continuar'**
+  String get byokSaveAndContinueBtn;
+
+  /// No description provided for @byokNotNowBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Ahora no'**
+  String get byokNotNowBtn;
+
+  /// No description provided for @byokEmptyKeyError.
+  ///
+  /// In es, this message translates to:
+  /// **'Pega tu clave de Gemini antes de guardar.'**
+  String get byokEmptyKeyError;
+
+  /// No description provided for @byokConfigureKeyBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Configurar API key'**
+  String get byokConfigureKeyBtn;
+
+  /// No description provided for @byokInvalidKeyMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu clave de Gemini no es válida o venció. Actualízala para seguir usando la IA.'**
+  String get byokInvalidKeyMessage;
+
+  /// No description provided for @importerNoKeyBannerTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Clave de Gemini no configurada'**
+  String get importerNoKeyBannerTitle;
+
+  /// No description provided for @importerNoKeyBannerBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Para importar recetas desde videos necesitas tu clave gratuita de Google AI Studio. Tus recetas locales funcionan sin clave.'**
+  String get importerNoKeyBannerBody;
+
+  /// No description provided for @backendWakingOrUnavailable.
+  ///
+  /// In es, this message translates to:
+  /// **'El servicio de IA no está disponible o está despertando, intenta en unos segundos.'**
+  String get backendWakingOrUnavailable;
+
+  /// No description provided for @backendWakingHint.
+  ///
+  /// In es, this message translates to:
+  /// **'El servicio de IA está despertando (puede tardar hasta 45 s la primera vez). Tus recetas locales siguen disponibles.'**
+  String get backendWakingHint;
+
+  /// No description provided for @backendOfflineLocalFallbackNote.
+  ///
+  /// In es, this message translates to:
+  /// **'Mientras tanto, tus recetas locales, guardadas y los enlaces de FormLab siguen disponibles.'**
+  String get backendOfflineLocalFallbackNote;
+
+  /// No description provided for @backendRateLimited.
+  ///
+  /// In es, this message translates to:
+  /// **'Se alcanzó temporalmente el límite de solicitudes de IA. Intenta en unos segundos.'**
+  String get backendRateLimited;
 
   /// No description provided for @detailNotFoundTitle.
   ///

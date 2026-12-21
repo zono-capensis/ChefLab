@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/api_config.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
@@ -38,8 +39,10 @@ class ImporterState {
     this.detectedPlatform,
     this.draftRecipe,
     this.errorMessage,
+    this.errorKind,
     this.isConnectionError = false,
     this.isAuthError = false,
+    this.isSlowBackendWait = false,
     this.receivedFromShare = false,
     this.savedNotice = false,
   });
@@ -50,8 +53,10 @@ class ImporterState {
   final SourcePlatform? detectedPlatform;
   final Recipe? draftRecipe;
   final String? errorMessage;
+  final RecipeImportErrorKind? errorKind;
   final bool isConnectionError;
   final bool isAuthError;
+  final bool isSlowBackendWait;
   final bool receivedFromShare;
   final bool savedNotice;
 
@@ -64,9 +69,11 @@ class ImporterState {
     Recipe? draftRecipe,
     bool clearDraft = false,
     String? errorMessage,
+    RecipeImportErrorKind? errorKind,
     bool clearError = false,
     bool? isConnectionError,
     bool? isAuthError,
+    bool? isSlowBackendWait,
     bool? receivedFromShare,
     bool? savedNotice,
   }) {
@@ -79,8 +86,10 @@ class ImporterState {
           : (detectedPlatform ?? this.detectedPlatform),
       draftRecipe: clearDraft ? null : (draftRecipe ?? this.draftRecipe),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      errorKind: clearError ? null : (errorKind ?? this.errorKind),
       isConnectionError: isConnectionError ?? this.isConnectionError,
       isAuthError: isAuthError ?? this.isAuthError,
+      isSlowBackendWait: isSlowBackendWait ?? this.isSlowBackendWait,
       receivedFromShare: receivedFromShare ?? this.receivedFromShare,
       savedNotice: savedNotice ?? this.savedNotice,
     );
@@ -90,6 +99,7 @@ class ImporterState {
 class ImporterNotifier extends Notifier<ImporterState> {
   Timer? _step2Timer;
   Timer? _step3Timer;
+  Timer? _coldStartTimer;
   int _activeRequestId = 0;
   bool _disposed = false;
 
@@ -173,8 +183,10 @@ class ImporterNotifier extends Notifier<ImporterState> {
       state = state.copyWith(
         status: ImportStatus.error,
         errorMessage: RecipeImportService.missingApiKeyMessage,
+        errorKind: RecipeImportErrorKind.missingApiKey,
         isConnectionError: false,
         isAuthError: true,
+        isSlowBackendWait: false,
       );
       return;
     }
@@ -190,6 +202,7 @@ class ImporterNotifier extends Notifier<ImporterState> {
       clearDraft: true,
       isConnectionError: false,
       isAuthError: false,
+      isSlowBackendWait: false,
       savedNotice: false,
     );
 
@@ -211,6 +224,15 @@ class ImporterNotifier extends Notifier<ImporterState> {
       state = state.copyWith(progressStep: ImportProgressStep.parsingWithAi);
     });
 
+    _coldStartTimer = Timer(ApiConfig.coldStartNoticeDelay, () {
+      if (_disposed ||
+          requestId != _activeRequestId ||
+          state.status != ImportStatus.loading) {
+        return;
+      }
+      state = state.copyWith(isSlowBackendWait: true);
+    });
+
     final baseUrl = ref.read(settingsProvider).importApiBaseUrl;
     final service = ref.read(recipeImportServiceProvider);
 
@@ -230,6 +252,7 @@ class ImporterNotifier extends Notifier<ImporterState> {
         draftRecipe: extracted,
         clearError: true,
         isConnectionError: false,
+        isSlowBackendWait: false,
       );
     } on RecipeImportException catch (error) {
       if (_disposed || requestId != _activeRequestId) return;
@@ -237,18 +260,21 @@ class ImporterNotifier extends Notifier<ImporterState> {
       state = state.copyWith(
         status: ImportStatus.error,
         errorMessage: error.message,
-        isConnectionError: error.isConnectionError,
+        errorKind: error.kind,
+        isConnectionError: error.isServiceUnavailable,
         isAuthError: error.isAuthError,
+        isSlowBackendWait: false,
       );
     } catch (_) {
       if (_disposed || requestId != _activeRequestId) return;
       _cancelProgressTimers();
       state = state.copyWith(
         status: ImportStatus.error,
-        errorMessage:
-            'Ocurrió un error inesperado al importar la receta. Inténtalo nuevamente.',
-        isConnectionError: false,
+        errorMessage: RecipeImportService.serviceUnavailableMessage,
+        errorKind: RecipeImportErrorKind.serviceUnavailable,
+        isConnectionError: true,
         isAuthError: false,
+        isSlowBackendWait: false,
       );
     }
   }
@@ -285,6 +311,8 @@ class ImporterNotifier extends Notifier<ImporterState> {
     _step2Timer = null;
     _step3Timer?.cancel();
     _step3Timer = null;
+    _coldStartTimer?.cancel();
+    _coldStartTimer = null;
   }
 }
 

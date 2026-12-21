@@ -1,4 +1,4 @@
-/// Runtime and compile-time configuration for ChefIA's RecipeMe extraction backend.
+/// Runtime and compile-time configuration for ChefLab's FastAPI backend.
 abstract final class ApiConfig {
   /// Default backend URL in production (Render).
   ///
@@ -16,6 +16,9 @@ abstract final class ApiConfig {
   static const Duration aiReceiveTimeout = Duration(seconds: 75);
   static const Duration extractReceiveTimeout = Duration(seconds: 90);
   static const Duration healthTimeout = Duration(seconds: 60);
+
+  /// Delay after which the UI surfaces a reassuring cold-start notice while Render wakes up.
+  static const Duration coldStartNoticeDelay = Duration(seconds: 6);
 
   /// Trims whitespace and removes trailing slashes for consistent endpoint composition.
   static String normalizeBaseUrl(String rawUrl) {

@@ -562,10 +562,27 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      // Attempt to import without a saved Gemini key -> shows prompt with "Ir a Ajustes".
+      // Attempt to import without a saved Gemini key -> shows friendly BYOK onboarding dialog
+      // instead of a raw 401 error, and Importer also offers "Ir a Ajustes".
       await tester.tap(find.text('Importar'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.byKey(const Key('importer_no_key_banner')), findsOneWidget);
+
+      final importerScrollable = find
+          .descendant(
+            of: find.byType(ImporterScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+
+      await tester.scrollUntilVisible(
+        find.byIcon(Icons.download_for_offline_outlined),
+        150,
+        scrollable: importerScrollable,
+      );
+      await tester.pump();
 
       await tester.enterText(
         find
@@ -585,10 +602,17 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      expect(
-        find.text(RecipeImportService.missingApiKeyMessage),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('byok_onboarding_dialog')), findsOneWidget);
+      expect(find.text('Configura tu clave gratuita de Gemini'), findsOneWidget);
+      expect(find.text('Abrir Google AI Studio'), findsOneWidget);
+
+      // Dismiss onboarding dialog and jump to Settings via the non-blocking banner.
+      await tester.tap(find.text('Ahora no'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      await tester.drag(importerScrollable, const Offset(0, 400));
+      await tester.pump();
       await tester.ensureVisible(find.text('Ir a Ajustes'));
       await tester.pump();
       await tester.tap(find.text('Ir a Ajustes'));

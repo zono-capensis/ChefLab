@@ -18,12 +18,14 @@ A mobile recipe management and meal planning app built with **Flutter**, focused
 
 ---
 
-## Bring Your Own Key (BYOK) — Required
+## Bring Your Own Key (BYOK) & Offline-First Behavior
 
-**ChefLab does not ship with a shared Gemini API key on the backend.** To use AI-powered features (generating recipes, adapting diets, translating recipes, or importing from social videos), each user must provide their own free key from **Google AI Studio** ([aistudio.google.com](https://aistudio.google.com)) in **Settings → Gemini API Key**:
+**ChefLab does not ship with a shared Gemini API key on the backend.** AI-powered features (generating recipes, adapting diets, translating recipes, and importing from social videos) require your own free personal key from **Google AI Studio** ([aistudio.google.com/apikey](https://aistudio.google.com/apikey)):
 
+- **Guided In-App Onboarding (No Raw `401` Errors):** Before issuing any AI request, ChefLab detects if a Gemini API key is missing and opens a friendly setup dialog explaining why it is needed (full privacy & zero cost), with a direct **Open Google AI Studio** button and an inline field to paste and save the key. Once saved, the requested action continues automatically. You can also manage, test, or delete your key at any time in **Settings → Gemini API Key**.
 - **Device-Only Secure Storage:** Your API key is stored locally on your device using `flutter_secure_storage` (Android Keystore / iOS Keychain).
-- **Per-Request Header, Never Stored Server-Side:** The app attaches your key via the `X-Gemini-Api-Key` HTTP header on every AI request. The backend requires this header on all Gemini endpoints (returning `401 Unauthorized` if missing) and never writes it to files, caches, or logs.
+- **Per-Request Header, Never Stored Server-Side:** The app attaches your key via the `X-Gemini-Api-Key` HTTP header on every AI request. The backend requires this header on all Gemini endpoints and never writes it to files, caches, or logs.
+- **Full Degraded / No-Key Mode:** ChefLab remains fully usable **without an API key** and **even when the Render backend is sleeping or offline**. You can browse the bundled Latam/Colombian catalog and local recipes, save/manage recipes in **My Recipes**, use **My Pantry**, **Cooking Mode**, **Shopping List**, nutrition/unit scaling, log meals to **MacroLab**, and receive incoming **`cheflab://recipes`** deep links from **FormLab** with zero backend dependency.
 
 ---
 
@@ -47,7 +49,7 @@ The backend lives in [`backend/`](backend/) and is deployed on **Render**:
 
 ### Production Notes & Environment Variables
 
-- **Free-Tier Cold Start:** On Render's free tier, the first request after an idle period may take **~30–50 seconds** while the service wakes up. The Flutter client uses 60–90 s HTTP timeouts to accommodate cold starts.
+- **Free-Tier Cold Start & Resilience:** On Render's free tier, the first request after an idle period may take **~30–50 seconds** while the service wakes up. The Flutter client uses 60–90 s HTTP timeouts, displays a reassuring *"AI service is waking up"* notice if a request takes more than a few seconds, and maps timeouts, connection failures, and HTTP `502/503/504` responses to a clear retryable status message while keeping all local/offline features accessible.
 - **Automatic Production URL:** In release builds (and when upgrading from older local configurations), ChefLab automatically replaces any saved private/local IP with `https://chefia-iodb.onrender.com`. You can still override the URL in **Settings** for local debugging or tap **Reset** to return to production.
 - **Required Render Environment Variables:**
   - `UNSPLASH_ACCESS_KEY` *(required for automatic recipe photos)* — Unsplash Developers Access Key.

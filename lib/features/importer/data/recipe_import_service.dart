@@ -3,22 +3,41 @@ import 'package:dio/dio.dart';
 import '../../../core/constants/api_config.dart';
 import '../../../core/models/models.dart';
 
-/// User-facing Spanish exception raised during recipe extraction from the backend.
+/// Categorized failure reasons for ChefLab backend AI requests so the UI
+/// can display localized, actionable guidance instead of raw HTTP status codes.
+enum RecipeImportErrorKind {
+  missingApiKey,
+  invalidApiKey,
+  serviceUnavailable,
+  unsupportedUrl,
+  noRecipeFound,
+  rateLimited,
+  unknown,
+}
+
+/// User-facing exception raised during recipe extraction/AI calls to the backend.
 class RecipeImportException implements Exception {
   const RecipeImportException(
     this.message, {
     this.statusCode,
     this.isConnectionError = false,
     this.isAuthError = false,
+    this.kind = RecipeImportErrorKind.unknown,
   });
 
   final String message;
   final int? statusCode;
   final bool isConnectionError;
   final bool isAuthError;
+  final RecipeImportErrorKind kind;
+
+  bool get isServiceUnavailable =>
+      kind == RecipeImportErrorKind.serviceUnavailable || isConnectionError;
+
+  bool get isMissingApiKey => kind == RecipeImportErrorKind.missingApiKey;
 
   @override
-  String toString() => 'RecipeImportException($statusCode): $message';
+  String toString() => 'RecipeImportException($statusCode, $kind): $message';
 }
 
 /// Result returned by `POST /adapt` indicating whether a recipe can be culinarily adapted.
@@ -71,13 +90,33 @@ class RecipeImportService {
   static const String geminiApiKeyHeader = 'X-Gemini-Api-Key';
   static const String missingApiKeyMessage =
       'Configura tu propia API key de Gemini en Ajustes para usar esta función.';
+  static const String serviceUnavailableMessage =
+      'El servicio de IA no está disponible o está despertando, intenta en unos segundos.';
 
   final Dio _dio;
   final String? Function()? _readGeminiApiKey;
 
-  Map<String, dynamic>? _buildAuthHeaders({String? overrideApiKey}) {
+  /// Builds auth headers for Gemini endpoints. When a key provider was injected
+  /// (normal app runtime) and no key is configured, fails fast before issuing an
+  /// HTTP request so users never hit a raw `401 Unauthorized` error.
+  Map<String, dynamic>? _buildAuthHeaders({
+    String? overrideApiKey,
+    bool requireConfiguredKey = true,
+  }) {
+    final hasExplicitOverride = overrideApiKey != null;
     final resolved = (overrideApiKey ?? _readGeminiApiKey?.call() ?? '').trim();
-    if (resolved.isEmpty) return null;
+    if (resolved.isEmpty) {
+      if (requireConfiguredKey &&
+          !hasExplicitOverride &&
+          _readGeminiApiKey != null) {
+        throw const RecipeImportException(
+          missingApiKeyMessage,
+          isAuthError: true,
+          kind: RecipeImportErrorKind.missingApiKey,
+        );
+      }
+      return null;
+    }
     return {geminiApiKeyHeader: resolved};
   }
 
@@ -332,9 +371,10 @@ class RecipeImportService {
 
     if (isConnectionFailure) {
       return RecipeImportException(
-        'No se pudo conectar al servidor ($normalizedBaseUrl). '
-        'Si el servidor estaba en reposo puede tardar unos segundos en despertar; inténtalo de nuevo o revisa la URL en Ajustes.',
+        '$serviceUnavailableMessage '
+        'No se pudo conectar al servidor ($normalizedBaseUrl).',
         isConnectionError: true,
+        kind: RecipeImportErrorKind.serviceUnavailable,
       );
     }
 
@@ -342,11 +382,15 @@ class RecipeImportService {
     final backendDetail = _extractBackendDetail(error.response?.data);
 
     if (statusCode == 401 || statusCode == 403) {
+      final isRawAuthText =
+          backendDetail == null || _looksLikeRawAuthError(backendDetail);
       return RecipeImportException(
-        backendDetail ??
-            'Tu API key de Gemini no es válida o no está configurada ($statusCode). Revísala en Ajustes.',
+        isRawAuthText
+            ? 'Tu API key de Gemini no es válida o no está configurada. Revísala en Ajustes.'
+            : backendDetail,
         statusCode: statusCode,
         isAuthError: true,
+        kind: RecipeImportErrorKind.invalidApiKey,
       );
     }
 
@@ -355,6 +399,7 @@ class RecipeImportService {
         backendDetail ??
             'URL no soportada. Ingresa un enlace válido de YouTube, Instagram, TikTok o Facebook.',
         statusCode: 400,
+        kind: RecipeImportErrorKind.unsupportedUrl,
       );
     }
 
@@ -363,14 +408,42 @@ class RecipeImportService {
         backendDetail ??
             'El video no contiene una receta de cocina clara o no es accesible públicamente.',
         statusCode: 422,
+        kind: RecipeImportErrorKind.noRecipeFound,
+      );
+    }
+
+    if (statusCode == 429) {
+      return RecipeImportException(
+        backendDetail ??
+            'Se alcanzó temporalmente el límite de solicitudes de IA. Intenta en unos segundos.',
+        statusCode: 429,
+        kind: RecipeImportErrorKind.rateLimited,
+      );
+    }
+
+    if (statusCode != null && statusCode >= 500) {
+      return RecipeImportException(
+        serviceUnavailableMessage,
+        statusCode: statusCode,
+        isConnectionError: true,
+        kind: RecipeImportErrorKind.serviceUnavailable,
       );
     }
 
     return RecipeImportException(
-      backendDetail ??
-          'El servidor de extracción devolvió un error (${statusCode ?? 'desconocido'}). Inténtalo más tarde.',
+      backendDetail ?? serviceUnavailableMessage,
       statusCode: statusCode,
+      kind: RecipeImportErrorKind.unknown,
     );
+  }
+
+  static bool _looksLikeRawAuthError(String text) {
+    final lower = text.trim().toLowerCase();
+    return lower == 'unauthorized' ||
+        lower == '401 unauthorized' ||
+        lower == 'forbidden' ||
+        lower.startsWith('missing x-gemini-api-key') ||
+        lower.startsWith('invalid x-gemini-api-key');
   }
 
   static String? _extractBackendDetail(dynamic responseData) {

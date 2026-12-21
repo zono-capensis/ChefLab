@@ -6,7 +6,9 @@ import '../../core/data/mock_recipes.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/recipes_provider.dart';
+import '../../core/widgets/gemini_key_onboarding_dialog.dart';
 import '../../core/widgets/recipe_card.dart';
+import '../importer/data/recipe_import_service.dart';
 import '../pantry/pantry_provider.dart';
 import 'explore_providers.dart';
 
@@ -58,11 +60,44 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         );
       return;
     }
+
+    final keyReady = await ensureGeminiApiKeyConfigured(context, ref);
+    if (!mounted || !keyReady) return;
+
     final generated = await ref
         .read(exploreRemoteProvider.notifier)
         .generateRecipeForQuery(trimmed);
-    if (!mounted || generated == null) return;
-    context.push('/recipe/${generated.id}');
+    if (!mounted) return;
+    if (generated != null) {
+      context.push('/recipe/${generated.id}');
+      return;
+    }
+
+    final latestRemote = ref.read(exploreRemoteProvider);
+    if (latestRemote.generateErrorKind == RecipeImportErrorKind.invalidApiKey) {
+      final updatedKey = await showGeminiKeyOnboardingDialog(
+        context,
+        isInvalidKey: true,
+      );
+      if (!mounted || !updatedKey) return;
+      final retried = await ref
+          .read(exploreRemoteProvider.notifier)
+          .generateRecipeForQuery(trimmed);
+      if (!mounted || retried == null) return;
+      context.push('/recipe/${retried.id}');
+    }
+  }
+
+  Future<void> _configureKeyAndGenerate(String query) async {
+    final isInvalid =
+        ref.read(exploreRemoteProvider).generateErrorKind ==
+        RecipeImportErrorKind.invalidApiKey;
+    final saved = await showGeminiKeyOnboardingDialog(
+      context,
+      isInvalidKey: isInvalid,
+    );
+    if (!mounted || !saved) return;
+    await _generateWithAi(query);
   }
 
   void _toggleSaveWithFeedback(Recipe recipe, bool wasSaved) {
@@ -451,26 +486,58 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
+                      if (remoteState.isGeneratingAi &&
+                          remoteState.isGeneratingSlow) ...[
+                        const SizedBox(height: 12),
+                        _BackendWakingHintPill(text: l10n.backendWakingHint),
+                      ],
                       if (remoteState.generateError != null) ...[
                         const SizedBox(height: 12),
                         Text(
-                          remoteState.isGenerateAuthError &&
-                                  remoteState.generateError ==
-                                      'Configura tu propia API key de Gemini en Ajustes para usar esta función.'
-                              ? l10n.byokMissingKeyMessage
-                              : remoteState.generateError!,
+                          remoteState.generateErrorKind?.localizedMessage(
+                                l10n,
+                              ) ??
+                              remoteState.generateError!,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.error,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
+                        if (remoteState.generateErrorKind ==
+                            RecipeImportErrorKind.serviceUnavailable) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.backendOfflineLocalFallbackNote,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                         if (remoteState.isGenerateAuthError) ...[
                           const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            onPressed: () => context.go('/settings'),
-                            icon: const Icon(Icons.vpn_key_outlined, size: 18),
-                            label: Text(l10n.importerGoToSettings),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.tonalIcon(
+                                onPressed: () => _configureKeyAndGenerate(
+                                  filter.query.trim(),
+                                ),
+                                icon: const Icon(Icons.key_rounded, size: 18),
+                                label: Text(l10n.byokConfigureKeyBtn),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () => context.go('/settings'),
+                                icon: const Icon(
+                                  Icons.settings_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(l10n.importerGoToSettings),
+                              ),
+                            ],
                           ),
                         ],
                       ],
@@ -627,9 +694,13 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 child: _GenerateRecipeFooterCard(
                   query: filter.query.trim(),
                   isGenerating: remoteState.isGeneratingAi,
+                  isGeneratingSlow: remoteState.isGeneratingSlow,
                   errorMessage: remoteState.generateError,
+                  errorKind: remoteState.generateErrorKind,
                   isAuthError: remoteState.isGenerateAuthError,
                   onGenerate: () => _generateWithAi(filter.query.trim()),
+                  onConfigureKey: () =>
+                      _configureKeyAndGenerate(filter.query.trim()),
                   onOpenSettings: () => context.go('/settings'),
                 ),
               ),
@@ -726,17 +797,23 @@ class _GenerateRecipeFooterCard extends StatelessWidget {
   const _GenerateRecipeFooterCard({
     required this.query,
     required this.isGenerating,
+    this.isGeneratingSlow = false,
     required this.errorMessage,
+    this.errorKind,
     required this.isAuthError,
     required this.onGenerate,
+    required this.onConfigureKey,
     required this.onOpenSettings,
   });
 
   final String query;
   final bool isGenerating;
+  final bool isGeneratingSlow;
   final String? errorMessage;
+  final RecipeImportErrorKind? errorKind;
   final bool isAuthError;
   final VoidCallback onGenerate;
+  final VoidCallback onConfigureKey;
   final VoidCallback onOpenSettings;
 
   @override
@@ -744,6 +821,7 @@ class _GenerateRecipeFooterCard extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final displayError = errorKind?.localizedMessage(l10n) ?? errorMessage;
 
     return Card(
       color: colorScheme.primaryContainer.withValues(alpha: 0.42),
@@ -785,25 +863,45 @@ class _GenerateRecipeFooterCard extends StatelessWidget {
                 ),
               ],
             ),
-            if (errorMessage != null) ...[
+            if (isGenerating && isGeneratingSlow) ...[
+              const SizedBox(height: 10),
+              _BackendWakingHintPill(text: l10n.backendWakingHint),
+            ],
+            if (displayError != null) ...[
               const SizedBox(height: 10),
               Text(
-                isAuthError &&
-                        errorMessage ==
-                            'Configura tu propia API key de Gemini en Ajustes para usar esta función.'
-                    ? l10n.byokMissingKeyMessage
-                    : errorMessage!,
+                displayError,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.error,
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              if (errorKind == RecipeImportErrorKind.serviceUnavailable) ...[
+                const SizedBox(height: 4),
+                Text(
+                  l10n.backendOfflineLocalFallbackNote,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
               if (isAuthError) ...[
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: onOpenSettings,
-                  icon: const Icon(Icons.vpn_key_outlined, size: 18),
-                  label: Text(l10n.importerGoToSettings),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: onConfigureKey,
+                      icon: const Icon(Icons.key_rounded, size: 18),
+                      label: Text(l10n.byokConfigureKeyBtn),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: onOpenSettings,
+                      icon: const Icon(Icons.settings_outlined, size: 18),
+                      label: Text(l10n.importerGoToSettings),
+                    ),
+                  ],
                 ),
               ],
             ],
@@ -828,6 +926,46 @@ class _GenerateRecipeFooterCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BackendWakingHintPill extends StatelessWidget {
+  const _BackendWakingHintPill({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: colorScheme.tertiaryContainer.withValues(alpha: 0.7),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.hourglass_top_rounded,
+            size: 18,
+            color: colorScheme.onTertiaryContainer,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colorScheme.onTertiaryContainer,
+                fontWeight: FontWeight.w600,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

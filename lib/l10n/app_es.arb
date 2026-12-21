@@ -288,7 +288,7 @@
       "url": { "type": "String" }
     }
   },
-  "settingsServerTestFail": "No se pudo conectar a {url}/health",
+  "settingsServerTestFail": "El servicio de IA en {url} no está disponible o está despertando, intenta en unos segundos.",
   "@settingsServerTestFail": {
     "placeholders": {
       "url": { "type": "String" }
@@ -316,6 +316,28 @@
 
   "byokMissingKeyMessage": "Configura tu propia API key de Gemini en Ajustes para usar esta función.",
   "byokDialogTitle": "API Key de Gemini requerida",
+  "byokOnboardingTitle": "Configura tu clave gratuita de Gemini",
+  "byokOnboardingUpdateTitle": "Actualiza tu clave de Gemini",
+  "byokOnboardingSubtitle": "Las funciones con IA (importar videos, generar, adaptar y traducir recetas) usan tu propia clave de Google AI Studio.",
+  "byokOnboardingInvalidNotice": "La clave guardada no fue aceptada o venció. Pega una clave válida para continuar.",
+  "byokBenefitPrivacyTitle": "Privacidad total",
+  "byokBenefitPrivacyBody": "Tu clave se guarda cifrada solo en este dispositivo y nunca se almacena en el servidor.",
+  "byokBenefitFreeTitle": "Costo cero",
+  "byokBenefitFreeBody": "Crea una clave gratuita en Google AI Studio en menos de 1 minuto, sin costos ni límites compartidos.",
+  "byokOfflineReassurance": "Sin clave puedes seguir consultando tus recetas locales, Mi despensa y enlaces desde FormLab.",
+  "byokOpenAiStudioBtn": "Abrir Google AI Studio",
+  "byokPasteKeyTooltip": "Pegar clave del portapapeles",
+  "byokSaveAndContinueBtn": "Guardar y continuar",
+  "byokNotNowBtn": "Ahora no",
+  "byokEmptyKeyError": "Pega tu clave de Gemini antes de guardar.",
+  "byokConfigureKeyBtn": "Configurar API key",
+  "byokInvalidKeyMessage": "Tu clave de Gemini no es válida o venció. Actualízala para seguir usando la IA.",
+  "importerNoKeyBannerTitle": "Clave de Gemini no configurada",
+  "importerNoKeyBannerBody": "Para importar recetas desde videos necesitas tu clave gratuita de Google AI Studio. Tus recetas locales funcionan sin clave.",
+  "backendWakingOrUnavailable": "El servicio de IA no está disponible o está despertando, intenta en unos segundos.",
+  "backendWakingHint": "El servicio de IA está despertando (puede tardar hasta 45 s la primera vez). Tus recetas locales siguen disponibles.",
+  "backendOfflineLocalFallbackNote": "Mientras tanto, tus recetas locales, guardadas y los enlaces de FormLab siguen disponibles.",
+  "backendRateLimited": "Se alcanzó temporalmente el límite de solicitudes de IA. Intenta en unos segundos.",
 
   "detailNotFoundTitle": "Receta no encontrada",
   "detailNotFoundBody": "Esta receta ya no está disponible.",

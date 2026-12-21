@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/api_config.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
@@ -164,7 +165,9 @@ class ExploreRemoteState {
     this.isNetworkError = false,
     this.hasFetchedOnce = false,
     this.isGeneratingAi = false,
+    this.isGeneratingSlow = false,
     this.generateError,
+    this.generateErrorKind,
     this.isGenerateAuthError = false,
   });
 
@@ -174,7 +177,9 @@ class ExploreRemoteState {
   final bool isNetworkError;
   final bool hasFetchedOnce;
   final bool isGeneratingAi;
+  final bool isGeneratingSlow;
   final String? generateError;
+  final RecipeImportErrorKind? generateErrorKind;
   final bool isGenerateAuthError;
 
   ExploreRemoteState copyWith({
@@ -185,7 +190,9 @@ class ExploreRemoteState {
     bool? isNetworkError,
     bool? hasFetchedOnce,
     bool? isGeneratingAi,
+    bool? isGeneratingSlow,
     String? generateError,
+    RecipeImportErrorKind? generateErrorKind,
     bool clearGenerateError = false,
     bool? isGenerateAuthError,
   }) {
@@ -196,9 +203,13 @@ class ExploreRemoteState {
       isNetworkError: isNetworkError ?? this.isNetworkError,
       hasFetchedOnce: hasFetchedOnce ?? this.hasFetchedOnce,
       isGeneratingAi: isGeneratingAi ?? this.isGeneratingAi,
+      isGeneratingSlow: isGeneratingSlow ?? this.isGeneratingSlow,
       generateError: clearGenerateError
           ? null
           : (generateError ?? this.generateError),
+      generateErrorKind: clearGenerateError
+          ? null
+          : (generateErrorKind ?? this.generateErrorKind),
       isGenerateAuthError: clearGenerateError
           ? false
           : (isGenerateAuthError ?? this.isGenerateAuthError),
@@ -210,6 +221,7 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
   static const Duration searchDebounceDuration = Duration(milliseconds: 500);
 
   Timer? _debounceTimer;
+  Timer? _generateColdStartTimer;
   int _activeRequestId = 0;
   bool _disposed = false;
 
@@ -219,6 +231,7 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
     ref.onDispose(() {
       _disposed = true;
       _debounceTimer?.cancel();
+      _generateColdStartTimer?.cancel();
     });
     return const ExploreRemoteState();
   }
@@ -314,16 +327,25 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
     if (userApiKey == null || userApiKey.isEmpty) {
       state = state.copyWith(
         isGeneratingAi: false,
+        isGeneratingSlow: false,
         generateError: RecipeImportService.missingApiKeyMessage,
+        generateErrorKind: RecipeImportErrorKind.missingApiKey,
         isGenerateAuthError: true,
       );
       return null;
     }
 
+    _generateColdStartTimer?.cancel();
     state = state.copyWith(
       isGeneratingAi: true,
+      isGeneratingSlow: false,
       clearGenerateError: true,
     );
+
+    _generateColdStartTimer = Timer(ApiConfig.coldStartNoticeDelay, () {
+      if (_disposed || !state.isGeneratingAi) return;
+      state = state.copyWith(isGeneratingSlow: true);
+    });
 
     final settings = ref.read(settingsProvider);
     final baseUrl = settings.importApiBaseUrl;
@@ -338,6 +360,7 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
         pantryIngredients: pantryItems,
         lang: lang,
       );
+      _generateColdStartTimer?.cancel();
       if (_disposed) return null;
 
       ref.read(remoteRecipesCacheProvider.notifier).putAll([generated]);
@@ -347,23 +370,29 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
       state = state.copyWith(
         recipes: List<Recipe>.unmodifiable([generated, ...withoutDup]),
         isGeneratingAi: false,
+        isGeneratingSlow: false,
         clearGenerateError: true,
       );
       return generated;
     } on RecipeImportException catch (error) {
+      _generateColdStartTimer?.cancel();
       if (_disposed) return null;
       state = state.copyWith(
         isGeneratingAi: false,
+        isGeneratingSlow: false,
         generateError: error.message,
+        generateErrorKind: error.kind,
         isGenerateAuthError: error.isAuthError,
       );
       return null;
     } catch (_) {
+      _generateColdStartTimer?.cancel();
       if (_disposed) return null;
       state = state.copyWith(
         isGeneratingAi: false,
-        generateError:
-            'No pudimos generar la receta con ChefLab en este momento. Verifica tu servidor en Ajustes.',
+        isGeneratingSlow: false,
+        generateError: RecipeImportService.serviceUnavailableMessage,
+        generateErrorKind: RecipeImportErrorKind.serviceUnavailable,
         isGenerateAuthError: false,
       );
       return null;

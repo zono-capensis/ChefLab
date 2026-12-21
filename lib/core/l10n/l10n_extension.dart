@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/importer/data/recipe_import_service.dart';
 import '../../features/importer/importer_providers.dart';
 import '../../features/pantry/pantry_catalog.dart';
 import '../../l10n/generated/app_localizations.dart';
@@ -62,6 +63,16 @@ extension LocalizedPantryCategory on PantryCategory {
     'grasas_salsas' => l10n.pantryCatFatsSauces,
     'basicos_especias' => l10n.pantryCatBasicsSpices,
     _ => title,
+  };
+}
+
+extension LocalizedImportErrorKind on RecipeImportErrorKind {
+  String? localizedMessage(AppLocalizations l10n) => switch (this) {
+    RecipeImportErrorKind.missingApiKey => l10n.byokMissingKeyMessage,
+    RecipeImportErrorKind.invalidApiKey => l10n.byokInvalidKeyMessage,
+    RecipeImportErrorKind.serviceUnavailable => l10n.backendWakingOrUnavailable,
+    RecipeImportErrorKind.rateLimited => l10n.backendRateLimited,
+    _ => null,
   };
 }
 

@@ -546,7 +546,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsServerTestFail(String url) {
-    return 'Could not connect to $url/health';
+    return 'The AI service at $url is unavailable or waking up, please try again in a few seconds.';
   }
 
   @override
@@ -619,6 +619,83 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get byokDialogTitle => 'Gemini API Key required';
+
+  @override
+  String get byokOnboardingTitle => 'Set up your free Gemini key';
+
+  @override
+  String get byokOnboardingUpdateTitle => 'Update your Gemini key';
+
+  @override
+  String get byokOnboardingSubtitle =>
+      'AI features (video import, recipe generation, diet adaptation, and translation) use your personal Google AI Studio key.';
+
+  @override
+  String get byokOnboardingInvalidNotice =>
+      'Your saved key was rejected or expired. Paste a valid key to continue.';
+
+  @override
+  String get byokBenefitPrivacyTitle => 'Full privacy';
+
+  @override
+  String get byokBenefitPrivacyBody =>
+      'Your key is stored encrypted on this device only and is never stored on the server.';
+
+  @override
+  String get byokBenefitFreeTitle => 'Zero cost';
+
+  @override
+  String get byokBenefitFreeBody =>
+      'Create a free key in Google AI Studio in under a minute, with no cost or shared rate limits.';
+
+  @override
+  String get byokOfflineReassurance =>
+      'Without a key, you can still browse local recipes, My Pantry, and FormLab links.';
+
+  @override
+  String get byokOpenAiStudioBtn => 'Open Google AI Studio';
+
+  @override
+  String get byokPasteKeyTooltip => 'Paste key from clipboard';
+
+  @override
+  String get byokSaveAndContinueBtn => 'Save & continue';
+
+  @override
+  String get byokNotNowBtn => 'Not now';
+
+  @override
+  String get byokEmptyKeyError => 'Paste your Gemini key before saving.';
+
+  @override
+  String get byokConfigureKeyBtn => 'Set up API key';
+
+  @override
+  String get byokInvalidKeyMessage =>
+      'Your Gemini API key is invalid or expired. Update it to keep using AI features.';
+
+  @override
+  String get importerNoKeyBannerTitle => 'Gemini key not configured';
+
+  @override
+  String get importerNoKeyBannerBody =>
+      'Video import requires your free Google AI Studio key. Your local and saved recipes work without a key.';
+
+  @override
+  String get backendWakingOrUnavailable =>
+      'The AI service is unavailable or waking up, please try again in a few seconds.';
+
+  @override
+  String get backendWakingHint =>
+      'The AI service is waking up (the first request can take up to 45 s). Your local recipes remain available.';
+
+  @override
+  String get backendOfflineLocalFallbackNote =>
+      'Meanwhile, your local recipes, saved recipes, and FormLab links remain available.';
+
+  @override
+  String get backendRateLimited =>
+      'AI request limit temporarily reached. Please try again in a few seconds.';
 
   @override
   String get detailNotFoundTitle => 'Recipe not found';

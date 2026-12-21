@@ -550,7 +550,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String settingsServerTestFail(String url) {
-    return 'No se pudo conectar a $url/health';
+    return 'El servicio de IA en $url no está disponible o está despertando, intenta en unos segundos.';
   }
 
   @override
@@ -624,6 +624,83 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get byokDialogTitle => 'API Key de Gemini requerida';
+
+  @override
+  String get byokOnboardingTitle => 'Configura tu clave gratuita de Gemini';
+
+  @override
+  String get byokOnboardingUpdateTitle => 'Actualiza tu clave de Gemini';
+
+  @override
+  String get byokOnboardingSubtitle =>
+      'Las funciones con IA (importar videos, generar, adaptar y traducir recetas) usan tu propia clave de Google AI Studio.';
+
+  @override
+  String get byokOnboardingInvalidNotice =>
+      'La clave guardada no fue aceptada o venció. Pega una clave válida para continuar.';
+
+  @override
+  String get byokBenefitPrivacyTitle => 'Privacidad total';
+
+  @override
+  String get byokBenefitPrivacyBody =>
+      'Tu clave se guarda cifrada solo en este dispositivo y nunca se almacena en el servidor.';
+
+  @override
+  String get byokBenefitFreeTitle => 'Costo cero';
+
+  @override
+  String get byokBenefitFreeBody =>
+      'Crea una clave gratuita en Google AI Studio en menos de 1 minuto, sin costos ni límites compartidos.';
+
+  @override
+  String get byokOfflineReassurance =>
+      'Sin clave puedes seguir consultando tus recetas locales, Mi despensa y enlaces desde FormLab.';
+
+  @override
+  String get byokOpenAiStudioBtn => 'Abrir Google AI Studio';
+
+  @override
+  String get byokPasteKeyTooltip => 'Pegar clave del portapapeles';
+
+  @override
+  String get byokSaveAndContinueBtn => 'Guardar y continuar';
+
+  @override
+  String get byokNotNowBtn => 'Ahora no';
+
+  @override
+  String get byokEmptyKeyError => 'Pega tu clave de Gemini antes de guardar.';
+
+  @override
+  String get byokConfigureKeyBtn => 'Configurar API key';
+
+  @override
+  String get byokInvalidKeyMessage =>
+      'Tu clave de Gemini no es válida o venció. Actualízala para seguir usando la IA.';
+
+  @override
+  String get importerNoKeyBannerTitle => 'Clave de Gemini no configurada';
+
+  @override
+  String get importerNoKeyBannerBody =>
+      'Para importar recetas desde videos necesitas tu clave gratuita de Google AI Studio. Tus recetas locales funcionan sin clave.';
+
+  @override
+  String get backendWakingOrUnavailable =>
+      'El servicio de IA no está disponible o está despertando, intenta en unos segundos.';
+
+  @override
+  String get backendWakingHint =>
+      'El servicio de IA está despertando (puede tardar hasta 45 s la primera vez). Tus recetas locales siguen disponibles.';
+
+  @override
+  String get backendOfflineLocalFallbackNote =>
+      'Mientras tanto, tus recetas locales, guardadas y los enlaces de FormLab siguen disponibles.';
+
+  @override
+  String get backendRateLimited =>
+      'Se alcanzó temporalmente el límite de solicitudes de IA. Intenta en unos segundos.';
 
   @override
   String get detailNotFoundTitle => 'Receta no encontrada';
