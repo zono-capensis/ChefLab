@@ -1,0 +1,9 @@
+# Copy this file to `android/key.properties` and replace the values with your real keystore credentials.
+# Never commit `android/key.properties` or any `.jks`/`.keystore` file to version control.
+#
+# `storeFile` can be an absolute path (recommended, stored outside this repository)
+# or a path relative to `android/app/` (for example: `cheflab-upload-keystore.jks`).
+storePassword=
+keyPassword=
+keyAlias=
+storeFile=

@@ -123,6 +123,35 @@ By default, the app points to `https://chefia-iodb.onrender.com`. To target a lo
 flutter run --dart-define=IMPORT_API_BASE_URL=http://10.0.2.2:8000
 ```
 
-### 3. Automatic Deployment on Render
+### 3. Android Release Signing & Build
+
+ChefLab reads Android release signing credentials from `android/key.properties` (ignored by Git along with `*.jks` and `*.keystore`). If `android/key.properties` is not present locally, Gradle automatically falls back to `debug` signing so local builds keep working.
+
+1. **Generate an upload keystore** (store it outside the repository and keep a secure backup):
+
+   ```bash
+   keytool -genkey -v -keystore ~/cheflab-upload-keystore.jks \
+     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+
+2. **Create `android/key.properties`** from [`android/key.properties.example`](android/key.properties.example):
+
+   ```bash
+   cp android/key.properties.example android/key.properties
+   ```
+
+   Then fill in `storePassword`, `keyPassword`, `keyAlias` (e.g. `upload`), and `storeFile` (e.g. `/home/<user>/cheflab-upload-keystore.jks`).
+
+3. **Build signed release artifacts:**
+
+   ```bash
+   # Android App Bundle (Google Play)
+   flutter build appbundle --release
+
+   # Universal APK (direct installation/distribution)
+   flutter build apk --release
+   ```
+
+### 4. Automatic Deployment on Render
 
 The repository includes [`render.yaml`](render.yaml) and [`backend/Procfile`](backend/Procfile). Every push to **`main`** automatically triggers a fresh backend deployment on **Render**.
