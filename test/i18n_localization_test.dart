@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:chef_ia/core/models/models.dart';
-import 'package:chef_ia/core/services/local_storage_service.dart';
-import 'package:chef_ia/features/explore/data/recipe_search_repository.dart';
-import 'package:chef_ia/features/explore/explore_providers.dart';
-import 'package:chef_ia/features/importer/data/recipe_import_service.dart';
-import 'package:chef_ia/features/settings/settings_screen.dart';
-import 'package:chef_ia/main.dart';
+import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/local_storage_service.dart';
+import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
+import 'package:cheflab/features/explore/explore_providers.dart';
+import 'package:cheflab/features/importer/data/recipe_import_service.dart';
+import 'package:cheflab/features/settings/settings_screen.dart';
+import 'package:cheflab/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

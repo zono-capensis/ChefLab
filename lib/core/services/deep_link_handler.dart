@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/diet_tag.dart';
 
-/// Parsed payload from a FormLab deep link targeting ChefIA recipes:
-/// `chefia://recipes?filter=high_protein&post_workout=true&kcal_burned=350`
+/// Parsed payload from a FormLab deep link targeting ChefLab recipes:
+/// `cheflab://recipes?filter=high_protein&post_workout=true&kcal_burned=350`
 class FormLabRecipesDeepLink {
   const FormLabRecipesDeepLink({
     this.filter,
@@ -19,7 +19,7 @@ class FormLabRecipesDeepLink {
   final bool postWorkout;
   final int? kcalBurned;
 
-  /// Maps incoming `filter` values (such as `high_protein`) to ChefIA's [DietTag] key.
+  /// Maps incoming `filter` values (such as `high_protein`) to ChefLab's [DietTag] key.
   String? get resolvedDietTagKey {
     final normalized = filter?.trim().toLowerCase();
     if (normalized == null || normalized.isEmpty) return null;
@@ -43,7 +43,7 @@ class FormLabRecipesDeepLink {
 }
 
 /// Listens to cold-start (`getInitialLink`) and warm (`uriLinkStream`) deep links
-/// matching `chefia://recipes?...` sent from FormLab.
+/// matching `cheflab://recipes?...` sent from FormLab.
 class DeepLinkHandler {
   DeepLinkHandler({
     AppLinks? appLinks,
@@ -53,7 +53,7 @@ class DeepLinkHandler {
        _loadInitialLink = initialLinkLoader,
        _provideUriStream = uriStreamProvider;
 
-  static const String expectedScheme = 'chefia';
+  static const String expectedScheme = 'cheflab';
   static const String expectedHost = 'recipes';
 
   final AppLinks? _injectedAppLinks;
@@ -64,7 +64,7 @@ class DeepLinkHandler {
   bool _initialized = false;
   Uri? _lastHandledInitialUri;
 
-  /// Parses [uri] into a [FormLabRecipesDeepLink] if it matches `chefia://recipes`.
+  /// Parses [uri] into a [FormLabRecipesDeepLink] if it matches `cheflab://recipes`.
   /// Returns `null` for any other scheme or host.
   static FormLabRecipesDeepLink? parseUri(Uri uri) {
     if (uri.scheme.toLowerCase() != expectedScheme ||

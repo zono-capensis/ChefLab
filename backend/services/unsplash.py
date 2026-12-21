@@ -13,7 +13,7 @@ from pathlib import Path
 
 _UNSPLASH_SEARCH_URL = "https://api.unsplash.com/search/photos"
 _UTM_PARAMS = {
-    "utm_source": "ChefIA",
+    "utm_source": "ChefLab",
     "utm_medium": "referral",
 }
 DEFAULT_UNSPLASH_CACHE_PATH = (
@@ -42,7 +42,7 @@ def _normalize_query_key(query: str) -> str:
 def _append_utm_referral(raw_url: str) -> str:
     cleaned = raw_url.strip()
     if not cleaned:
-        return "https://unsplash.com/?utm_source=ChefIA&utm_medium=referral"
+        return "https://unsplash.com/?utm_source=ChefLab&utm_medium=referral"
     parsed = urllib.parse.urlparse(cleaned)
     query_dict = dict(urllib.parse.parse_qsl(parsed.query, keep_blank_values=True))
     query_dict.update(_UTM_PARAMS)
@@ -132,7 +132,7 @@ def _trigger_download_location(
             headers={
                 "Authorization": f"Client-ID {access_key}",
                 "Accept-Version": "v1",
-                "User-Agent": "ChefIA/1.0",
+                "User-Agent": "ChefLab/1.0",
             },
             method="GET",
         )
@@ -180,7 +180,7 @@ def fetch_unsplash_photo(
         headers={
             "Authorization": f"Client-ID {key}",
             "Accept-Version": "v1",
-            "User-Agent": "ChefIA/1.0",
+            "User-Agent": "ChefLab/1.0",
         },
         method="GET",
     )

@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
 
-import 'package:chef_ia/core/models/models.dart';
-import 'package:chef_ia/features/explore/data/latam_recipe_catalog.dart';
-import 'package:chef_ia/features/explore/data/recipe_search_repository.dart';
-import 'package:chef_ia/features/explore/data/remote_recipe_repository.dart';
-import 'package:chef_ia/features/explore/explore_providers.dart';
-import 'package:chef_ia/features/splash/app_bootstrap.dart';
+import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/features/explore/data/latam_recipe_catalog.dart';
+import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
+import 'package:cheflab/features/explore/data/remote_recipe_repository.dart';
+import 'package:cheflab/features/explore/explore_providers.dart';
+import 'package:cheflab/features/splash/app_bootstrap.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -315,7 +315,7 @@ void main() {
 
         // Immediately shows animated splash on frame 0 without blocking main().
         expect(find.byType(ChefIaSplashView), findsOneWidget);
-        expect(find.text('ChefIA'), findsOneWidget);
+        expect(find.text('ChefLab'), findsOneWidget);
         expect(find.text('Tu cocina inteligente'), findsOneWidget);
 
         // After bootstrap completes, smoothly transitions into Explorar.

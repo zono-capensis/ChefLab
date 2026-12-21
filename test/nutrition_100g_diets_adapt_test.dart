@@ -1,14 +1,14 @@
 import 'dart:convert';
 
-import 'package:chef_ia/core/models/models.dart';
-import 'package:chef_ia/core/services/local_storage_service.dart';
-import 'package:chef_ia/core/services/secure_storage_service.dart';
-import 'package:chef_ia/features/explore/data/recipe_search_repository.dart';
-import 'package:chef_ia/features/explore/explore_providers.dart';
-import 'package:chef_ia/features/importer/data/recipe_import_service.dart';
-import 'package:chef_ia/features/importer/importer_providers.dart';
-import 'package:chef_ia/features/recipe_detail/recipe_detail_screen.dart';
-import 'package:chef_ia/main.dart';
+import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/local_storage_service.dart';
+import 'package:cheflab/core/services/secure_storage_service.dart';
+import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
+import 'package:cheflab/features/explore/explore_providers.dart';
+import 'package:cheflab/features/importer/data/recipe_import_service.dart';
+import 'package:cheflab/features/importer/importer_providers.dart';
+import 'package:cheflab/features/recipe_detail/recipe_detail_screen.dart';
+import 'package:cheflab/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

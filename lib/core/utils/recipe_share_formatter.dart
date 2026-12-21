@@ -37,7 +37,7 @@ String formatRecipeForSharing({
   }
 
   buffer.writeln();
-  buffer.write('Compartido desde ChefIA');
+  buffer.write('Compartido desde ChefLab');
 
   return buffer.toString();
 }

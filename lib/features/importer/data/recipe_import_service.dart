@@ -48,7 +48,7 @@ class RecipeAdaptationResult {
   }
 }
 
-/// Client for ChefIA's FastAPI RecipeMe backend (`POST /extract`, `/translate`, `/generate`, `/adapt`).
+/// Client for ChefLab's FastAPI RecipeMe backend (`POST /extract`, `/translate`, `/generate`, `/adapt`).
 class RecipeImportService {
   RecipeImportService({
     Dio? dio,
@@ -199,7 +199,7 @@ class RecipeImportService {
       final generated = Recipe.fromJson(data);
       if (generated.id.isEmpty || generated.title.isEmpty) {
         throw const RecipeImportException(
-          'No pudimos leer la receta generada por ChefIA.',
+          'No pudimos leer la receta generada por ChefLab.',
         );
       }
       return generated;

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Origin platform of a recipe in ChefIA.
+/// Origin platform of a recipe in ChefLab.
 enum SourcePlatform {
   api,
   youtube,
@@ -10,7 +10,7 @@ enum SourcePlatform {
   manual;
 
   String get label => switch (this) {
-    SourcePlatform.api => 'Recetario ChefIA',
+    SourcePlatform.api => 'Recetario ChefLab',
     SourcePlatform.youtube => 'YouTube',
     SourcePlatform.tiktok => 'TikTok',
     SourcePlatform.instagram => 'Instagram',
@@ -19,7 +19,7 @@ enum SourcePlatform {
   };
 
   String get shortLabel => switch (this) {
-    SourcePlatform.api => 'ChefIA',
+    SourcePlatform.api => 'ChefLab',
     SourcePlatform.youtube => 'YouTube',
     SourcePlatform.tiktok => 'TikTok',
     SourcePlatform.instagram => 'Instagram',

@@ -1,18 +1,18 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:chef_ia/core/data/mock_recipes.dart';
-import 'package:chef_ia/core/models/models.dart';
-import 'package:chef_ia/core/services/local_storage_service.dart';
-import 'package:chef_ia/core/services/secure_storage_service.dart';
-import 'package:chef_ia/core/utils/recipe_share_formatter.dart';
-import 'package:chef_ia/features/explore/data/recipe_search_repository.dart';
-import 'package:chef_ia/features/explore/data/remote_recipe_repository.dart';
-import 'package:chef_ia/features/explore/explore_providers.dart';
-import 'package:chef_ia/features/importer/data/recipe_import_service.dart';
-import 'package:chef_ia/features/importer/importer_providers.dart';
-import 'package:chef_ia/features/recipe_detail/recipe_detail_screen.dart';
-import 'package:chef_ia/main.dart';
+import 'package:cheflab/core/data/mock_recipes.dart';
+import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/local_storage_service.dart';
+import 'package:cheflab/core/services/secure_storage_service.dart';
+import 'package:cheflab/core/utils/recipe_share_formatter.dart';
+import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
+import 'package:cheflab/features/explore/data/remote_recipe_repository.dart';
+import 'package:cheflab/features/explore/explore_providers.dart';
+import 'package:cheflab/features/importer/data/recipe_import_service.dart';
+import 'package:cheflab/features/importer/importer_providers.dart';
+import 'package:cheflab/features/recipe_detail/recipe_detail_screen.dart';
+import 'package:cheflab/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,7 +114,7 @@ const _aiAjiacoRecipe = Recipe(
 
 void main() {
   group('formatRecipeForSharing', () {
-    test('scales servings and formats active unit cleanly with ChefIA footer', () {
+    test('scales servings and formats active unit cleanly with ChefLab footer', () {
       // Tarta Vasca base servings = 8; scale down to 2 servings (0.25x).
       final tartaVasca = mockRecipes.firstWhere(
         (r) => r.id == 'tarta-vasca-queso-san-sebastian',
@@ -130,7 +130,7 @@ void main() {
       expect(cupsText, contains('2 porciones'));
       expect(cupsText, contains('1/4 taza — Azúcar blanco granulado'));
       expect(cupsText, contains('1. '));
-      expect(cupsText, endsWith('Compartido desde ChefIA'));
+      expect(cupsText, endsWith('Compartido desde ChefLab'));
 
       final metricText = formatRecipeForSharing(
         recipe: tartaVasca,
@@ -141,7 +141,7 @@ void main() {
       // 600g cream cheese * 0.25 = 150 g; 200g sugar * 0.25 = 50 g.
       expect(metricText, contains('150 g — Queso crema'));
       expect(metricText, contains('50 g — Azúcar blanco granulado'));
-      expect(metricText, endsWith('Compartido desde ChefIA'));
+      expect(metricText, endsWith('Compartido desde ChefLab'));
     });
   });
 
@@ -262,7 +262,7 @@ void main() {
   });
 
   testWidgets(
-    'Explore offers ChefIA AI generation for unmatched Spanish dish and Detail exposes Share button',
+    'Explore offers ChefLab AI generation for unmatched Spanish dish and Detail exposes Share button',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
@@ -290,7 +290,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       final generateBtn = find.text(
-        'Generar receta con ChefIA para "ajiaco"',
+        'Generar receta con ChefLab para "ajiaco"',
       );
       expect(generateBtn, findsOneWidget);
 
@@ -307,7 +307,7 @@ void main() {
   );
 
   testWidgets(
-    'Explore also shows ChefIA generation card at end of results when matches exist',
+    'Explore also shows ChefLab generation card at end of results when matches exist',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
@@ -335,7 +335,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       final footerTitle = find.text(
-        '¿No es lo que buscas? Generar receta con ChefIA para "pollo"',
+        '¿No es lo que buscas? Generar receta con ChefLab para "pollo"',
       );
       await tester.scrollUntilVisible(
         footerTitle,
@@ -346,7 +346,7 @@ void main() {
       expect(footerTitle, findsOneWidget);
 
       final generateBtn = find.text(
-        'Generar receta con ChefIA para "pollo"',
+        'Generar receta con ChefLab para "pollo"',
       );
       await tester.ensureVisible(generateBtn);
       await tester.tap(generateBtn);

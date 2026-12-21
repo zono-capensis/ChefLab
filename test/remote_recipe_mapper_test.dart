@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:chef_ia/core/models/models.dart';
-import 'package:chef_ia/features/explore/data/recipe_api_mapper.dart';
-import 'package:chef_ia/features/explore/data/remote_recipe_repository.dart';
+import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/features/explore/data/recipe_api_mapper.dart';
+import 'package:cheflab/features/explore/data/remote_recipe_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 

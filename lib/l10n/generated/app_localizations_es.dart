@@ -10,7 +10,7 @@ class AppLocalizationsEs extends AppLocalizations {
   AppLocalizationsEs([String locale = 'es']) : super(locale);
 
   @override
-  String get appTitle => 'ChefIA';
+  String get appTitle => 'ChefLab';
 
   @override
   String get splashTagline => 'Tu cocina inteligente';
@@ -91,7 +91,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String exploreEmptyWithQuery(String query) {
-    return 'No encontramos resultados en línea para \"$query\". Puedes crearla al instante con ChefIA.';
+    return 'No encontramos resultados en línea para \"$query\". Puedes crearla al instante con ChefLab.';
   }
 
   @override
@@ -99,21 +99,21 @@ class AppLocalizationsEs extends AppLocalizations {
       'Prueba con otro ingrediente o vuelve a explorar todas las categorías.';
 
   @override
-  String get exploreGeneratingWithAi => 'Generando receta con ChefIA...';
+  String get exploreGeneratingWithAi => 'Generando receta con ChefLab...';
 
   @override
   String exploreGenerateForQuery(String query) {
-    return 'Generar receta con ChefIA para \"$query\"';
+    return 'Generar receta con ChefLab para \"$query\"';
   }
 
   @override
   String exploreNotWhatLookingFor(String query) {
-    return '¿No es lo que buscas? Generar receta con ChefIA para \"$query\"';
+    return '¿No es lo que buscas? Generar receta con ChefLab para \"$query\"';
   }
 
   @override
   String get exploreMinCharsToGenerate =>
-      'Escribe al menos 2 caracteres para generar una receta con ChefIA.';
+      'Escribe al menos 2 caracteres para generar una receta con ChefLab.';
 
   @override
   String get exploreClearFilters => 'Limpiar filtros';
@@ -327,7 +327,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get importerHeroBody =>
-      'Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefIA.';
+      'Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefLab.';
 
   @override
   String get importerReceivedFromShare =>
@@ -606,7 +606,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'Escribe tu API key de Gemini antes de probarla.';
 
   @override
-  String get settingsSectionAbout => 'Acerca de ChefIA';
+  String get settingsSectionAbout => 'Acerca de ChefLab';
 
   @override
   String get settingsAboutSubtitle => 'Tu asistente de cocina inteligente';
@@ -664,11 +664,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get detailAdapting => 'Adaptando...';
 
   @override
-  String get detailAdaptSheetTitle => 'Adaptar receta con ChefIA';
+  String get detailAdaptSheetTitle => 'Adaptar receta con ChefLab';
 
   @override
   String get detailAdaptSheetSubtitle =>
-      'Elige la dieta objetivo. ChefIA evaluará si la adaptación tiene sentido culinario antes de modificarla.';
+      'Elige la dieta objetivo. ChefLab evaluará si la adaptación tiene sentido culinario antes de modificarla.';
 
   @override
   String detailAdaptedBannerTitle(String diet) {

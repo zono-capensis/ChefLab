@@ -1,11 +1,11 @@
-import 'package:chef_ia/core/models/models.dart';
-import 'package:chef_ia/core/services/local_storage_service.dart';
-import 'package:chef_ia/core/utils/macrolab_link_builder.dart';
-import 'package:chef_ia/core/widgets/recipe_image.dart';
-import 'package:chef_ia/features/explore/data/recipe_search_repository.dart';
-import 'package:chef_ia/features/explore/explore_providers.dart';
-import 'package:chef_ia/features/recipe_detail/recipe_detail_screen.dart';
-import 'package:chef_ia/main.dart';
+import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/local_storage_service.dart';
+import 'package:cheflab/core/utils/macrolab_link_builder.dart';
+import 'package:cheflab/core/widgets/recipe_image.dart';
+import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
+import 'package:cheflab/features/explore/explore_providers.dart';
+import 'package:cheflab/features/recipe_detail/recipe_detail_screen.dart';
+import 'package:cheflab/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,7 +41,7 @@ const _unsplashRecipe = Recipe(
   imageUrl: '',
   imageAuthor: 'Ana Fotógrafa',
   imageAuthorUrl:
-      'https://unsplash.com/@anafoto?utm_source=ChefIA&utm_medium=referral',
+      'https://unsplash.com/@anafoto?utm_source=ChefLab&utm_medium=referral',
   sourceUrl: '',
   sourcePlatform: SourcePlatform.api,
   servings: 4,
@@ -129,7 +129,7 @@ void main() {
       expect(roundTripped.imageAuthor, 'Ana Fotógrafa');
       expect(
         roundTripped.imageAuthorUrl,
-        'https://unsplash.com/@anafoto?utm_source=ChefIA&utm_medium=referral',
+        'https://unsplash.com/@anafoto?utm_source=ChefLab&utm_medium=referral',
       );
     });
   });

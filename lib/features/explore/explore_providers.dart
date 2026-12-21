@@ -32,7 +32,7 @@ final recipeSearchRepositoryProvider = Provider<RecipeSearchRepository>((ref) {
   );
 });
 
-/// Contextual metadata displayed when ChefIA is opened via a FormLab post-workout deep link.
+/// Contextual metadata displayed when ChefLab is opened via a FormLab post-workout deep link.
 class PostWorkoutContext {
   const PostWorkoutContext({this.kcalBurned});
 
@@ -155,7 +155,7 @@ final exploreShuffleSeedProvider =
       ExploreShuffleSeedNotifier.new,
     );
 
-/// Async UI state for remote recipe discovery, debounced search, and ChefIA AI generation fallback.
+/// Async UI state for remote recipe discovery, debounced search, and ChefLab AI generation fallback.
 class ExploreRemoteState {
   const ExploreRemoteState({
     this.recipes = const [],
@@ -301,7 +301,7 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
     }
   }
 
-  /// Generates a complete Spanish recipe via ChefIA backend (`POST /generate`)
+  /// Generates a complete Spanish recipe via ChefLab backend (`POST /generate`)
   /// when external recipe APIs return no matches for a dish or ingredient.
   Future<Recipe?> generateRecipeForQuery(String rawQuery) async {
     final trimmed = rawQuery.trim();
@@ -363,7 +363,7 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
       state = state.copyWith(
         isGeneratingAi: false,
         generateError:
-            'No pudimos generar la receta con ChefIA en este momento. Verifica tu servidor en Ajustes.',
+            'No pudimos generar la receta con ChefLab en este momento. Verifica tu servidor en Ajustes.',
         isGenerateAuthError: false,
       );
       return null;

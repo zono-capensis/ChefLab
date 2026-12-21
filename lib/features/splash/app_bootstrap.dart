@@ -65,8 +65,8 @@ class _ChefIaBootstrapAppState extends State<ChefIaBootstrapApp> {
       switchOutCurve: Curves.easeIn,
       child: prefs == null
           ? MaterialApp(
-              key: const ValueKey('chefia-splash'),
-              title: 'ChefIA',
+              key: const ValueKey('cheflab-splash'),
+              title: 'ChefLab',
               debugShowCheckedModeBanner: false,
               theme: AppTheme.light,
               darkTheme: AppTheme.dark,
@@ -76,7 +76,7 @@ class _ChefIaBootstrapAppState extends State<ChefIaBootstrapApp> {
               home: const ChefIaSplashView(),
             )
           : ProviderScope(
-              key: const ValueKey('chefia-app'),
+              key: const ValueKey('cheflab-app'),
               overrides: [
                 sharedPreferencesProvider.overrideWithValue(prefs),
                 ...widget.extraOverrides.cast(),
@@ -167,7 +167,7 @@ class _ChefIaSplashViewState extends State<ChefIaSplashView>
               ),
               const SizedBox(height: 18),
               const Text(
-                'ChefIA',
+                'ChefLab',
                 style: TextStyle(
                   color: _brandCream,
                   fontSize: 32,

@@ -62,7 +62,7 @@ class _ChefIaAppState extends ConsumerState<ChefIaApp> {
     );
 
     return MaterialApp.router(
-      title: 'ChefIA',
+      title: 'ChefLab',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

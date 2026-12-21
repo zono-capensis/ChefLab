@@ -1,6 +1,6 @@
-import 'package:chef_ia/core/models/models.dart';
-import 'package:chef_ia/core/services/unit_converter_service.dart';
-import 'package:chef_ia/core/utils/text_normalizer.dart';
+import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/unit_converter_service.dart';
+import 'package:cheflab/core/utils/text_normalizer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

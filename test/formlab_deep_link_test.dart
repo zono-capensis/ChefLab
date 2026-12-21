@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:chef_ia/core/models/models.dart';
-import 'package:chef_ia/core/services/deep_link_handler.dart';
-import 'package:chef_ia/core/services/local_storage_service.dart';
-import 'package:chef_ia/features/explore/data/recipe_search_repository.dart';
-import 'package:chef_ia/features/explore/explore_providers.dart';
-import 'package:chef_ia/main.dart';
+import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/deep_link_handler.dart';
+import 'package:cheflab/core/services/local_storage_service.dart';
+import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
+import 'package:cheflab/features/explore/explore_providers.dart';
+import 'package:cheflab/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,9 +30,9 @@ class _EmptySearchRepo implements RecipeSearchRepository {
 
 void main() {
   group('DeepLinkHandler.parseUri', () {
-    test('parses FormLab chefia://recipes link with all parameters', () {
+    test('parses FormLab cheflab://recipes link with all parameters', () {
       final uri = Uri.parse(
-        'chefia://recipes?filter=high_protein&post_workout=true&kcal_burned=350',
+        'cheflab://recipes?filter=high_protein&post_workout=true&kcal_burned=350',
       );
       final parsed = DeepLinkHandler.parseUri(uri);
 
@@ -49,7 +49,7 @@ void main() {
 
     test('handles post_workout=true without kcal_burned cleanly', () {
       final uri = Uri.parse(
-        'chefia://recipes?filter=high_protein&post_workout=true',
+        'cheflab://recipes?filter=high_protein&post_workout=true',
       );
       final parsed = DeepLinkHandler.parseUri(uri);
 
@@ -70,7 +70,7 @@ void main() {
         isNull,
       );
       expect(
-        DeepLinkHandler.parseUri(Uri.parse('chefia://settings')),
+        DeepLinkHandler.parseUri(Uri.parse('cheflab://settings')),
         isNull,
       );
     });
@@ -83,7 +83,7 @@ void main() {
 
       final received = <FormLabRecipesDeepLink>[];
       final initialUri = Uri.parse(
-        'chefia://recipes?filter=high_protein&post_workout=true&kcal_burned=420',
+        'cheflab://recipes?filter=high_protein&post_workout=true&kcal_burned=420',
       );
 
       final handler = DeepLinkHandler(
@@ -104,7 +104,7 @@ void main() {
       // Subsequent warm link is processed.
       controller.add(
         Uri.parse(
-          'chefia://recipes?filter=high_protein&post_workout=true&kcal_burned=350',
+          'cheflab://recipes?filter=high_protein&post_workout=true&kcal_burned=350',
         ),
       );
       await Future<void>.delayed(Duration.zero);
@@ -148,7 +148,7 @@ void main() {
       // Emit FormLab deep link in warm state.
       uriController.add(
         Uri.parse(
-          'chefia://recipes?filter=high_protein&post_workout=true&kcal_burned=350',
+          'cheflab://recipes?filter=high_protein&post_workout=true&kcal_burned=350',
         ),
       );
       await tester.pump();

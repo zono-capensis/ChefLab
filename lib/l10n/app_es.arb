@@ -1,6 +1,6 @@
 {
   "@@locale": "es",
-  "appTitle": "ChefIA",
+  "appTitle": "ChefLab",
   "splashTagline": "Tu cocina inteligente",
   "commonCancel": "Cancelar",
   "commonGoToSettings": "Ir a Ajustes",
@@ -35,27 +35,27 @@
   "exploreClearSearchTooltip": "Limpiar búsqueda",
   "exploreSearchingOnline": "Buscando recetas en línea...",
   "exploreEmptyTitle": "No encontramos recetas con ese filtro",
-  "exploreEmptyWithQuery": "No encontramos resultados en línea para \"{query}\". Puedes crearla al instante con ChefIA.",
+  "exploreEmptyWithQuery": "No encontramos resultados en línea para \"{query}\". Puedes crearla al instante con ChefLab.",
   "@exploreEmptyWithQuery": {
     "placeholders": {
       "query": { "type": "String" }
     }
   },
   "exploreEmptyDefault": "Prueba con otro ingrediente o vuelve a explorar todas las categorías.",
-  "exploreGeneratingWithAi": "Generando receta con ChefIA...",
-  "exploreGenerateForQuery": "Generar receta con ChefIA para \"{query}\"",
+  "exploreGeneratingWithAi": "Generando receta con ChefLab...",
+  "exploreGenerateForQuery": "Generar receta con ChefLab para \"{query}\"",
   "@exploreGenerateForQuery": {
     "placeholders": {
       "query": { "type": "String" }
     }
   },
-  "exploreNotWhatLookingFor": "¿No es lo que buscas? Generar receta con ChefIA para \"{query}\"",
+  "exploreNotWhatLookingFor": "¿No es lo que buscas? Generar receta con ChefLab para \"{query}\"",
   "@exploreNotWhatLookingFor": {
     "placeholders": {
       "query": { "type": "String" }
     }
   },
-  "exploreMinCharsToGenerate": "Escribe al menos 2 caracteres para generar una receta con ChefIA.",
+  "exploreMinCharsToGenerate": "Escribe al menos 2 caracteres para generar una receta con ChefLab.",
   "exploreClearFilters": "Limpiar filtros",
   "exploreWithYourIngredients": "Con tus ingredientes",
   "exploreWithYourIngredientsSub": "Ordenadas por mayor número de coincidencias con tu despensa",
@@ -185,7 +185,7 @@
 
   "importerTitle": "Importar receta",
   "importerHeroTitle": "Convierte cualquier video en una receta clara",
-  "importerHeroBody": "Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefIA.",
+  "importerHeroBody": "Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefLab.",
   "importerReceivedFromShare": "Enlace recibido desde otra aplicación.",
   "importerLinkLabel": "Enlace del video",
   "importerClearLinkTooltip": "Borrar enlace",
@@ -309,7 +309,7 @@
   "settingsGeminiSavedSnack": "API key de Gemini guardada de forma segura en este dispositivo.",
   "settingsGeminiDeletedSnack": "API key de Gemini eliminada de este dispositivo.",
   "settingsGeminiEmptyTestSnack": "Escribe tu API key de Gemini antes de probarla.",
-  "settingsSectionAbout": "Acerca de ChefIA",
+  "settingsSectionAbout": "Acerca de ChefLab",
   "settingsAboutSubtitle": "Tu asistente de cocina inteligente",
   "settingsOfflineTitle": "Almacenamiento local activo",
   "settingsOfflineSubtitle": "Tus recetas guardadas, Mi Despensa y ajustes se conservan en el dispositivo.",
@@ -329,8 +329,8 @@
   "detailTranslateError": "No pudimos traducir la receta en este momento. Inténtalo de nuevo.",
   "detailAdaptBtn": "Adaptar receta",
   "detailAdapting": "Adaptando...",
-  "detailAdaptSheetTitle": "Adaptar receta con ChefIA",
-  "detailAdaptSheetSubtitle": "Elige la dieta objetivo. ChefIA evaluará si la adaptación tiene sentido culinario antes de modificarla.",
+  "detailAdaptSheetTitle": "Adaptar receta con ChefLab",
+  "detailAdaptSheetSubtitle": "Elige la dieta objetivo. ChefLab evaluará si la adaptación tiene sentido culinario antes de modificarla.",
   "detailAdaptedBannerTitle": "Receta adaptada a {diet}",
   "@detailAdaptedBannerTitle": {
     "placeholders": {

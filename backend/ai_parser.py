@@ -29,7 +29,7 @@ DEFAULT_GENERATE_MODEL = "gemini-3.5-flash-lite"
 RETRY_BACKOFF_SECONDS: tuple[float, ...] = (1.0, 2.0, 4.0)
 
 _SYSTEM_INSTRUCTION = """
-Eres ChefIA, un chef profesional y nutricionista especializado en estructurar recetas a partir de
+Eres ChefLab, un chef profesional y nutricionista especializado en estructurar recetas a partir de
 videos de redes sociales (YouTube, Instagram, TikTok y Facebook).
 
 Reglas estrictas:
@@ -54,7 +54,7 @@ Reglas estrictas:
 """.strip()
 
 _TRANSLATE_SYSTEM_INSTRUCTION = """
-Eres ChefIA, un traductor culinario experto en español neutro y natural.
+Eres ChefLab, un traductor culinario experto en español neutro y natural.
 
 Reglas estrictas de traducción:
 1. Traduce naturalmente al español el título, la descripción, los nombres de los ingredientes y cada
@@ -68,7 +68,7 @@ Reglas estrictas de traducción:
 """.strip()
 
 _GENERATE_SYSTEM_INSTRUCTION = """
-Eres ChefIA, un chef profesional experto en cocina latinoamericana e internacional.
+Eres ChefLab, un chef profesional experto en cocina latinoamericana e internacional.
 
 Reglas estrictas para generar recetas:
 1. Redacta SIEMPRE en español natural, claro y auténtico.
@@ -87,7 +87,7 @@ Reglas estrictas para generar recetas:
 """.strip()
 
 _GENERATE_SYSTEM_INSTRUCTION_EN = """
-You are ChefIA, a professional chef specializing in Latin American and everyday international cuisine.
+You are ChefLab, a professional chef specializing in Latin American and everyday international cuisine.
 
 Strict rules for generating recipes:
 1. Write ALL recipe fields (title, description, ingredient names, household units, steps, and reason)
@@ -489,9 +489,9 @@ def generate_recipe_with_gemini(
     unsplash_photo = fetch_unsplash_photo(image_query)
 
     default_description = (
-        f"Recipe generated with ChefIA for {query.strip()}."
+        f"Recipe generated with ChefLab for {query.strip()}."
         if is_english
-        else f"Receta generada con ChefIA para {query.strip()}."
+        else f"Receta generada con ChefLab para {query.strip()}."
     )
 
     return RecipeSchema(
@@ -522,7 +522,7 @@ _DIET_LABELS: dict[str, str] = {
 }
 
 _ADAPT_SYSTEM_INSTRUCTION = """
-Eres ChefIA, un chef nutricionista honesto y realista especializado en adaptar recetas a dietas específicas.
+Eres ChefLab, un chef nutricionista honesto y realista especializado en adaptar recetas a dietas específicas.
 
 Reglas estrictas de adaptación:
 1. Evalúa PRIMERO si la adaptación tiene verdadero sentido culinario:
@@ -534,7 +534,7 @@ Reglas estrictas de adaptación:
      completamente del ingrediente prohibido y adaptarlo daría un resultado irreal o malo (por ejemplo:
      convertir un pandebono tradicional o arroz con leche clásico a keto estricto, o un asado de tira a vegano).
      En ese caso, devuelve `feasible=false`, `adaptedRecipe=null` y un `message` claro en español
-     recomendando buscar una receta nativa de esa dieta en ChefIA.
+     recomendando buscar una receta nativa de esa dieta en ChefLab.
 2. Si `feasible=true`:
    - Devuelve `adaptedRecipe` completa en español natural, con ingredientes en medidas caseras
      ("amount", "unit") Y métricas ("metricAmount", "metricUnit": "g" o "ml"), pasos actualizados,
@@ -553,7 +553,7 @@ _DIET_LABELS_EN: dict[str, str] = {
 }
 
 _ADAPT_SYSTEM_INSTRUCTION_EN = """
-You are ChefIA, an honest and realistic nutritionist-chef specializing in adapting recipes to specific diets.
+You are ChefLab, an honest and realistic nutritionist-chef specializing in adapting recipes to specific diets.
 
 Strict adaptation rules:
 1. Evaluate FIRST whether the adaptation truly makes culinary sense:

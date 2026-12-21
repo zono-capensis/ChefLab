@@ -61,8 +61,8 @@ def _require_gemini_api_key(x_gemini_api_key: str | None) -> str:
     return cleaned
 
 app = FastAPI(
-    title="ChefIA Extractor API",
-    description="Microservicio para extraer y traducir recetas estructuradas en español desde YouTube, Instagram, TikTok, Facebook y APIs externas.",
+    title="ChefLab API",
+    description="Microservicio de ChefLab para extraer, generar, adaptar y traducir recetas estructuradas desde YouTube, Instagram, TikTok, Facebook y APIs externas.",
     version="1.1.0",
 )
 

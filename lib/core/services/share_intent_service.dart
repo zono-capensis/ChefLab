@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class ShareIntentService {
   ShareIntentService({MethodChannel? channel})
     : _channel =
-          channel ?? const MethodChannel('com.zonocapensis.chef_ia/share_intent');
+          channel ?? const MethodChannel('com.zonocapensis.cheflab/share_intent');
 
   final MethodChannel _channel;
 

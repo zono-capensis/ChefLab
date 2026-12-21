@@ -122,7 +122,7 @@ class RecipeSchema(BaseModel):
     )
     imageAuthorUrl: str | None = Field(
         default=None,
-        description="Enlace al perfil del fotógrafo en Unsplash con UTM de ChefIA.",
+        description="Enlace al perfil del fotógrafo en Unsplash con UTM de ChefLab.",
     )
     sourceUrl: str = Field(default="")
     sourcePlatform: SourcePlatform

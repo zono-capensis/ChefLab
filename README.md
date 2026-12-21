@@ -1,4 +1,4 @@
-# ChefIA `v1.1.0`
+# ChefLab `v1.1.0`
 
 A mobile recipe management and meal planning app built with **Flutter**, focused on Colombian, Latin American, and everyday cooking, backed by a lightweight **FastAPI** service powered by the **Gemini API** and **Unsplash API**.
 
@@ -9,7 +9,7 @@ A mobile recipe management and meal planning app built with **Flutter**, focused
 - **Hybrid Recipe Catalog & Search:** Combines an offline-ready seed catalog of Colombian and Latin American recipes (JSON), live web search, and recipes imported from YouTube, Instagram, TikTok, and Facebook videos (including Android Share Intent support).
 - **Combinable Meal & Diet Filters:** Search and combine filters in **Explore** by meal type (**`Breakfast`**, **`Lunch`**, **`Dinner`**, **`Sweet`**) and diet tags (**`Keto`**, **`Sugar-free`**, **`Vegetarian`**, **`Vegan`**, **`High protein`**).
 - **AI Recipe Generation & Adaptation (Gemini):**
-  - **Generate with ChefIA (`POST /generate`):** Always available while searching (both when there are zero matches and at the bottom of existing search results), returning recipes in the app's active language (`es` or `en`).
+  - **Generate with ChefLab (`POST /generate`):** Always available while searching (both when there are zero matches and at the bottom of existing search results), returning recipes in the app's active language (`es` or `en`).
   - **Hybrid "Adapt recipe" (`POST /adapt`):** Evaluates culinary feasibility before modifying a recipe for a target diet. If feasible, it returns the adapted recipe with recalculated nutrition and a short note of changes; if not, it recommends browsing native recipes for that diet.
 - **Scalable Nutrition Table (`Per serving` | `Per 100 g`):** Built into `RecipeDetailScreen` to recalculate calories and macronutrients in real time according to selected servings or per 100 g, alongside live **Cups/tbsp ↔ g/ml** unit conversion.
 - **Real Food Photography via Unsplash API:** Uses direct hotlinks (`urls.regular`), triggers the required download endpoint (`download_location`), displays clickable attribution to the photographer and Unsplash in the app, and gracefully falls back to a warm gradient + category emoji placeholder when no photo is available.
@@ -20,7 +20,7 @@ A mobile recipe management and meal planning app built with **Flutter**, focused
 
 ## Bring Your Own Key (BYOK) — Required
 
-**ChefIA does not ship with a shared Gemini API key on the backend.** To use AI-powered features (generating recipes, adapting diets, translating recipes, or importing from social videos), each user must provide their own free key from **Google AI Studio** ([aistudio.google.com](https://aistudio.google.com)) in **Settings → Gemini API Key**:
+**ChefLab does not ship with a shared Gemini API key on the backend.** To use AI-powered features (generating recipes, adapting diets, translating recipes, or importing from social videos), each user must provide their own free key from **Google AI Studio** ([aistudio.google.com](https://aistudio.google.com)) in **Settings → Gemini API Key**:
 
 - **Device-Only Secure Storage:** Your API key is stored locally on your device using `flutter_secure_storage` (Android Keystore / iOS Keychain).
 - **Per-Request Header, Never Stored Server-Side:** The app attaches your key via the `X-Gemini-Api-Key` HTTP header on every AI request. The backend requires this header on all Gemini endpoints (returning `401 Unauthorized` if missing) and never writes it to files, caches, or logs.
@@ -48,7 +48,7 @@ The backend lives in [`backend/`](backend/) and is deployed on **Render**:
 ### Production Notes & Environment Variables
 
 - **Free-Tier Cold Start:** On Render's free tier, the first request after an idle period may take **~30–50 seconds** while the service wakes up. The Flutter client uses 60–90 s HTTP timeouts to accommodate cold starts.
-- **Automatic Production URL:** In release builds (and when upgrading from older local configurations), ChefIA automatically replaces any saved private/local IP with `https://chefia-iodb.onrender.com`. You can still override the URL in **Settings** for local debugging or tap **Reset** to return to production.
+- **Automatic Production URL:** In release builds (and when upgrading from older local configurations), ChefLab automatically replaces any saved private/local IP with `https://chefia-iodb.onrender.com`. You can still override the URL in **Settings** for local debugging or tap **Reset** to return to production.
 - **Required Render Environment Variables:**
   - `UNSPLASH_ACCESS_KEY` *(required for automatic recipe photos)* — Unsplash Developers Access Key.
   - `GEMINI_API_KEY` is **not** configured on the server; every client supplies its own key via `X-Gemini-Api-Key`.
@@ -63,17 +63,19 @@ From the **Nutrition information** card in `RecipeDetailScreen`, tapping **"Log 
 macrolab://add-food?name=<title>&calories=<cal>&protein=<prot>&carbs=<carbs>&fat=<fat>&serving=<label>&weight=<weight>
 ```
 
-Inside MacroLab, meals sent from ChefIA are pre-assigned to the **`"Comidas completas"`** category. If MacroLab is not installed on the device, ChefIA shows a brief snackbar notice.
+Inside MacroLab, meals sent from ChefLab are pre-assigned to the **`"Comidas completas"`** category. If MacroLab is not installed on the device, ChefLab shows a brief snackbar notice.
 
 ---
 
 ## FormLab Integration (Incoming Deep Links)
 
-ChefIA accepts incoming Deep Links from **FormLab** via the `chefia://recipes` URI scheme (handled by `app_links` on both cold start and warm launch with `singleTop`):
+ChefLab accepts incoming Deep Links from **FormLab** via the `cheflab://recipes` custom URI scheme (handled by `app_links` on both cold start and warm launch with `singleTop`):
 
 ```text
-chefia://recipes?filter=high_protein&post_workout=true&kcal_burned=350
+cheflab://recipes?filter=high_protein&post_workout=true&kcal_burned=350
 ```
+
+> **Note:** The incoming deep link scheme is **`cheflab://recipes`** (aligned with the `com.zonocapensis.cheflab` Android application ID alongside `com.zonocapensis.formlab` and `com.zonocapensis.macrolab`).
 
 - `filter=high_protein`: navigates directly to **Explore** with the **High protein** diet filter active.
 - `post_workout=true` & `kcal_burned=<n>`: displays a dismissible post-workout context banner (e.g., *"Post-workout: ~350 kcal burned"*).
@@ -84,8 +86,8 @@ With the app installed on a connected Android emulator or device:
 
 ```bash
 adb shell am start -W -a android.intent.action.VIEW \
-  -d "chefia://recipes?filter=high_protein&post_workout=true&kcal_burned=350" \
-  com.zonocapensis.chef_ia
+  -d "cheflab://recipes?filter=high_protein&post_workout=true&kcal_burned=350" \
+  com.zonocapensis.cheflab
 ```
 
 ---

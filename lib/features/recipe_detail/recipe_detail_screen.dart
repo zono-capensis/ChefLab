@@ -331,7 +331,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   }
 
   static const String _unsplashReferralHome =
-      'https://unsplash.com/?utm_source=ChefIA&utm_medium=referral';
+      'https://unsplash.com/?utm_source=ChefLab&utm_medium=referral';
 
   Future<void> _openExternalUrl(String rawUrl) async {
     final uri = Uri.tryParse(rawUrl.trim());

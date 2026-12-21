@@ -98,7 +98,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In es, this message translates to:
-  /// **'ChefIA'**
+  /// **'ChefLab'**
   String get appTitle;
 
   /// No description provided for @splashTagline.
@@ -254,7 +254,7 @@ abstract class AppLocalizations {
   /// No description provided for @exploreEmptyWithQuery.
   ///
   /// In es, this message translates to:
-  /// **'No encontramos resultados en línea para \"{query}\". Puedes crearla al instante con ChefIA.'**
+  /// **'No encontramos resultados en línea para \"{query}\". Puedes crearla al instante con ChefLab.'**
   String exploreEmptyWithQuery(String query);
 
   /// No description provided for @exploreEmptyDefault.
@@ -266,25 +266,25 @@ abstract class AppLocalizations {
   /// No description provided for @exploreGeneratingWithAi.
   ///
   /// In es, this message translates to:
-  /// **'Generando receta con ChefIA...'**
+  /// **'Generando receta con ChefLab...'**
   String get exploreGeneratingWithAi;
 
   /// No description provided for @exploreGenerateForQuery.
   ///
   /// In es, this message translates to:
-  /// **'Generar receta con ChefIA para \"{query}\"'**
+  /// **'Generar receta con ChefLab para \"{query}\"'**
   String exploreGenerateForQuery(String query);
 
   /// No description provided for @exploreNotWhatLookingFor.
   ///
   /// In es, this message translates to:
-  /// **'¿No es lo que buscas? Generar receta con ChefIA para \"{query}\"'**
+  /// **'¿No es lo que buscas? Generar receta con ChefLab para \"{query}\"'**
   String exploreNotWhatLookingFor(String query);
 
   /// No description provided for @exploreMinCharsToGenerate.
   ///
   /// In es, this message translates to:
-  /// **'Escribe al menos 2 caracteres para generar una receta con ChefIA.'**
+  /// **'Escribe al menos 2 caracteres para generar una receta con ChefLab.'**
   String get exploreMinCharsToGenerate;
 
   /// No description provided for @exploreClearFilters.
@@ -638,7 +638,7 @@ abstract class AppLocalizations {
   /// No description provided for @importerHeroBody.
   ///
   /// In es, this message translates to:
-  /// **'Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefIA.'**
+  /// **'Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefLab.'**
   String get importerHeroBody;
 
   /// No description provided for @importerReceivedFromShare.
@@ -1136,7 +1136,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSectionAbout.
   ///
   /// In es, this message translates to:
-  /// **'Acerca de ChefIA'**
+  /// **'Acerca de ChefLab'**
   String get settingsSectionAbout;
 
   /// No description provided for @settingsAboutSubtitle.
@@ -1244,13 +1244,13 @@ abstract class AppLocalizations {
   /// No description provided for @detailAdaptSheetTitle.
   ///
   /// In es, this message translates to:
-  /// **'Adaptar receta con ChefIA'**
+  /// **'Adaptar receta con ChefLab'**
   String get detailAdaptSheetTitle;
 
   /// No description provided for @detailAdaptSheetSubtitle.
   ///
   /// In es, this message translates to:
-  /// **'Elige la dieta objetivo. ChefIA evaluará si la adaptación tiene sentido culinario antes de modificarla.'**
+  /// **'Elige la dieta objetivo. ChefLab evaluará si la adaptación tiene sentido culinario antes de modificarla.'**
   String get detailAdaptSheetSubtitle;
 
   /// No description provided for @detailAdaptedBannerTitle.

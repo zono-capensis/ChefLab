@@ -1,4 +1,4 @@
-package com.zonocapensis.chef_ia
+package com.zonocapensis.cheflab
 
 import android.content.Intent
 import android.os.Bundle
@@ -8,7 +8,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     companion object {
-        private const val SHARE_CHANNEL = "com.zonocapensis.chef_ia/share_intent"
+        private const val SHARE_CHANNEL = "com.zonocapensis.cheflab/share_intent"
     }
 
     private var shareChannel: MethodChannel? = null
