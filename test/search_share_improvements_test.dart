@@ -63,6 +63,7 @@ class _FakeGenerateService extends RecipeImportService {
     required String baseUrl,
     required String query,
     List<String> pantryIngredients = const [],
+    String lang = 'es',
   }) async {
     lastGeneratedQuery = query;
     return generatedRecipe;
@@ -237,6 +238,7 @@ void main() {
         expect(options.data, {
           'query': 'ajiaco',
           'pantryIngredients': ['pollo'],
+          'lang': 'es',
         });
         return ResponseBody.fromString(
           jsonEncode(_aiAjiacoRecipe.toJson()),
@@ -262,7 +264,7 @@ void main() {
   testWidgets(
     'Explore offers ChefIA AI generation for unmatched Spanish dish and Detail exposes Share button',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final fakeGenerate = _FakeGenerateService(_aiAjiacoRecipe);
 
@@ -307,7 +309,7 @@ void main() {
   testWidgets(
     'Explore also shows ChefIA generation card at end of results when matches exist',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final fakeGenerate = _FakeGenerateService(_aiAjiacoRecipe);
 
@@ -360,7 +362,7 @@ void main() {
   testWidgets(
     'Removing a favorite in Mis recetas shows a short 2s SnackBar that auto-dismisses',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
 
       await tester.pumpWidget(

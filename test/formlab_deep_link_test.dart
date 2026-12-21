@@ -116,7 +116,7 @@ void main() {
   testWidgets(
     'FormLab deep link navigates to Explore, activates Alta en proteína, and shows dismissible post-workout banner',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final uriController = StreamController<Uri>.broadcast();
       addTearDown(uriController.close);

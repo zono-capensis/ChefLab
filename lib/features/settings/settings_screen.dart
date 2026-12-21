@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/api_config.dart';
+import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/measurement_unit.dart';
 import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/settings_provider.dart';
@@ -44,6 +45,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _saveGeminiApiKey() async {
+    final l10n = context.l10n;
     final raw = _geminiKeyController.text.trim();
     if (raw.isEmpty) {
       await _deleteGeminiApiKey();
@@ -56,16 +58,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 2),
-          content: Text(
-            'API key de Gemini guardada de forma segura en este dispositivo.',
-          ),
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(l10n.settingsGeminiSavedSnack),
         ),
       );
   }
 
   Future<void> _deleteGeminiApiKey() async {
+    final l10n = context.l10n;
     await ref.read(geminiApiKeyProvider.notifier).deleteKey();
     if (!mounted) return;
     _geminiKeyController.clear();
@@ -73,22 +74,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 2),
-          content: Text('API key de Gemini eliminada de este dispositivo.'),
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(l10n.settingsGeminiDeletedSnack),
         ),
       );
   }
 
   Future<void> _testGeminiApiKey() async {
+    final l10n = context.l10n;
     final candidateKey = _geminiKeyController.text.trim();
     if (candidateKey.isEmpty) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            duration: Duration(seconds: 2),
-            content: Text('Escribe tu API key de Gemini antes de probarla.'),
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(l10n.settingsGeminiEmptyTestSnack),
           ),
         );
       return;
@@ -113,6 +115,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _openAiStudio() async {
+    final l10n = context.l10n;
     try {
       await launchUrl(_aiStudioUri, mode: LaunchMode.externalApplication);
     } catch (_) {
@@ -120,15 +123,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            duration: Duration(seconds: 2),
-            content: Text('Abre aistudio.google.com desde tu navegador.'),
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(l10n.settingsGeminiOpenBrowserFallback),
           ),
         );
     }
   }
 
   void _saveServerUrl() {
+    final l10n = context.l10n;
     final raw = _serverUrlController.text.trim();
     if (raw.isNotEmpty &&
         !raw.startsWith('http://') &&
@@ -136,10 +140,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'La URL debe comenzar con http:// o https:// (ej. https://chefia-iodb.onrender.com).',
-            ),
+          SnackBar(
+            content: Text(l10n.settingsServerInvalidUrl),
           ),
         );
       return;
@@ -153,12 +155,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('URL del servidor guardada: $updated'),
+          content: Text(l10n.settingsServerSavedSnack(updated)),
         ),
       );
   }
 
   void _resetServerUrl() {
+    final l10n = context.l10n;
     ref.read(settingsProvider.notifier).resetImportApiBaseUrl();
     final defaultUrl = ref.read(settingsProvider).importApiBaseUrl;
     _serverUrlController.text = defaultUrl;
@@ -167,12 +170,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('URL restablecida a $defaultUrl'),
+          content: Text(l10n.settingsServerResetSnack(defaultUrl)),
         ),
       );
   }
 
   Future<void> _testConnection() async {
+    final l10n = context.l10n;
     final candidateUrl = ApiConfig.normalizeBaseUrl(_serverUrlController.text);
     setState(() => _testingConnection = true);
     final ok = await ref
@@ -187,8 +191,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         SnackBar(
           content: Text(
             ok
-                ? 'Conexión exitosa con $candidateUrl'
-                : 'No se pudo conectar a $candidateUrl/health',
+                ? l10n.settingsServerTestOk(candidateUrl)
+                : l10n.settingsServerTestFail(candidateUrl),
           ),
         ),
       );
@@ -196,6 +200,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final settings = ref.watch(settingsProvider);
@@ -211,12 +216,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ajustes'),
+        title: Text(l10n.settingsTitle),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
-          const _SectionHeader(title: 'Apariencia'),
+          _SectionHeader(title: l10n.settingsSectionAppearance),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -235,13 +240,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Tema de la aplicación',
+                              l10n.settingsThemeTitle,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              'Elige entre claro, oscuro o seguir el tema del dispositivo.',
+                              l10n.settingsThemeSubtitle,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -255,21 +260,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<ThemeMode>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: ThemeMode.system,
-                          icon: Icon(Icons.brightness_auto_outlined, size: 18),
-                          label: Text('Sistema'),
+                          icon: const Icon(
+                            Icons.brightness_auto_outlined,
+                            size: 18,
+                          ),
+                          label: Text(l10n.settingsThemeSystem),
                         ),
                         ButtonSegment(
                           value: ThemeMode.light,
-                          icon: Icon(Icons.light_mode_outlined, size: 18),
-                          label: Text('Claro'),
+                          icon: const Icon(Icons.light_mode_outlined, size: 18),
+                          label: Text(l10n.settingsThemeLight),
                         ),
                         ButtonSegment(
                           value: ThemeMode.dark,
-                          icon: Icon(Icons.dark_mode_outlined, size: 18),
-                          label: Text('Oscuro'),
+                          icon: const Icon(Icons.dark_mode_outlined, size: 18),
+                          label: Text(l10n.settingsThemeDark),
                         ),
                       ],
                       selected: {settings.themeMode},
@@ -285,7 +293,74 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          const _SectionHeader(title: 'Cocina y medidas'),
+          _SectionHeader(title: l10n.settingsSectionLanguage),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.translate_rounded,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.settingsLanguageTitle,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              l10n.settingsLanguageSubtitle,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<AppLanguage>(
+                      key: const Key('language_selector'),
+                      segments: [
+                        ButtonSegment(
+                          value: AppLanguage.system,
+                          label: Text(l10n.settingsLanguageSystem),
+                        ),
+                        ButtonSegment(
+                          value: AppLanguage.es,
+                          label: Text(l10n.settingsLanguageSpanish),
+                        ),
+                        ButtonSegment(
+                          value: AppLanguage.en,
+                          label: Text(l10n.settingsLanguageEnglish),
+                        ),
+                      ],
+                      selected: {settings.language},
+                      onSelectionChanged: (selection) {
+                        ref
+                            .read(settingsProvider.notifier)
+                            .setLanguage(selection.first);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          _SectionHeader(title: l10n.settingsSectionKitchen),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -304,13 +379,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Unidad predeterminada',
+                              l10n.settingsUnitTitle,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              'Se aplicará automáticamente al abrir cualquier receta.',
+                              l10n.settingsUnitSubtitle,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -324,16 +399,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<MeasurementUnit>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: MeasurementUnit.cups,
-                          icon: Icon(Icons.local_cafe_outlined, size: 18),
-                          label: Text('Tazas y cdas'),
+                          icon: const Icon(Icons.local_cafe_outlined, size: 18),
+                          label: Text(l10n.settingsUnitCups),
                         ),
                         ButtonSegment(
                           value: MeasurementUnit.metric,
-                          icon: Icon(Icons.scale_outlined, size: 18),
-                          label: Text('g / ml'),
+                          icon: const Icon(Icons.scale_outlined, size: 18),
+                          label: Text(l10n.settingsUnitMetric),
                         ),
                       ],
                       selected: {settings.defaultUnit},
@@ -349,7 +424,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          const _SectionHeader(title: 'Servidor de importación'),
+          _SectionHeader(title: l10n.settingsSectionServer),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -368,13 +443,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'URL del backend FastAPI',
+                              l10n.settingsServerTitle,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
-                              'Por defecto apunta al backend en producción. Para depurar en local usa http://10.0.2.2:8000 o la IP Wi-Fi de tu PC.',
+                              l10n.settingsServerSubtitle,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -391,10 +466,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     keyboardType: TextInputType.url,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _saveServerUrl(),
-                    decoration: const InputDecoration(
-                      labelText: 'URL del servidor',
+                    decoration: InputDecoration(
+                      labelText: l10n.settingsServerFieldLabel,
                       hintText: 'https://chefia-iodb.onrender.com',
-                      prefixIcon: Icon(Icons.dns_outlined),
+                      prefixIcon: const Icon(Icons.dns_outlined),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -408,7 +483,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           minimumSize: const Size(0, 42),
                         ),
                         icon: const Icon(Icons.save_outlined, size: 18),
-                        label: const Text('Guardar URL'),
+                        label: Text(l10n.settingsServerSaveBtn),
                       ),
                       OutlinedButton.icon(
                         onPressed: _testingConnection ? null : _testConnection,
@@ -428,12 +503,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 size: 18,
                               ),
                         label: Text(
-                          _testingConnection ? 'Probando...' : 'Probar',
+                          _testingConnection
+                              ? l10n.settingsServerTestingBtn
+                              : l10n.settingsServerTestBtn,
                         ),
                       ),
                       TextButton(
                         onPressed: _resetServerUrl,
-                        child: const Text('Restablecer'),
+                        child: Text(l10n.settingsServerResetBtn),
                       ),
                     ],
                   ),
@@ -442,7 +519,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          const _SectionHeader(title: 'API Key de Gemini'),
+          _SectionHeader(title: l10n.settingsSectionGeminiKey),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -461,15 +538,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Tu clave personal de Gemini',
+                              l10n.settingsGeminiKeyTitle,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
                               geminiKeyState.hasKey
-                                  ? 'Activa: lista para usar funciones con IA.'
-                                  : 'Requerida para generar, adaptar, traducir e importar recetas con IA.',
+                                  ? l10n.settingsGeminiKeyActive
+                                  : l10n.settingsGeminiKeyRequired,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: geminiKeyState.hasKey
                                     ? colorScheme.primary
@@ -486,8 +563,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Puedes crear una API key gratis en Google AI Studio (aistudio.google.com). '
-                    'Tu clave solo se guarda de forma segura en este dispositivo y nunca se almacena en el servidor.',
+                    l10n.settingsGeminiKeyHelp,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       height: 1.4,
@@ -506,7 +582,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         visualDensity: VisualDensity.compact,
                       ),
                       icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                      label: const Text('Abrir aistudio.google.com'),
+                      label: Text(l10n.settingsGeminiOpenAiStudio),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -520,13 +596,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onChanged: (_) => _hasEditedGeminiKey = true,
                     onSubmitted: (_) => _saveGeminiApiKey(),
                     decoration: InputDecoration(
-                      labelText: 'API Key de Gemini',
+                      labelText: l10n.settingsGeminiFieldLabel,
                       hintText: 'AIza...',
                       prefixIcon: const Icon(Icons.key_rounded),
                       suffixIcon: IconButton(
                         tooltip: _obscureGeminiKey
-                            ? 'Mostrar API key'
-                            : 'Ocultar API key',
+                            ? l10n.settingsGeminiShowTooltip
+                            : l10n.settingsGeminiHideTooltip,
                         onPressed: () {
                           setState(() {
                             _obscureGeminiKey = !_obscureGeminiKey;
@@ -551,7 +627,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           minimumSize: const Size(0, 42),
                         ),
                         icon: const Icon(Icons.save_outlined, size: 18),
-                        label: const Text('Guardar'),
+                        label: Text(l10n.settingsGeminiSaveBtn),
                       ),
                       OutlinedButton.icon(
                         onPressed: _testingGeminiKey ? null : _testGeminiApiKey,
@@ -568,13 +644,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               )
                             : const Icon(Icons.verified_user_outlined, size: 18),
                         label: Text(
-                          _testingGeminiKey ? 'Probando...' : 'Probar',
+                          _testingGeminiKey
+                              ? l10n.settingsServerTestingBtn
+                              : l10n.settingsServerTestBtn,
                         ),
                       ),
                       TextButton.icon(
                         onPressed: _deleteGeminiApiKey,
                         icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        label: const Text('Eliminar'),
+                        label: Text(l10n.settingsGeminiDeleteBtn),
                       ),
                     ],
                   ),
@@ -583,7 +661,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          const _SectionHeader(title: 'Acerca de ChefIA'),
+          _SectionHeader(title: l10n.settingsSectionAbout),
           Card(
             child: Column(
               children: [
@@ -592,10 +670,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Icons.soup_kitchen_rounded,
                     color: colorScheme.primary,
                   ),
-                  title: const Text('ChefIA'),
-                  subtitle: const Text(
-                    'Tu asistente de cocina en español',
-                  ),
+                  title: Text(l10n.appTitle),
+                  subtitle: Text(l10n.settingsAboutSubtitle),
                   trailing: Text(
                     'v1.1.0',
                     style: theme.textTheme.labelMedium?.copyWith(
@@ -609,10 +685,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Icons.offline_pin_outlined,
                     color: colorScheme.secondary,
                   ),
-                  title: const Text('Almacenamiento local activo'),
-                  subtitle: const Text(
-                    'Tus recetas guardadas, Mi Despensa y ajustes se conservan en el dispositivo.',
-                  ),
+                  title: Text(l10n.settingsOfflineTitle),
+                  subtitle: Text(l10n.settingsOfflineSubtitle),
                 ),
               ],
             ),

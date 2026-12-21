@@ -1,0 +1,1895 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_en.dart';
+import 'app_localizations_es.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'generated/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegates.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('es'),
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'ChefIA'**
+  String get appTitle;
+
+  /// No description provided for @splashTagline.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu cocina inteligente'**
+  String get splashTagline;
+
+  /// No description provided for @commonCancel.
+  ///
+  /// In es, this message translates to:
+  /// **'Cancelar'**
+  String get commonCancel;
+
+  /// No description provided for @commonGoToSettings.
+  ///
+  /// In es, this message translates to:
+  /// **'Ir a Ajustes'**
+  String get commonGoToSettings;
+
+  /// No description provided for @navExplore.
+  ///
+  /// In es, this message translates to:
+  /// **'Explorar'**
+  String get navExplore;
+
+  /// No description provided for @navImport.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar'**
+  String get navImport;
+
+  /// No description provided for @navSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Mis recetas'**
+  String get navSaved;
+
+  /// No description provided for @navPantry.
+  ///
+  /// In es, this message translates to:
+  /// **'Mi despensa'**
+  String get navPantry;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajustes'**
+  String get navSettings;
+
+  /// No description provided for @categoryAll.
+  ///
+  /// In es, this message translates to:
+  /// **'Todas'**
+  String get categoryAll;
+
+  /// No description provided for @categoryBreakfast.
+  ///
+  /// In es, this message translates to:
+  /// **'Desayuno'**
+  String get categoryBreakfast;
+
+  /// No description provided for @categoryLunch.
+  ///
+  /// In es, this message translates to:
+  /// **'Almuerzo'**
+  String get categoryLunch;
+
+  /// No description provided for @categoryDinner.
+  ///
+  /// In es, this message translates to:
+  /// **'Cena'**
+  String get categoryDinner;
+
+  /// No description provided for @categorySweet.
+  ///
+  /// In es, this message translates to:
+  /// **'Dulce'**
+  String get categorySweet;
+
+  /// No description provided for @dietKeto.
+  ///
+  /// In es, this message translates to:
+  /// **'Keto'**
+  String get dietKeto;
+
+  /// No description provided for @dietSugarFree.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin azúcar'**
+  String get dietSugarFree;
+
+  /// No description provided for @dietVegetarian.
+  ///
+  /// In es, this message translates to:
+  /// **'Vegetariana'**
+  String get dietVegetarian;
+
+  /// No description provided for @dietVegan.
+  ///
+  /// In es, this message translates to:
+  /// **'Vegana'**
+  String get dietVegan;
+
+  /// No description provided for @dietHighProtein.
+  ///
+  /// In es, this message translates to:
+  /// **'Alta en proteína'**
+  String get dietHighProtein;
+
+  /// No description provided for @exploreSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Qué vamos a cocinar hoy?'**
+  String get exploreSubtitle;
+
+  /// No description provided for @explorePantryChip.
+  ///
+  /// In es, this message translates to:
+  /// **'Mi despensa'**
+  String get explorePantryChip;
+
+  /// No description provided for @explorePantryChipCount.
+  ///
+  /// In es, this message translates to:
+  /// **'Mi despensa ({count})'**
+  String explorePantryChipCount(int count);
+
+  /// No description provided for @exploreSearchHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscar recetas en línea o ingredientes...'**
+  String get exploreSearchHint;
+
+  /// No description provided for @exploreClearSearchTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Limpiar búsqueda'**
+  String get exploreClearSearchTooltip;
+
+  /// No description provided for @exploreSearchingOnline.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscando recetas en línea...'**
+  String get exploreSearchingOnline;
+
+  /// No description provided for @exploreEmptyTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'No encontramos recetas con ese filtro'**
+  String get exploreEmptyTitle;
+
+  /// No description provided for @exploreEmptyWithQuery.
+  ///
+  /// In es, this message translates to:
+  /// **'No encontramos resultados en línea para \"{query}\". Puedes crearla al instante con ChefIA.'**
+  String exploreEmptyWithQuery(String query);
+
+  /// No description provided for @exploreEmptyDefault.
+  ///
+  /// In es, this message translates to:
+  /// **'Prueba con otro ingrediente o vuelve a explorar todas las categorías.'**
+  String get exploreEmptyDefault;
+
+  /// No description provided for @exploreGeneratingWithAi.
+  ///
+  /// In es, this message translates to:
+  /// **'Generando receta con ChefIA...'**
+  String get exploreGeneratingWithAi;
+
+  /// No description provided for @exploreGenerateForQuery.
+  ///
+  /// In es, this message translates to:
+  /// **'Generar receta con ChefIA para \"{query}\"'**
+  String exploreGenerateForQuery(String query);
+
+  /// No description provided for @exploreNotWhatLookingFor.
+  ///
+  /// In es, this message translates to:
+  /// **'¿No es lo que buscas? Generar receta con ChefIA para \"{query}\"'**
+  String exploreNotWhatLookingFor(String query);
+
+  /// No description provided for @exploreMinCharsToGenerate.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe al menos 2 caracteres para generar una receta con ChefIA.'**
+  String get exploreMinCharsToGenerate;
+
+  /// No description provided for @exploreClearFilters.
+  ///
+  /// In es, this message translates to:
+  /// **'Limpiar filtros'**
+  String get exploreClearFilters;
+
+  /// No description provided for @exploreWithYourIngredients.
+  ///
+  /// In es, this message translates to:
+  /// **'Con tus ingredientes'**
+  String get exploreWithYourIngredients;
+
+  /// No description provided for @exploreWithYourIngredientsSub.
+  ///
+  /// In es, this message translates to:
+  /// **'Ordenadas por mayor número de coincidencias con tu despensa'**
+  String get exploreWithYourIngredientsSub;
+
+  /// No description provided for @exploreWithYourIngredientsEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Ninguna receta de esta vista coincide aún con tu despensa'**
+  String get exploreWithYourIngredientsEmpty;
+
+  /// No description provided for @exploreMoreInspiration.
+  ///
+  /// In es, this message translates to:
+  /// **'Más inspiración'**
+  String get exploreMoreInspiration;
+
+  /// No description provided for @exploreOtherRecipes.
+  ///
+  /// In es, this message translates to:
+  /// **'Otras recetas para descubrir'**
+  String get exploreOtherRecipes;
+
+  /// No description provided for @exploreOtherRecipesSub.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin coincidencias directas con tu despensa'**
+  String get exploreOtherRecipesSub;
+
+  /// No description provided for @exploreDiscoverRecipes.
+  ///
+  /// In es, this message translates to:
+  /// **'Descubre recetas'**
+  String get exploreDiscoverRecipes;
+
+  /// No description provided for @exploreShuffle.
+  ///
+  /// In es, this message translates to:
+  /// **'Mezclar'**
+  String get exploreShuffle;
+
+  /// No description provided for @exploreRecipeCountOne.
+  ///
+  /// In es, this message translates to:
+  /// **'1 receta'**
+  String get exploreRecipeCountOne;
+
+  /// No description provided for @exploreRecipeCountMany.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} recetas'**
+  String exploreRecipeCountMany(int count);
+
+  /// No description provided for @exploreRetry.
+  ///
+  /// In es, this message translates to:
+  /// **'Reintentar'**
+  String get exploreRetry;
+
+  /// No description provided for @explorePostWorkoutKcal.
+  ///
+  /// In es, this message translates to:
+  /// **'Post-entreno: ~{kcal} kcal quemadas'**
+  String explorePostWorkoutKcal(int kcal);
+
+  /// No description provided for @explorePostWorkoutDefault.
+  ///
+  /// In es, this message translates to:
+  /// **'Post-entreno: recetas recomendadas para recuperarte'**
+  String get explorePostWorkoutDefault;
+
+  /// No description provided for @explorePostWorkoutSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Sugerencias de recuperación desde FormLab'**
+  String get explorePostWorkoutSubtitle;
+
+  /// No description provided for @explorePostWorkoutDismissTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Ocultar aviso post-entreno'**
+  String get explorePostWorkoutDismissTooltip;
+
+  /// No description provided for @recipeCardRemoveTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar de Mis Recetas'**
+  String get recipeCardRemoveTooltip;
+
+  /// No description provided for @recipeCardSaveTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar en Mis Recetas'**
+  String get recipeCardSaveTooltip;
+
+  /// No description provided for @recipeCardPantryMatchOne.
+  ///
+  /// In es, this message translates to:
+  /// **'Tienes 1 ingrediente'**
+  String get recipeCardPantryMatchOne;
+
+  /// No description provided for @recipeCardPantryMatchMany.
+  ///
+  /// In es, this message translates to:
+  /// **'Tienes {count} ingredientes'**
+  String recipeCardPantryMatchMany(int count);
+
+  /// No description provided for @recipeCardServingsOne.
+  ///
+  /// In es, this message translates to:
+  /// **'1 porción'**
+  String get recipeCardServingsOne;
+
+  /// No description provided for @recipeCardServingsMany.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} porciones'**
+  String recipeCardServingsMany(int count);
+
+  /// No description provided for @snackRemovedFromSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitaste \"{title}\" de Mis recetas.'**
+  String snackRemovedFromSaved(String title);
+
+  /// No description provided for @snackSavedToSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'\"{title}\" guardada en Mis recetas.'**
+  String snackSavedToSaved(String title);
+
+  /// No description provided for @savedTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Mis Recetas'**
+  String get savedTitle;
+
+  /// No description provided for @savedShoppingChip.
+  ///
+  /// In es, this message translates to:
+  /// **'Compras'**
+  String get savedShoppingChip;
+
+  /// No description provided for @savedShoppingChipCount.
+  ///
+  /// In es, this message translates to:
+  /// **'Compras ({count})'**
+  String savedShoppingChipCount(int count);
+
+  /// No description provided for @savedEmptyTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no tienes recetas guardadas'**
+  String get savedEmptyTitle;
+
+  /// No description provided for @savedEmptyBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Guarda tus platos favoritos desde Explorar o importa un enlace para tenerlos siempre a mano.'**
+  String get savedEmptyBody;
+
+  /// No description provided for @savedExploreButton.
+  ///
+  /// In es, this message translates to:
+  /// **'Explorar recetas'**
+  String get savedExploreButton;
+
+  /// No description provided for @pantryTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Mi despensa'**
+  String get pantryTitle;
+
+  /// No description provided for @pantryViewRecipes.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver recetas'**
+  String get pantryViewRecipes;
+
+  /// No description provided for @pantryClearTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Vaciar Mi despensa'**
+  String get pantryClearTooltip;
+
+  /// No description provided for @pantryClearedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Se vació Mi despensa.'**
+  String get pantryClearedSnack;
+
+  /// No description provided for @pantryBannerEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Marca los ingredientes que tienes en casa y en Explorar verás primero recetas que puedes cocinar hoy.'**
+  String get pantryBannerEmpty;
+
+  /// No description provided for @pantryBannerCountOne.
+  ///
+  /// In es, this message translates to:
+  /// **'Tienes 1 ingrediente en casa. Explorar ya prioriza recetas con tus coincidencias.'**
+  String get pantryBannerCountOne;
+
+  /// No description provided for @pantryBannerCountMany.
+  ///
+  /// In es, this message translates to:
+  /// **'Tienes {count} ingredientes en casa. Explorar ya prioriza recetas con tus coincidencias.'**
+  String pantryBannerCountMany(int count);
+
+  /// No description provided for @pantrySearchHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscar o añadir ingrediente...'**
+  String get pantrySearchHint;
+
+  /// No description provided for @pantryAddButton.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir'**
+  String get pantryAddButton;
+
+  /// No description provided for @pantryQuickAdd.
+  ///
+  /// In es, this message translates to:
+  /// **'Añadir \"{name}\" a Mi despensa'**
+  String pantryQuickAdd(String name);
+
+  /// No description provided for @pantryAddedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'{emoji} {name} agregado a Mi despensa.'**
+  String pantryAddedSnack(String emoji, String name);
+
+  /// No description provided for @pantryAlreadyAddedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'{emoji} {name} ya está en Mi despensa.'**
+  String pantryAlreadyAddedSnack(String emoji, String name);
+
+  /// No description provided for @pantryInYourPantry.
+  ///
+  /// In es, this message translates to:
+  /// **'En tu despensa'**
+  String get pantryInYourPantry;
+
+  /// No description provided for @pantryNoSelectedMatch.
+  ///
+  /// In es, this message translates to:
+  /// **'Ningún ingrediente marcado coincide con \"{query}\".'**
+  String pantryNoSelectedMatch(String query);
+
+  /// No description provided for @pantryRemoveChipTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar de Mi despensa'**
+  String get pantryRemoveChipTooltip;
+
+  /// No description provided for @pantryNotFoundTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'No encontramos \"{query}\" en el catálogo'**
+  String pantryNotFoundTitle(String query);
+
+  /// No description provided for @pantryNotFoundBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes agregarlo como ingrediente personalizado con el botón de arriba.'**
+  String get pantryNotFoundBody;
+
+  /// No description provided for @pantrySelectAll.
+  ///
+  /// In es, this message translates to:
+  /// **'Marcar todas'**
+  String get pantrySelectAll;
+
+  /// No description provided for @pantryDeselectAll.
+  ///
+  /// In es, this message translates to:
+  /// **'Desmarcar todas'**
+  String get pantryDeselectAll;
+
+  /// No description provided for @pantryCatProteins.
+  ///
+  /// In es, this message translates to:
+  /// **'Proteínas'**
+  String get pantryCatProteins;
+
+  /// No description provided for @pantryCatComplexCarbs.
+  ///
+  /// In es, this message translates to:
+  /// **'Carbohidratos complejos'**
+  String get pantryCatComplexCarbs;
+
+  /// No description provided for @pantryCatVegetables.
+  ///
+  /// In es, this message translates to:
+  /// **'Verduras'**
+  String get pantryCatVegetables;
+
+  /// No description provided for @pantryCatFruits.
+  ///
+  /// In es, this message translates to:
+  /// **'Frutas'**
+  String get pantryCatFruits;
+
+  /// No description provided for @pantryCatDairyEggs.
+  ///
+  /// In es, this message translates to:
+  /// **'Lácteos y huevos'**
+  String get pantryCatDairyEggs;
+
+  /// No description provided for @pantryCatFatsSauces.
+  ///
+  /// In es, this message translates to:
+  /// **'Grasas, aceites y salsas'**
+  String get pantryCatFatsSauces;
+
+  /// No description provided for @pantryCatBasicsSpices.
+  ///
+  /// In es, this message translates to:
+  /// **'Básicos y especias'**
+  String get pantryCatBasicsSpices;
+
+  /// No description provided for @importerTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar receta'**
+  String get importerTitle;
+
+  /// No description provided for @importerHeroTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Convierte cualquier video en una receta clara'**
+  String get importerHeroTitle;
+
+  /// No description provided for @importerHeroBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefIA.'**
+  String get importerHeroBody;
+
+  /// No description provided for @importerReceivedFromShare.
+  ///
+  /// In es, this message translates to:
+  /// **'Enlace recibido desde otra aplicación.'**
+  String get importerReceivedFromShare;
+
+  /// No description provided for @importerLinkLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Enlace del video'**
+  String get importerLinkLabel;
+
+  /// No description provided for @importerClearLinkTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Borrar enlace'**
+  String get importerClearLinkTooltip;
+
+  /// No description provided for @importerPasteTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Pegar del portapapeles'**
+  String get importerPasteTooltip;
+
+  /// No description provided for @importerClipboardEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'El portapapeles está vacío.'**
+  String get importerClipboardEmpty;
+
+  /// No description provided for @importerDetectedPlatform.
+  ///
+  /// In es, this message translates to:
+  /// **'Plataforma detectada:'**
+  String get importerDetectedPlatform;
+
+  /// No description provided for @importerButtonImporting.
+  ///
+  /// In es, this message translates to:
+  /// **'Importando...'**
+  String get importerButtonImporting;
+
+  /// No description provided for @importerButtonImport.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar receta'**
+  String get importerButtonImport;
+
+  /// No description provided for @importerButtonPaste.
+  ///
+  /// In es, this message translates to:
+  /// **'Pegar'**
+  String get importerButtonPaste;
+
+  /// No description provided for @importerServerLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Servidor: {url}'**
+  String importerServerLabel(String url);
+
+  /// No description provided for @importerChangeServer.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambiar'**
+  String get importerChangeServer;
+
+  /// No description provided for @importerSavedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'\"{title}\" guardada en Mis Recetas'**
+  String importerSavedSnack(String title);
+
+  /// No description provided for @importerViewAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver'**
+  String get importerViewAction;
+
+  /// No description provided for @importerProcessingVideo.
+  ///
+  /// In es, this message translates to:
+  /// **'Procesando video de {platform}'**
+  String importerProcessingVideo(String platform);
+
+  /// No description provided for @importerSocialNetwork.
+  ///
+  /// In es, this message translates to:
+  /// **'red social'**
+  String get importerSocialNetwork;
+
+  /// No description provided for @importerStepAnalyzing.
+  ///
+  /// In es, this message translates to:
+  /// **'Analizando enlace...'**
+  String get importerStepAnalyzing;
+
+  /// No description provided for @importerStepExtracting.
+  ///
+  /// In es, this message translates to:
+  /// **'Extrayendo información del video...'**
+  String get importerStepExtracting;
+
+  /// No description provided for @importerStepParsing.
+  ///
+  /// In es, this message translates to:
+  /// **'Interpretando ingredientes y nutrición con IA...'**
+  String get importerStepParsing;
+
+  /// No description provided for @importerGoToSettings.
+  ///
+  /// In es, this message translates to:
+  /// **'Ir a Ajustes'**
+  String get importerGoToSettings;
+
+  /// No description provided for @importerConfigureServer.
+  ///
+  /// In es, this message translates to:
+  /// **'Configurar servidor'**
+  String get importerConfigureServer;
+
+  /// No description provided for @importerPreviewHeader.
+  ///
+  /// In es, this message translates to:
+  /// **'Vista previa editable'**
+  String get importerPreviewHeader;
+
+  /// No description provided for @importerPreviewReady.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisa y ajusta antes de guardar'**
+  String get importerPreviewReady;
+
+  /// No description provided for @importerPreviewTitleLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Título de la receta'**
+  String get importerPreviewTitleLabel;
+
+  /// No description provided for @importerPreviewServings.
+  ///
+  /// In es, this message translates to:
+  /// **'Porciones'**
+  String get importerPreviewServings;
+
+  /// No description provided for @importerPreviewIngredients.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingredientes ({count})'**
+  String importerPreviewIngredients(int count);
+
+  /// No description provided for @importerEditIngredientTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar ingrediente'**
+  String get importerEditIngredientTitle;
+
+  /// No description provided for @importerIngredientLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingrediente'**
+  String get importerIngredientLabel;
+
+  /// No description provided for @importerAmountLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Cantidad'**
+  String get importerAmountLabel;
+
+  /// No description provided for @importerUnitLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Unidad'**
+  String get importerUnitLabel;
+
+  /// No description provided for @importerAddIngredientHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar ingrediente rápido...'**
+  String get importerAddIngredientHint;
+
+  /// No description provided for @importerSaveToLibrary.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar en Mis Recetas'**
+  String get importerSaveToLibrary;
+
+  /// No description provided for @importerSavedInLibrary.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardada en Mis Recetas'**
+  String get importerSavedInLibrary;
+
+  /// No description provided for @importerOpenDetail.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver detalle'**
+  String get importerOpenDetail;
+
+  /// No description provided for @importerImportAnother.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar otra'**
+  String get importerImportAnother;
+
+  /// No description provided for @importerCancel.
+  ///
+  /// In es, this message translates to:
+  /// **'Cancelar'**
+  String get importerCancel;
+
+  /// No description provided for @importerSave.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar'**
+  String get importerSave;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajustes'**
+  String get settingsTitle;
+
+  /// No description provided for @settingsSectionAppearance.
+  ///
+  /// In es, this message translates to:
+  /// **'Apariencia'**
+  String get settingsSectionAppearance;
+
+  /// No description provided for @settingsThemeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tema de la aplicación'**
+  String get settingsThemeTitle;
+
+  /// No description provided for @settingsThemeSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige entre claro, oscuro o seguir el tema del dispositivo.'**
+  String get settingsThemeSubtitle;
+
+  /// No description provided for @settingsThemeSystem.
+  ///
+  /// In es, this message translates to:
+  /// **'Sistema'**
+  String get settingsThemeSystem;
+
+  /// No description provided for @settingsThemeLight.
+  ///
+  /// In es, this message translates to:
+  /// **'Claro'**
+  String get settingsThemeLight;
+
+  /// No description provided for @settingsThemeDark.
+  ///
+  /// In es, this message translates to:
+  /// **'Oscuro'**
+  String get settingsThemeDark;
+
+  /// No description provided for @settingsSectionLanguage.
+  ///
+  /// In es, this message translates to:
+  /// **'Idioma'**
+  String get settingsSectionLanguage;
+
+  /// No description provided for @settingsLanguageTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Idioma de la aplicación'**
+  String get settingsLanguageTitle;
+
+  /// No description provided for @settingsLanguageSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambia el idioma de la interfaz y las recetas generadas con IA en tiempo real.'**
+  String get settingsLanguageSubtitle;
+
+  /// No description provided for @settingsLanguageSystem.
+  ///
+  /// In es, this message translates to:
+  /// **'Sistema'**
+  String get settingsLanguageSystem;
+
+  /// No description provided for @settingsLanguageSpanish.
+  ///
+  /// In es, this message translates to:
+  /// **'Español'**
+  String get settingsLanguageSpanish;
+
+  /// No description provided for @settingsLanguageEnglish.
+  ///
+  /// In es, this message translates to:
+  /// **'Inglés'**
+  String get settingsLanguageEnglish;
+
+  /// No description provided for @settingsSectionKitchen.
+  ///
+  /// In es, this message translates to:
+  /// **'Cocina y medidas'**
+  String get settingsSectionKitchen;
+
+  /// No description provided for @settingsUnitTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Unidad predeterminada'**
+  String get settingsUnitTitle;
+
+  /// No description provided for @settingsUnitSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Se aplicará automáticamente al abrir cualquier receta.'**
+  String get settingsUnitSubtitle;
+
+  /// No description provided for @settingsUnitCups.
+  ///
+  /// In es, this message translates to:
+  /// **'Tazas y cdas'**
+  String get settingsUnitCups;
+
+  /// No description provided for @settingsUnitMetric.
+  ///
+  /// In es, this message translates to:
+  /// **'g / ml'**
+  String get settingsUnitMetric;
+
+  /// No description provided for @settingsSectionServer.
+  ///
+  /// In es, this message translates to:
+  /// **'Servidor de importación'**
+  String get settingsSectionServer;
+
+  /// No description provided for @settingsServerTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'URL del backend FastAPI'**
+  String get settingsServerTitle;
+
+  /// No description provided for @settingsServerSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Por defecto apunta al backend en producción. Para depurar en local usa http://10.0.2.2:8000 o la IP Wi-Fi de tu PC.'**
+  String get settingsServerSubtitle;
+
+  /// No description provided for @settingsServerFieldLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'URL del servidor'**
+  String get settingsServerFieldLabel;
+
+  /// No description provided for @settingsServerInvalidUrl.
+  ///
+  /// In es, this message translates to:
+  /// **'La URL debe comenzar con http:// o https:// (ej. https://chefia-iodb.onrender.com).'**
+  String get settingsServerInvalidUrl;
+
+  /// No description provided for @settingsServerSavedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'URL del servidor guardada: {url}'**
+  String settingsServerSavedSnack(String url);
+
+  /// No description provided for @settingsServerResetSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'URL restablecida a {url}'**
+  String settingsServerResetSnack(String url);
+
+  /// No description provided for @settingsServerSaveBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar URL'**
+  String get settingsServerSaveBtn;
+
+  /// No description provided for @settingsServerTestingBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Probando...'**
+  String get settingsServerTestingBtn;
+
+  /// No description provided for @settingsServerTestBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Probar'**
+  String get settingsServerTestBtn;
+
+  /// No description provided for @settingsServerResetBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Restablecer'**
+  String get settingsServerResetBtn;
+
+  /// No description provided for @settingsServerTestOk.
+  ///
+  /// In es, this message translates to:
+  /// **'Conexión exitosa con {url}'**
+  String settingsServerTestOk(String url);
+
+  /// No description provided for @settingsServerTestFail.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo conectar a {url}/health'**
+  String settingsServerTestFail(String url);
+
+  /// No description provided for @settingsSectionGeminiKey.
+  ///
+  /// In es, this message translates to:
+  /// **'API Key de Gemini'**
+  String get settingsSectionGeminiKey;
+
+  /// No description provided for @settingsGeminiKeyTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu clave personal de Gemini'**
+  String get settingsGeminiKeyTitle;
+
+  /// No description provided for @settingsGeminiKeyActive.
+  ///
+  /// In es, this message translates to:
+  /// **'Activa: lista para usar funciones con IA.'**
+  String get settingsGeminiKeyActive;
+
+  /// No description provided for @settingsGeminiKeyRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Requerida para generar, adaptar, traducir e importar recetas con IA.'**
+  String get settingsGeminiKeyRequired;
+
+  /// No description provided for @settingsGeminiKeyHelp.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes crear una API key gratis en Google AI Studio (aistudio.google.com). Tu clave solo se guarda de forma segura en este dispositivo y nunca se almacena en el servidor.'**
+  String get settingsGeminiKeyHelp;
+
+  /// No description provided for @settingsGeminiOpenAiStudio.
+  ///
+  /// In es, this message translates to:
+  /// **'Abrir aistudio.google.com'**
+  String get settingsGeminiOpenAiStudio;
+
+  /// No description provided for @settingsGeminiOpenBrowserFallback.
+  ///
+  /// In es, this message translates to:
+  /// **'Abre aistudio.google.com desde tu navegador.'**
+  String get settingsGeminiOpenBrowserFallback;
+
+  /// No description provided for @settingsGeminiFieldLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Clave de Google AI Studio (AIza...)'**
+  String get settingsGeminiFieldLabel;
+
+  /// No description provided for @settingsGeminiShowTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Mostrar API key'**
+  String get settingsGeminiShowTooltip;
+
+  /// No description provided for @settingsGeminiHideTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Ocultar API key'**
+  String get settingsGeminiHideTooltip;
+
+  /// No description provided for @settingsGeminiSaveBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar'**
+  String get settingsGeminiSaveBtn;
+
+  /// No description provided for @settingsGeminiDeleteBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar'**
+  String get settingsGeminiDeleteBtn;
+
+  /// No description provided for @settingsGeminiSavedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'API key de Gemini guardada de forma segura en este dispositivo.'**
+  String get settingsGeminiSavedSnack;
+
+  /// No description provided for @settingsGeminiDeletedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'API key de Gemini eliminada de este dispositivo.'**
+  String get settingsGeminiDeletedSnack;
+
+  /// No description provided for @settingsGeminiEmptyTestSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe tu API key de Gemini antes de probarla.'**
+  String get settingsGeminiEmptyTestSnack;
+
+  /// No description provided for @settingsSectionAbout.
+  ///
+  /// In es, this message translates to:
+  /// **'Acerca de ChefIA'**
+  String get settingsSectionAbout;
+
+  /// No description provided for @settingsAboutSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu asistente de cocina inteligente'**
+  String get settingsAboutSubtitle;
+
+  /// No description provided for @settingsOfflineTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Almacenamiento local activo'**
+  String get settingsOfflineTitle;
+
+  /// No description provided for @settingsOfflineSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tus recetas guardadas, Mi Despensa y ajustes se conservan en el dispositivo.'**
+  String get settingsOfflineSubtitle;
+
+  /// No description provided for @byokMissingKeyMessage.
+  ///
+  /// In es, this message translates to:
+  /// **'Configura tu propia API key de Gemini en Ajustes para usar esta función.'**
+  String get byokMissingKeyMessage;
+
+  /// No description provided for @byokDialogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'API Key de Gemini requerida'**
+  String get byokDialogTitle;
+
+  /// No description provided for @detailNotFoundTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta no encontrada'**
+  String get detailNotFoundTitle;
+
+  /// No description provided for @detailNotFoundBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta receta ya no está disponible.'**
+  String get detailNotFoundBody;
+
+  /// No description provided for @detailBack.
+  ///
+  /// In es, this message translates to:
+  /// **'Volver'**
+  String get detailBack;
+
+  /// No description provided for @detailShareTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Compartir receta'**
+  String get detailShareTooltip;
+
+  /// No description provided for @detailSaveTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar en Mis Recetas'**
+  String get detailSaveTooltip;
+
+  /// No description provided for @detailRemoveTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar de Mis Recetas'**
+  String get detailRemoveTooltip;
+
+  /// No description provided for @detailTranslateBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Traducir al español'**
+  String get detailTranslateBtn;
+
+  /// No description provided for @detailTranslating.
+  ///
+  /// In es, this message translates to:
+  /// **'Traduciendo...'**
+  String get detailTranslating;
+
+  /// No description provided for @detailTranslatedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta traducida al español. Puedes guardarla en Mis recetas.'**
+  String get detailTranslatedSnack;
+
+  /// No description provided for @detailTranslateError.
+  ///
+  /// In es, this message translates to:
+  /// **'No pudimos traducir la receta en este momento. Inténtalo de nuevo.'**
+  String get detailTranslateError;
+
+  /// No description provided for @detailAdaptBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Adaptar receta'**
+  String get detailAdaptBtn;
+
+  /// No description provided for @detailAdapting.
+  ///
+  /// In es, this message translates to:
+  /// **'Adaptando...'**
+  String get detailAdapting;
+
+  /// No description provided for @detailAdaptSheetTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Adaptar receta con ChefIA'**
+  String get detailAdaptSheetTitle;
+
+  /// No description provided for @detailAdaptSheetSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige la dieta objetivo. ChefIA evaluará si la adaptación tiene sentido culinario antes de modificarla.'**
+  String get detailAdaptSheetSubtitle;
+
+  /// No description provided for @detailAdaptedBannerTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta adaptada a {diet}'**
+  String detailAdaptedBannerTitle(String diet);
+
+  /// No description provided for @detailViewOriginal.
+  ///
+  /// In es, this message translates to:
+  /// **'Volver a la original'**
+  String get detailViewOriginal;
+
+  /// No description provided for @detailSaveAdapted.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar versión adaptada'**
+  String get detailSaveAdapted;
+
+  /// No description provided for @detailAdaptedSavedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Versión adaptada guardada en Mis recetas.'**
+  String get detailAdaptedSavedSnack;
+
+  /// No description provided for @detailAdaptError.
+  ///
+  /// In es, this message translates to:
+  /// **'No pudimos adaptar la receta en este momento. Inténtalo de nuevo.'**
+  String get detailAdaptError;
+
+  /// No description provided for @detailInfeasibleTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'No recomendamos adaptarla a {diet}'**
+  String detailInfeasibleTitle(String diet);
+
+  /// No description provided for @detailExploreNativeDiet.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscar recetas {diet}'**
+  String detailExploreNativeDiet(String diet);
+
+  /// No description provided for @detailCookingMode.
+  ///
+  /// In es, this message translates to:
+  /// **'Modo Cocina'**
+  String get detailCookingMode;
+
+  /// No description provided for @detailAddToShoppingList.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar a lista de compras'**
+  String get detailAddToShoppingList;
+
+  /// No description provided for @detailShoppingAddedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} ingredientes agregados a la Lista de Compras.'**
+  String detailShoppingAddedSnack(int count);
+
+  /// No description provided for @detailShoppingAllInPantrySnack.
+  ///
+  /// In es, this message translates to:
+  /// **'¡Ya tienes todos los ingredientes en Mi despensa!'**
+  String get detailShoppingAllInPantrySnack;
+
+  /// No description provided for @detailViewListAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver lista'**
+  String get detailViewListAction;
+
+  /// No description provided for @detailServingsLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Porciones'**
+  String get detailServingsLabel;
+
+  /// No description provided for @detailIngredientsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingredientes'**
+  String get detailIngredientsTitle;
+
+  /// No description provided for @detailInPantryBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'En tu despensa'**
+  String get detailInPantryBadge;
+
+  /// No description provided for @detailOptionalBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Opcional'**
+  String get detailOptionalBadge;
+
+  /// No description provided for @detailStepsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Preparación'**
+  String get detailStepsTitle;
+
+  /// No description provided for @detailStepsProgress.
+  ///
+  /// In es, this message translates to:
+  /// **'{done} de {total} pasos'**
+  String detailStepsProgress(int done, int total);
+
+  /// No description provided for @detailNutritionTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Información nutricional'**
+  String get detailNutritionTitle;
+
+  /// No description provided for @detailPerServing.
+  ///
+  /// In es, this message translates to:
+  /// **'Por porción'**
+  String get detailPerServing;
+
+  /// No description provided for @detailPer100g.
+  ///
+  /// In es, this message translates to:
+  /// **'Por 100 g'**
+  String get detailPer100g;
+
+  /// No description provided for @detailNutritionSubServing.
+  ///
+  /// In es, this message translates to:
+  /// **'Valores estimados por porción'**
+  String get detailNutritionSubServing;
+
+  /// No description provided for @detailNutritionSub100g.
+  ///
+  /// In es, this message translates to:
+  /// **'Valores estimados por cada 100 g'**
+  String get detailNutritionSub100g;
+
+  /// No description provided for @detailNutritionLowConfidence.
+  ///
+  /// In es, this message translates to:
+  /// **'Estimación aproximada basada en el peso calculado de los ingredientes.'**
+  String get detailNutritionLowConfidence;
+
+  /// No description provided for @detailLogInMacroLab.
+  ///
+  /// In es, this message translates to:
+  /// **'Registrar en MacroLab'**
+  String get detailLogInMacroLab;
+
+  /// No description provided for @detailMacroLabNotInstalled.
+  ///
+  /// In es, this message translates to:
+  /// **'MacroLab no está instalada en este dispositivo'**
+  String get detailMacroLabNotInstalled;
+
+  /// No description provided for @detailPhotoByPrefix.
+  ///
+  /// In es, this message translates to:
+  /// **'Foto por '**
+  String get detailPhotoByPrefix;
+
+  /// No description provided for @detailPhotoByMiddle.
+  ///
+  /// In es, this message translates to:
+  /// **' en '**
+  String get detailPhotoByMiddle;
+
+  /// No description provided for @detailCalories.
+  ///
+  /// In es, this message translates to:
+  /// **'Calorías'**
+  String get detailCalories;
+
+  /// No description provided for @detailProtein.
+  ///
+  /// In es, this message translates to:
+  /// **'Proteína'**
+  String get detailProtein;
+
+  /// No description provided for @detailCarbs.
+  ///
+  /// In es, this message translates to:
+  /// **'Carbohidratos'**
+  String get detailCarbs;
+
+  /// No description provided for @detailFat.
+  ///
+  /// In es, this message translates to:
+  /// **'Grasas'**
+  String get detailFat;
+
+  /// No description provided for @detailFiber.
+  ///
+  /// In es, this message translates to:
+  /// **'Fibra'**
+  String get detailFiber;
+
+  /// No description provided for @detailSugar.
+  ///
+  /// In es, this message translates to:
+  /// **'Azúcar'**
+  String get detailSugar;
+
+  /// No description provided for @detailSodium.
+  ///
+  /// In es, this message translates to:
+  /// **'Sodio'**
+  String get detailSodium;
+
+  /// No description provided for @detailPrepTime.
+  ///
+  /// In es, this message translates to:
+  /// **'Prep'**
+  String get detailPrepTime;
+
+  /// No description provided for @detailCookTime.
+  ///
+  /// In es, this message translates to:
+  /// **'Cocción'**
+  String get detailCookTime;
+
+  /// No description provided for @detailTotalTime.
+  ///
+  /// In es, this message translates to:
+  /// **'Total'**
+  String get detailTotalTime;
+
+  /// No description provided for @cookingModeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Modo Cocina'**
+  String get cookingModeTitle;
+
+  /// No description provided for @cookingModeExitTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Salir de Modo Cocina'**
+  String get cookingModeExitTooltip;
+
+  /// No description provided for @cookingModeViewIngredients.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver ingredientes'**
+  String get cookingModeViewIngredients;
+
+  /// No description provided for @cookingModeScreenOnTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Mantener pantalla encendida: activado'**
+  String get cookingModeScreenOnTooltip;
+
+  /// No description provided for @cookingModeScreenOffTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Mantener pantalla encendida: desactivado'**
+  String get cookingModeScreenOffTooltip;
+
+  /// No description provided for @cookingModeScreenOnSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Pantalla encendida activada mientras cocinas.'**
+  String get cookingModeScreenOnSnack;
+
+  /// No description provided for @cookingModeScreenOffSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Modo de pantalla normal restaurado.'**
+  String get cookingModeScreenOffSnack;
+
+  /// No description provided for @cookingModeStepOf.
+  ///
+  /// In es, this message translates to:
+  /// **'Paso {current} de {total}'**
+  String cookingModeStepOf(int current, int total);
+
+  /// No description provided for @cookingModeScreenOnLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Pantalla encendida'**
+  String get cookingModeScreenOnLabel;
+
+  /// No description provided for @cookingModeScreenNormalLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Pantalla normal'**
+  String get cookingModeScreenNormalLabel;
+
+  /// No description provided for @cookingModeStepBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'PASO {number}'**
+  String cookingModeStepBadge(int number);
+
+  /// No description provided for @cookingModeStepDone.
+  ///
+  /// In es, this message translates to:
+  /// **'Paso completado'**
+  String get cookingModeStepDone;
+
+  /// No description provided for @cookingModeMarkLastDone.
+  ///
+  /// In es, this message translates to:
+  /// **'Marcar último paso completado'**
+  String get cookingModeMarkLastDone;
+
+  /// No description provided for @cookingModeCompleteAndNext.
+  ///
+  /// In es, this message translates to:
+  /// **'Completar paso y continuar'**
+  String get cookingModeCompleteAndNext;
+
+  /// No description provided for @cookingModePrevious.
+  ///
+  /// In es, this message translates to:
+  /// **'Anterior'**
+  String get cookingModePrevious;
+
+  /// No description provided for @cookingModeNext.
+  ///
+  /// In es, this message translates to:
+  /// **'Siguiente'**
+  String get cookingModeNext;
+
+  /// No description provided for @cookingModeFinish.
+  ///
+  /// In es, this message translates to:
+  /// **'Finalizar'**
+  String get cookingModeFinish;
+
+  /// No description provided for @shoppingListTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Lista de Compras'**
+  String get shoppingListTitle;
+
+  /// No description provided for @shoppingListClearPurchased.
+  ///
+  /// In es, this message translates to:
+  /// **'Limpiar comprados'**
+  String get shoppingListClearPurchased;
+
+  /// No description provided for @shoppingListClearAllTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Vaciar lista'**
+  String get shoppingListClearAllTooltip;
+
+  /// No description provided for @shoppingListClearedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Se vació la Lista de Compras.'**
+  String get shoppingListClearedSnack;
+
+  /// No description provided for @shoppingListAddHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar producto manualmente...'**
+  String get shoppingListAddHint;
+
+  /// No description provided for @shoppingListAddBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar'**
+  String get shoppingListAddBtn;
+
+  /// No description provided for @shoppingListEmptyTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu lista de compras está vacía'**
+  String get shoppingListEmptyTitle;
+
+  /// No description provided for @shoppingListEmptyBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Abre cualquier receta y pulsa \"Agregar a lista de compras\" para añadir automáticamente los ingredientes que te faltan.'**
+  String get shoppingListEmptyBody;
+
+  /// No description provided for @shoppingListToBuy.
+  ///
+  /// In es, this message translates to:
+  /// **'Por comprar'**
+  String get shoppingListToBuy;
+
+  /// No description provided for @shoppingListPurchased.
+  ///
+  /// In es, this message translates to:
+  /// **'Comprados'**
+  String get shoppingListPurchased;
+
+  /// No description provided for @shoppingListRemoveTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar de la lista'**
+  String get shoppingListRemoveTooltip;
+
+  /// No description provided for @importerIngredientNameLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingrediente'**
+  String get importerIngredientNameLabel;
+
+  /// No description provided for @importerApplyBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Aplicar'**
+  String get importerApplyBtn;
+
+  /// No description provided for @importerPreviewBanner.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta extraída · revisa o edita antes de guardar'**
+  String get importerPreviewBanner;
+
+  /// No description provided for @importerPreviewMeta.
+  ///
+  /// In es, this message translates to:
+  /// **'{steps} pasos · {calories} kcal'**
+  String importerPreviewMeta(int steps, int calories);
+
+  /// No description provided for @importerPreviewIngredientsHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Toca un ingrediente para editarlo o agrega los que falten.'**
+  String get importerPreviewIngredientsHint;
+
+  /// No description provided for @importerRemoveIngredientTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar ingrediente'**
+  String get importerRemoveIngredientTooltip;
+
+  /// No description provided for @importerTasteUnit.
+  ///
+  /// In es, this message translates to:
+  /// **'al gusto'**
+  String get importerTasteUnit;
+
+  /// No description provided for @detailSaveShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar'**
+  String get detailSaveShort;
+
+  /// No description provided for @detailSavedShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardada'**
+  String get detailSavedShort;
+
+  /// No description provided for @detailTotalMinutes.
+  ///
+  /// In es, this message translates to:
+  /// **'{minutes} min totales'**
+  String detailTotalMinutes(int minutes);
+
+  /// No description provided for @detailPrepMinutes.
+  ///
+  /// In es, this message translates to:
+  /// **'Prep {minutes} min'**
+  String detailPrepMinutes(int minutes);
+
+  /// No description provided for @detailCookMinutes.
+  ///
+  /// In es, this message translates to:
+  /// **'Cocción {minutes} min'**
+  String detailCookMinutes(int minutes);
+
+  /// No description provided for @detailServingsCount.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 porción} other{{count} porciones}}'**
+  String detailServingsCount(int count);
+
+  /// No description provided for @detailAlreadyMatchesDiet.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta receta ya cumple esta dieta'**
+  String get detailAlreadyMatchesDiet;
+
+  /// No description provided for @detailInfeasibleFallback.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta receta no se puede adaptar a {diet} sin arruinar su resultado. Te recomendamos buscar una receta nativa.'**
+  String detailInfeasibleFallback(String diet);
+
+  /// No description provided for @detailCopiedToShareSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta copiada al portapapeles para compartir.'**
+  String get detailCopiedToShareSnack;
+
+  /// No description provided for @detailShoppingAlreadyInListSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Esos ingredientes faltantes ya estaban en tu Lista de Compras.'**
+  String get detailShoppingAlreadyInListSnack;
+
+  /// No description provided for @detailRemovedFromSavedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta quitada de Mis recetas.'**
+  String get detailRemovedFromSavedSnack;
+
+  /// No description provided for @detailSavedToMyRecipesSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta guardada en Mis recetas.'**
+  String get detailSavedToMyRecipesSnack;
+
+  /// No description provided for @detailIngredientsWithPantry.
+  ///
+  /// In es, this message translates to:
+  /// **'{total} ingredientes · tienes {have} en tu despensa'**
+  String detailIngredientsWithPantry(int total, int have);
+
+  /// No description provided for @detailIngredientsTapToCheck.
+  ///
+  /// In es, this message translates to:
+  /// **'{total} ingredientes · toca para marcar'**
+  String detailIngredientsTapToCheck(int total);
+
+  /// No description provided for @detailCupsUnitShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Tazas'**
+  String get detailCupsUnitShort;
+
+  /// No description provided for @detailAddToShoppingListMissing.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar a lista de compras ({count} faltantes)'**
+  String detailAddToShoppingListMissing(int count);
+
+  /// No description provided for @detailStepsCompleted.
+  ///
+  /// In es, this message translates to:
+  /// **'{done} de {total} pasos completados'**
+  String detailStepsCompleted(int done, int total);
+
+  /// No description provided for @detailResetSteps.
+  ///
+  /// In es, this message translates to:
+  /// **'Reiniciar'**
+  String get detailResetSteps;
+
+  /// No description provided for @detailStepLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Paso {number}'**
+  String detailStepLabel(int number);
+
+  /// No description provided for @detailNutritionStdEstimate.
+  ///
+  /// In es, this message translates to:
+  /// **'Estimación aproximada basada en peso estándar (~{grams} g totales).'**
+  String detailNutritionStdEstimate(int grams);
+
+  /// No description provided for @detailNutritionIngEstimate.
+  ///
+  /// In es, this message translates to:
+  /// **'Estimación calculada con el peso total de los ingredientes (~{grams} g).'**
+  String detailNutritionIngEstimate(int grams);
+
+  /// No description provided for @detailDismissNoticeTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Cerrar aviso'**
+  String get detailDismissNoticeTooltip;
+
+  /// No description provided for @detailServingsOriginalReset.
+  ///
+  /// In es, this message translates to:
+  /// **'Original: {count} · Restablecer'**
+  String detailServingsOriginalReset(int count);
+
+  /// No description provided for @detailServingsAdjustHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Ajusta las cantidades al instante'**
+  String get detailServingsAdjustHint;
+
+  /// No description provided for @detailDecreaseServingsTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Reducir porciones'**
+  String get detailDecreaseServingsTooltip;
+
+  /// No description provided for @detailIncreaseServingsTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Aumentar porciones'**
+  String get detailIncreaseServingsTooltip;
+
+  /// No description provided for @detailCarbsShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Carbos'**
+  String get detailCarbsShort;
+
+  /// No description provided for @detailAdaptedSavedBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardada en Mis recetas'**
+  String get detailAdaptedSavedBadge;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['en', 'es'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
+    case 'es':
+      return AppLocalizationsEs();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

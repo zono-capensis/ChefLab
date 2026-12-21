@@ -104,7 +104,7 @@ void main() {
   testWidgets(
     '5-tab nav, categorized Mi despensa with toggle-all and custom emoji, Explore divider, and debounced search',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final fakeRepo = _FakeRecipeSearchRepository(
         recipesToReturn: const [_onlineDemoRecipe],
@@ -240,7 +240,7 @@ void main() {
   testWidgets(
     'Explore shows retry banner on network error while keeping local recipes visible',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final fakeRepo = _FakeRecipeSearchRepository(
         recipesToReturn: const [_onlineDemoRecipe],
@@ -279,6 +279,7 @@ void main() {
     'RecipeDetailScreen scales servings and tracks preparation checklist',
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({
+        'chefia_locale_code_v1': 'es',
         'chefia_pantry_items_v1': ['avena', 'banano'],
       });
       final prefs = await SharedPreferences.getInstance();

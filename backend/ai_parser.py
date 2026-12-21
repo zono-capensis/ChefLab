@@ -86,6 +86,28 @@ Reglas estrictas para generar recetas:
 8. Incluye "imageQuery": una frase corta y precisa en inglés de 2 a 5 palabras describiendo el plato terminado para buscar una fotografía gastronómica en Unsplash (ej. "chicken potato soup bowl", "grilled sausages skillet dish").
 """.strip()
 
+_GENERATE_SYSTEM_INSTRUCTION_EN = """
+You are ChefIA, a professional chef specializing in Latin American and everyday international cuisine.
+
+Strict rules for generating recipes:
+1. Write ALL recipe fields (title, description, ingredient names, household units, steps, and reason)
+   in natural, clear English.
+2. If the request does not make sense as food or a recipe (e.g. gibberish), respond with
+   isRecipe=false and briefly explain why in English in "reason".
+3. Create a real, practical, delicious recipe for the requested dish or ingredient (honoring
+   authentic traditional dishes such as Colombian ajiaco, bandeja paisa, arepas, etc., or creating
+   a tasty everyday dish when the user searches for an ingredient).
+4. Each ingredient must include household units ("amount", "unit" in English: cup, cups, tbsp,
+   tsp, unit, units, pinch, clove, slice) AND its realistic metric equivalent in "metricAmount"
+   and "metricUnit" (strictly "g" or "ml").
+5. Include clear, concrete steps in "instructions" without duplicate numbering prefixes (minimum 4 steps).
+6. Estimate realistic "nutrition" per serving (calories, proteinG, carbsG, fatG, fiberG, sugarG, sodiumMg).
+7. Keep "category" strictly as one of these exact canonical keys: "Desayunos", "Almuerzos", "Cenas",
+   "Saludable", "Postres", or "Dulce".
+8. Include "imageQuery": a short 2 to 5 word English food photography phrase describing the finished
+   dish for Unsplash search (e.g. "chicken potato soup bowl", "grilled sausages skillet dish").
+""".strip()
+
 _T = TypeVar("_T", bound=BaseModel)
 
 
@@ -379,38 +401,56 @@ def generate_recipe_with_gemini(
     query: str,
     pantry_ingredients: list[str] | None = None,
     *,
+    lang: str = "es",
     api_key: str | None = None,
 ) -> RecipeSchema:
-    """Generates an authentic Spanish Recipe from a search query using `gemini-3.5-flash-lite`."""
+    """Generates an authentic Recipe in Spanish or English from a search query using `gemini-3.5-flash-lite`."""
     resolved_key, model_name, using_user_key = _get_api_key_and_model(
         api_key=api_key,
         model_env_var="GEMINI_GENERATE_MODEL",
         default_model=DEFAULT_GENERATE_MODEL,
     )
     client = genai.Client(api_key=resolved_key)
+    is_english = (lang or "es").strip().lower().startswith("en")
 
     pantry_note = ""
     if pantry_ingredients:
         cleaned_pantry = [item.strip() for item in pantry_ingredients if item.strip()]
         if cleaned_pantry:
-            pantry_note = (
-                "\nIngredientes que el usuario ya tiene en Mi despensa "
-                f"(úsalos cuando encajen naturalmente): {', '.join(cleaned_pantry[:15])}."
-            )
+            if is_english:
+                pantry_note = (
+                    "\nIngredients the user already has in their pantry "
+                    f"(use them when they fit naturally): {', '.join(cleaned_pantry[:15])}."
+                )
+            else:
+                pantry_note = (
+                    "\nIngredientes que el usuario ya tiene en Mi despensa "
+                    f"(úsalos cuando encajen naturalmente): {', '.join(cleaned_pantry[:15])}."
+                )
 
-    prompt = (
-        f'Genera una receta completa y auténtica en español para la búsqueda: "{query.strip()}".'
-        f"{pantry_note}\n"
-        "Devuelve estrictamente el esquema JSON solicitado con ingredientes en tazas/cdas y g/ml, "
-        "pasos claros y tabla nutricional por porción."
-    )
+    if is_english:
+        prompt = (
+            f'Generate a complete, authentic recipe in English for the search query: "{query.strip()}".'
+            f"{pantry_note}\n"
+            "Return strictly the requested JSON schema with ingredients in cups/tbsp and g/ml, "
+            "clear steps, and nutrition per serving."
+        )
+        system_instruction = _GENERATE_SYSTEM_INSTRUCTION_EN
+    else:
+        prompt = (
+            f'Genera una receta completa y auténtica en español para la búsqueda: "{query.strip()}".'
+            f"{pantry_note}\n"
+            "Devuelve estrictamente el esquema JSON solicitado con ingredientes en tazas/cdas y g/ml, "
+            "pasos claros y tabla nutricional por porción."
+        )
+        system_instruction = _GENERATE_SYSTEM_INSTRUCTION
 
     response = _generate_with_retries(
         client=client,
         model_name=model_name,
         contents=prompt,
         config=types.GenerateContentConfig(
-            system_instruction=_GENERATE_SYSTEM_INSTRUCTION,
+            system_instruction=system_instruction,
             response_mime_type="application/json",
             response_schema=GeminiRecipeExtraction,
             temperature=0.35,
@@ -422,10 +462,12 @@ def generate_recipe_with_gemini(
 
     if not extraction.isRecipe:
         reason = (extraction.reason or "").strip()
-        raise NotARecipeError(
-            reason
-            or f'No pudimos generar una receta válida para "{query}". Prueba con otro plato o ingrediente.'
+        fallback_reason = (
+            f'Could not generate a valid recipe for "{query}". Try another dish or ingredient.'
+            if is_english
+            else f'No pudimos generar una receta válida para "{query}". Prueba con otro plato o ingrediente.'
         )
+        raise NotARecipeError(reason or fallback_reason)
 
     if (
         not extraction.title.strip()
@@ -433,7 +475,9 @@ def generate_recipe_with_gemini(
         or not extraction.instructions
     ):
         raise NotARecipeError(
-            "La receta generada no incluyó suficientes ingredientes o pasos."
+            "The generated recipe did not include enough ingredients or steps."
+            if is_english
+            else "La receta generada no incluyó suficientes ingredientes o pasos."
         )
 
     slug = re.sub(r"[^a-z0-9]+", "_", query.strip().lower()).strip("_")[:28] or "receta"
@@ -444,11 +488,16 @@ def generate_recipe_with_gemini(
     ).strip() or f"{extraction.title.strip()} food"
     unsplash_photo = fetch_unsplash_photo(image_query)
 
+    default_description = (
+        f"Recipe generated with ChefIA for {query.strip()}."
+        if is_english
+        else f"Receta generada con ChefIA para {query.strip()}."
+    )
+
     return RecipeSchema(
         id=recipe_id,
         title=extraction.title.strip(),
-        description=extraction.description.strip()
-        or f"Receta generada con ChefIA para {query.strip()}.",
+        description=extraction.description.strip() or default_description,
         imageUrl=unsplash_photo.imageUrl if unsplash_photo else "",
         imageAuthor=unsplash_photo.imageAuthor if unsplash_photo else None,
         imageAuthorUrl=unsplash_photo.imageAuthorUrl if unsplash_photo else None,
@@ -495,10 +544,42 @@ Reglas estrictas de adaptación:
 """.strip()
 
 
+_DIET_LABELS_EN: dict[str, str] = {
+    "keto": "Keto (ketogenic, very low-carb)",
+    "sin_azucar": "Sugar-free (no added sugar)",
+    "vegetariana": "Vegetarian (no meat, poultry, or fish)",
+    "vegana": "Vegan (100% plant-based, no meat, dairy, eggs, or honey)",
+    "alta_proteina": "High protein (at least ~25 g protein per serving)",
+}
+
+_ADAPT_SYSTEM_INSTRUCTION_EN = """
+You are ChefIA, an honest and realistic nutritionist-chef specializing in adapting recipes to specific diets.
+
+Strict adaptation rules:
+1. Evaluate FIRST whether the adaptation truly makes culinary sense:
+   - Feasible (`feasible=true`): when a delicious, faithful result is achievable without destroying
+     the essence of the dish (e.g. swapping sugar for erythritol/stevia/fruit in a simple dessert or sauce,
+     swapping meat for tofu/legumes/mushrooms in a stew or stir-fry, or boosting protein with chicken breast,
+     egg whites, Greek yogurt, or legumes).
+   - Not feasible (`feasible=false`): when the dish's core identity depends completely on the forbidden
+     ingredient and adapting it would produce an unrealistic or poor result (e.g. strict keto traditional
+     pandebono or classic rice pudding, or vegan ribeye steak). In that case return `feasible=false`,
+     `adaptedRecipe=null`, and a clear English `message` recommending browsing native recipes for that diet.
+2. If `feasible=true`:
+   - Return the full `adaptedRecipe` in natural English with household ("amount", "unit") AND metric
+     ("metricAmount", "metricUnit": "g" or "ml") ingredients, updated steps, estimated `totalWeightGrams`,
+     recalculated `nutrition`, and `dietTags` including the target diet.
+   - Keep `category` as one of the exact canonical keys: "Desayunos", "Almuerzos", "Cenas",
+     "Saludable", "Postres", or "Dulce".
+   - Write a short English `adaptationNote` (1-2 sentences) explaining what was substituted or adjusted.
+""".strip()
+
+
 def adapt_recipe_with_gemini(
     recipe: RecipeSchema,
     target_diet: DietTagLiteral,
     *,
+    lang: str = "es",
     api_key: str | None = None,
 ) -> AdaptResponse:
     """Evaluates culinary feasibility and adapts a Recipe to [target_diet] using `gemini-3.5-flash-lite`."""
@@ -508,25 +589,42 @@ def adapt_recipe_with_gemini(
         default_model=DEFAULT_GENERATE_MODEL,
     )
     client = genai.Client(api_key=resolved_key)
+    is_english = (lang or "es").strip().lower().startswith("en")
 
-    diet_description = _DIET_LABELS.get(target_diet, target_diet)
+    diet_description = (
+        _DIET_LABELS_EN.get(target_diet, target_diet)
+        if is_english
+        else _DIET_LABELS.get(target_diet, target_diet)
+    )
     recipe_summary = recipe.model_dump(mode="json")
 
-    prompt = (
-        f"Dieta objetivo: {target_diet} ({diet_description}).\n"
-        "Evalúa si esta receta puede adaptarse de forma realista y sabrosa a esa dieta. "
-        "Si es viable, devuelve la receta adaptada completa con nutrición recalculada y una nota corta "
-        "de cambios. Si no es viable sin arruinar el plato, responde feasible=false recomendando buscar "
-        "una receta nativa de esa dieta.\n\n"
-        f"Receta original:\n{json.dumps(recipe_summary, ensure_ascii=False, indent=2)}"
-    )
+    if is_english:
+        prompt = (
+            f"Target diet: {target_diet} ({diet_description}).\n"
+            "Evaluate whether this recipe can be realistically and tastily adapted to that diet. "
+            "If feasible, return the complete adapted recipe in English with recalculated nutrition and "
+            "a short note of changes. If not feasible without ruining the dish, return feasible=false "
+            "and recommend browsing a native recipe for that diet.\n\n"
+            f"Original recipe:\n{json.dumps(recipe_summary, ensure_ascii=False, indent=2)}"
+        )
+        system_instruction = _ADAPT_SYSTEM_INSTRUCTION_EN
+    else:
+        prompt = (
+            f"Dieta objetivo: {target_diet} ({diet_description}).\n"
+            "Evalúa si esta receta puede adaptarse de forma realista y sabrosa a esa dieta. "
+            "Si es viable, devuelve la receta adaptada completa con nutrición recalculada y una nota corta "
+            "de cambios. Si no es viable sin arruinar el plato, responde feasible=false recomendando buscar "
+            "una receta nativa de esa dieta.\n\n"
+            f"Receta original:\n{json.dumps(recipe_summary, ensure_ascii=False, indent=2)}"
+        )
+        system_instruction = _ADAPT_SYSTEM_INSTRUCTION
 
     response = _generate_with_retries(
         client=client,
         model_name=model_name,
         contents=prompt,
         config=types.GenerateContentConfig(
-            system_instruction=_ADAPT_SYSTEM_INSTRUCTION,
+            system_instruction=system_instruction,
             response_mime_type="application/json",
             response_schema=GeminiRecipeAdaptation,
             temperature=0.25,
@@ -537,11 +635,16 @@ def adapt_recipe_with_gemini(
     parsed = _parse_structured_response(response, GeminiRecipeAdaptation)
 
     if not parsed.feasible or parsed.adaptedRecipe is None:
+        fallback_infeasible = (
+            f"This recipe cannot be adapted to {diet_description} without losing its essence. "
+            "We recommend browsing native recipes for that diet."
+            if is_english
+            else f"Esta receta no se puede adaptar a {diet_description} sin perder su esencia. "
+            "Te recomendamos explorar recetas nativas de esa dieta."
+        )
         return AdaptResponse(
             feasible=False,
-            message=parsed.message.strip()
-            or f"Esta receta no se puede adaptar a {diet_description} sin perder su esencia. "
-            "Te recomendamos explorar recetas nativas de esa dieta.",
+            message=parsed.message.strip() or fallback_infeasible,
             adaptationNote=None,
             adaptedRecipe=None,
         )
@@ -572,11 +675,21 @@ def adapt_recipe_with_gemini(
         nutrition=body.nutrition,
     )
 
+    default_ok_message = (
+        "Recipe adapted successfully."
+        if is_english
+        else "Receta adaptada correctamente."
+    )
+    default_note = (
+        f"Recipe adjusted for {diet_description}."
+        if is_english
+        else f"Receta ajustada para dieta {diet_description}."
+    )
+
     return AdaptResponse(
         feasible=True,
-        message=parsed.message.strip() or "Receta adaptada correctamente.",
-        adaptationNote=(parsed.adaptationNote or "").strip()
-        or f"Receta ajustada para dieta {diet_description}.",
+        message=parsed.message.strip() or default_ok_message,
+        adaptationNote=(parsed.adaptationNote or "").strip() or default_note,
         adaptedRecipe=adapted_schema,
     )
 

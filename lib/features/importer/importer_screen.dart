@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
@@ -47,7 +48,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
     if (!mounted) return;
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('El portapapeles está vacío.')),
+        SnackBar(content: Text(context.l10n.importerClipboardEmpty)),
       );
       return;
     }
@@ -57,6 +58,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final state = ref.watch(importerProvider);
@@ -80,7 +82,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Importar receta'),
+        title: Text(l10n.importerTitle),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -117,7 +119,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Convierte cualquier video en una receta clara',
+                        l10n.importerHeroTitle,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: colorScheme.onPrimaryContainer,
@@ -128,7 +130,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefIA.',
+                  l10n.importerHeroBody,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: colorScheme.onPrimaryContainer.withValues(
                       alpha: 0.9,
@@ -170,7 +172,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Enlace recibido desde otra aplicación.',
+                      l10n.importerReceivedFromShare,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: colorScheme.onSecondaryContainer,
                         fontWeight: FontWeight.w700,
@@ -183,7 +185,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
           ],
           const SizedBox(height: 18),
           Text(
-            'Enlace del video',
+            l10n.importerLinkLabel,
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),
@@ -208,7 +210,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
                 children: [
                   if (state.url.isNotEmpty)
                     IconButton(
-                      tooltip: 'Borrar enlace',
+                      tooltip: l10n.importerClearLinkTooltip,
                       onPressed: isLoading
                           ? null
                           : () {
@@ -218,7 +220,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
                       icon: const Icon(Icons.close_rounded),
                     ),
                   IconButton(
-                    tooltip: 'Pegar del portapapeles',
+                    tooltip: l10n.importerPasteTooltip,
                     onPressed: isLoading ? null : _pasteFromClipboard,
                     icon: const Icon(Icons.content_paste_rounded),
                   ),
@@ -231,7 +233,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
             Row(
               children: [
                 Text(
-                  'Plataforma detectada:',
+                  l10n.importerDetectedPlatform,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -264,7 +266,9 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
                         )
                       : const Icon(Icons.download_for_offline_outlined),
                   label: Text(
-                    isLoading ? 'Importando...' : 'Importar receta',
+                    isLoading
+                        ? l10n.importerButtonImporting
+                        : l10n.importerButtonImport,
                   ),
                 ),
               ),
@@ -272,7 +276,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
               OutlinedButton.icon(
                 onPressed: isLoading ? null : _pasteFromClipboard,
                 icon: const Icon(Icons.content_paste_rounded, size: 18),
-                label: const Text('Pegar'),
+                label: Text(l10n.importerButtonPaste),
               ),
             ],
           ),
@@ -287,7 +291,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Servidor: $serverUrl',
+                  l10n.importerServerLabel(serverUrl),
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
@@ -299,7 +303,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                 ),
-                child: const Text('Cambiar'),
+                child: Text(l10n.importerChangeServer),
               ),
             ],
           ),
@@ -344,11 +348,9 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
                   ..hideCurrentSnackBar()
                   ..showSnackBar(
                     SnackBar(
-                      content: Text(
-                        '"${saved.title}" guardada en Mis Recetas',
-                      ),
+                      content: Text(l10n.importerSavedSnack(saved.title)),
                       action: SnackBarAction(
-                        label: 'Ver',
+                        label: l10n.importerViewAction,
                         onPressed: () => context.push('/recipe/${saved.id}'),
                       ),
                     ),
@@ -383,6 +385,7 @@ class _ExtractionProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     const steps = ImportProgressStep.values;
@@ -400,7 +403,9 @@ class _ExtractionProgressCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Procesando video de ${platform?.label ?? 'red social'}',
+                    l10n.importerProcessingVideo(
+                      platform?.label ?? l10n.importerSocialNetwork,
+                    ),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -436,7 +441,7 @@ class _ExtractionProgressCard extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      steps[i].label,
+                      steps[i].localizedLabel(l10n),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: i == activeIndex
                             ? FontWeight.w700
@@ -474,8 +479,15 @@ class _ImportErrorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final displayMessage =
+        isAuthError &&
+            message ==
+                'Configura tu propia API key de Gemini en Ajustes para usar esta función.'
+        ? l10n.byokMissingKeyMessage
+        : message;
 
     return Card(
       color: colorScheme.errorContainer.withValues(alpha: 0.6),
@@ -498,7 +510,7 @@ class _ImportErrorCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    message,
+                    displayMessage,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onErrorContainer,
                       fontWeight: FontWeight.w600,
@@ -520,7 +532,7 @@ class _ImportErrorCard extends StatelessWidget {
                       minimumSize: const Size(0, 40),
                     ),
                     icon: const Icon(Icons.settings_outlined, size: 18),
-                    label: const Text('Ir a Ajustes'),
+                    label: Text(l10n.importerGoToSettings),
                   ),
                 FilledButton.tonalIcon(
                   onPressed: onRetry,
@@ -528,7 +540,7 @@ class _ImportErrorCard extends StatelessWidget {
                     minimumSize: const Size(0, 40),
                   ),
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Reintentar'),
+                  label: Text(l10n.exploreRetry),
                 ),
                 if (isConnectionError && !isAuthError)
                   OutlinedButton.icon(
@@ -537,7 +549,7 @@ class _ImportErrorCard extends StatelessWidget {
                       minimumSize: const Size(0, 40),
                     ),
                     icon: const Icon(Icons.settings_outlined, size: 18),
-                    label: const Text('Configurar servidor'),
+                    label: Text(l10n.importerConfigureServer),
                   ),
               ],
             ),
@@ -611,7 +623,7 @@ class _EditableRecipePreviewCardState
       Ingredient(
         name: name,
         amount: 1,
-        unit: 'al gusto',
+        unit: context.l10n.importerTasteUnit,
         metricAmount: 10,
         metricUnit: 'g',
       ),
@@ -633,14 +645,17 @@ class _EditableRecipePreviewCardState
     final updated = await showDialog<Ingredient>(
       context: context,
       builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
         return AlertDialog(
-          title: const Text('Editar ingrediente'),
+          title: Text(l10n.importerEditIngredientTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: nameController,
-                decoration: const InputDecoration(labelText: 'Ingrediente'),
+                decoration: InputDecoration(
+                  labelText: l10n.importerIngredientNameLabel,
+                ),
               ),
               const SizedBox(height: 10),
               Row(
@@ -651,14 +666,18 @@ class _EditableRecipePreviewCardState
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(labelText: 'Cantidad'),
+                      decoration: InputDecoration(
+                        labelText: l10n.importerAmountLabel,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
                       controller: unitController,
-                      decoration: const InputDecoration(labelText: 'Unidad'),
+                      decoration: InputDecoration(
+                        labelText: l10n.importerUnitLabel,
+                      ),
                     ),
                   ),
                 ],
@@ -668,7 +687,7 @@ class _EditableRecipePreviewCardState
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancelar'),
+              child: Text(l10n.commonCancel),
             ),
             FilledButton(
               onPressed: () {
@@ -694,7 +713,7 @@ class _EditableRecipePreviewCardState
                   ),
                 );
               },
-              child: const Text('Aplicar'),
+              child: Text(l10n.importerApplyBtn),
             ),
           ],
         );
@@ -736,7 +755,7 @@ class _EditableRecipePreviewCardState
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Receta extraída · revisa o edita antes de guardar',
+                    context.l10n.importerPreviewBanner,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: colorScheme.onSecondaryContainer,
                       fontWeight: FontWeight.w700,
@@ -768,11 +787,16 @@ class _EditableRecipePreviewCardState
                       compact: true,
                     ),
                     Chip(
-                      label: Text(recipe.category),
+                      label: Text(
+                        localizedExploreCategory(recipe.category, context.l10n),
+                      ),
                       visualDensity: VisualDensity.compact,
                     ),
                     Text(
-                      '${recipe.instructions.length} pasos · ${recipe.nutrition.calories} kcal',
+                      context.l10n.importerPreviewMeta(
+                        recipe.instructions.length,
+                        recipe.nutrition.calories,
+                      ),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -787,9 +811,9 @@ class _EditableRecipePreviewCardState
                       widget.onChanged(recipe.copyWith(title: value.trim()));
                     }
                   },
-                  decoration: const InputDecoration(
-                    labelText: 'Título de la receta',
-                    prefixIcon: Icon(Icons.edit_outlined),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.importerPreviewTitleLabel,
+                    prefixIcon: const Icon(Icons.edit_outlined),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -802,14 +826,14 @@ class _EditableRecipePreviewCardState
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Porciones',
+                        context.l10n.importerPreviewServings,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                     IconButton.filledTonal(
-                      tooltip: 'Reducir porciones',
+                      tooltip: context.l10n.detailDecreaseServingsTooltip,
                       visualDensity: VisualDensity.compact,
                       onPressed: recipe.servings > 1
                           ? () => _updateServings(recipe.servings - 1)
@@ -827,7 +851,7 @@ class _EditableRecipePreviewCardState
                       ),
                     ),
                     IconButton.filledTonal(
-                      tooltip: 'Aumentar porciones',
+                      tooltip: context.l10n.detailIncreaseServingsTooltip,
                       visualDensity: VisualDensity.compact,
                       onPressed: recipe.servings < 24
                           ? () => _updateServings(recipe.servings + 1)
@@ -838,14 +862,16 @@ class _EditableRecipePreviewCardState
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Ingredientes rápidos (${recipe.ingredients.length})',
+                  context.l10n.importerPreviewIngredients(
+                    recipe.ingredients.length,
+                  ),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Toca un ingrediente para editarlo o agrega los que falten.',
+                  context.l10n.importerPreviewIngredientsHint,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -873,13 +899,14 @@ class _EditableRecipePreviewCardState
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          tooltip: 'Editar ingrediente',
+                          tooltip: context.l10n.importerEditIngredientTitle,
                           icon: const Icon(Icons.edit_outlined, size: 18),
                           onPressed: () => _editIngredientDialog(i),
                         ),
                         if (recipe.ingredients.length > 1)
                           IconButton(
-                            tooltip: 'Quitar ingrediente',
+                            tooltip:
+                                context.l10n.importerRemoveIngredientTooltip,
                             icon: const Icon(
                               Icons.delete_outline_rounded,
                               size: 18,
@@ -898,8 +925,8 @@ class _EditableRecipePreviewCardState
                         controller: _newIngredientController,
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _addQuickIngredient(),
-                        decoration: const InputDecoration(
-                          hintText: 'Agregar ingrediente rápido...',
+                        decoration: InputDecoration(
+                          hintText: context.l10n.importerAddIngredientHint,
                           isDense: true,
                         ),
                       ),
@@ -910,7 +937,7 @@ class _EditableRecipePreviewCardState
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 44),
                       ),
-                      child: const Text('Añadir'),
+                      child: Text(context.l10n.pantryAddButton),
                     ),
                   ],
                 ),
@@ -926,8 +953,8 @@ class _EditableRecipePreviewCardState
                     ),
                     label: Text(
                       widget.isSaved
-                          ? 'Guardada en Mis Recetas'
-                          : 'Guardar en Mis Recetas',
+                          ? context.l10n.importerSavedInLibrary
+                          : context.l10n.importerSaveToLibrary,
                     ),
                   ),
                 ),
@@ -938,13 +965,13 @@ class _EditableRecipePreviewCardState
                       child: OutlinedButton.icon(
                         onPressed: widget.onOpenDetail,
                         icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                        label: const Text('Abrir detalle'),
+                        label: Text(context.l10n.importerOpenDetail),
                       ),
                     ),
                     const SizedBox(width: 10),
                     TextButton(
                       onPressed: widget.onReset,
-                      child: const Text('Nuevo enlace'),
+                      child: Text(context.l10n.importerImportAnother),
                     ),
                   ],
                 ),

@@ -189,7 +189,7 @@ void main() {
   testWidgets(
     'RecipeDetailScreen translates English API recipe to Spanish and saves translated version',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final fakeService = _FakeTranslateImportService(_spanishTranslatedRecipe);
 
@@ -244,6 +244,7 @@ void main() {
     (WidgetTester tester) async {
       // User already has Avena in Mi Despensa -> Avena en hojuelas should NOT be added to shopping list.
       SharedPreferences.setMockInitialValues({
+        'chefia_locale_code_v1': 'es',
         'chefia_pantry_items_v1': ['avena'],
       });
       final prefs = await SharedPreferences.getInstance();

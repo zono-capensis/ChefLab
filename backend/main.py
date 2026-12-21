@@ -238,7 +238,7 @@ async def generate_recipe(
     """Devuelve la receta desde caché persistente si existe; si no, la genera con Gemini y la guarda."""
     user_api_key = _require_gemini_api_key(x_gemini_api_key)
 
-    cached = generated_recipe_cache.get(payload.query)
+    cached = generated_recipe_cache.get(payload.query, lang=payload.lang)
     if cached is not None:
         return cached
 
@@ -247,6 +247,7 @@ async def generate_recipe(
             generate_recipe_with_gemini,
             payload.query,
             payload.pantryIngredients,
+            lang=payload.lang,
             api_key=user_api_key,
         )
     except NotARecipeError as exc:
@@ -270,7 +271,7 @@ async def generate_recipe(
             detail=str(exc),
         ) from exc
 
-    generated_recipe_cache.put(payload.query, generated)
+    generated_recipe_cache.put(payload.query, generated, lang=payload.lang)
     return generated
 
 
@@ -291,6 +292,7 @@ async def adapt_recipe(
         recipe_id=payload.recipe.id,
         recipe_title=payload.recipe.title,
         target_diet=payload.targetDiet,
+        lang=payload.lang,
     )
     if cached is not None:
         return cached
@@ -300,6 +302,7 @@ async def adapt_recipe(
             adapt_recipe_with_gemini,
             payload.recipe,
             payload.targetDiet,
+            lang=payload.lang,
             api_key=user_api_key,
         )
     except (MissingApiKeyError, InvalidApiKeyError) as exc:
@@ -323,5 +326,6 @@ async def adapt_recipe(
         recipe_title=payload.recipe.title,
         target_diet=payload.targetDiet,
         response=result,
+        lang=payload.lang,
     )
     return result

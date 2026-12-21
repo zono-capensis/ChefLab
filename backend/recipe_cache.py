@@ -61,8 +61,19 @@ class GeneratedRecipeCache:
             # En entornos efímeros o de solo lectura mantenemos el caché en memoria.
             pass
 
-    def get(self, raw_query: str) -> RecipeSchema | None:
-        key = normalize_cache_query(raw_query)
+    @staticmethod
+    def _build_key(raw_query: str, lang: str = "es") -> str:
+        base = normalize_cache_query(raw_query)
+        if not base:
+            return ""
+        normalized_lang = (lang or "es").strip().lower()
+        # Keep Spanish keys unprefixed for full backward compatibility with existing cache files.
+        if normalized_lang == "en":
+            return f"{base}__en"
+        return base
+
+    def get(self, raw_query: str, *, lang: str = "es") -> RecipeSchema | None:
+        key = self._build_key(raw_query, lang)
         if not key:
             return None
         with self._lock:
@@ -75,8 +86,8 @@ class GeneratedRecipeCache:
                 self._store.pop(key, None)
                 return None
 
-    def put(self, raw_query: str, recipe: RecipeSchema) -> None:
-        key = normalize_cache_query(raw_query)
+    def put(self, raw_query: str, recipe: RecipeSchema, *, lang: str = "es") -> None:
+        key = self._build_key(raw_query, lang)
         if not key:
             return
         with self._lock:
@@ -119,9 +130,17 @@ class AdaptedRecipeCache:
             pass
 
     @staticmethod
-    def build_key(recipe_id: str, recipe_title: str, target_diet: str) -> str:
+    def build_key(
+        recipe_id: str,
+        recipe_title: str,
+        target_diet: str,
+        lang: str = "es",
+    ) -> str:
         base = recipe_id.strip() or recipe_title.strip()
-        return f"{normalize_cache_query(base)}__{normalize_cache_query(target_diet)}"
+        key = f"{normalize_cache_query(base)}__{normalize_cache_query(target_diet)}"
+        if (lang or "es").strip().lower() == "en":
+            return f"{key}__en"
+        return key
 
     def get(
         self,
@@ -129,8 +148,9 @@ class AdaptedRecipeCache:
         recipe_id: str,
         recipe_title: str,
         target_diet: str,
+        lang: str = "es",
     ) -> AdaptResponse | None:
-        key = self.build_key(recipe_id, recipe_title, target_diet)
+        key = self.build_key(recipe_id, recipe_title, target_diet, lang=lang)
         if not key:
             return None
         with self._lock:
@@ -150,8 +170,9 @@ class AdaptedRecipeCache:
         recipe_title: str,
         target_diet: str,
         response: AdaptResponse,
+        lang: str = "es",
     ) -> None:
-        key = self.build_key(recipe_id, recipe_title, target_diet)
+        key = self.build_key(recipe_id, recipe_title, target_diet, lang=lang)
         if not key:
             return
         with self._lock:

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n_extension.dart';
 import '../models/models.dart';
 import 'platform_badge.dart';
 import 'recipe_image.dart';
@@ -26,6 +27,7 @@ class RecipeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -90,8 +92,8 @@ class RecipeCard extends StatelessWidget {
                       shape: const CircleBorder(),
                       child: IconButton(
                         tooltip: isSaved
-                            ? 'Quitar de Mis Recetas'
-                            : 'Guardar en Mis Recetas',
+                            ? l10n.recipeCardRemoveTooltip
+                            : l10n.recipeCardSaveTooltip,
                         visualDensity: VisualDensity.compact,
                         onPressed: onToggleSave,
                         icon: Icon(
@@ -121,7 +123,7 @@ class RecipeCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            recipe.category,
+                            localizedExploreCategory(recipe.category, l10n),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -153,8 +155,10 @@ class RecipeCard extends StatelessWidget {
                                   Flexible(
                                     child: Text(
                                       pantryMatchCount == 1
-                                          ? 'Tienes 1 ingrediente'
-                                          : 'Tienes $pantryMatchCount ingredientes',
+                                          ? l10n.recipeCardPantryMatchOne
+                                          : l10n.recipeCardPantryMatchMany(
+                                              pantryMatchCount,
+                                            ),
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         fontSize: 11,
@@ -223,7 +227,7 @@ class RecipeCard extends StatelessWidget {
                                 ),
                               ),
                               child: Text(
-                                '${diet.emoji} ${diet.label}',
+                                '${diet.emoji} ${diet.localizedLabel(l10n)}',
                                 style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
@@ -246,8 +250,9 @@ class RecipeCard extends StatelessWidget {
                       ),
                       _MetaItem(
                         icon: Icons.people_outline_rounded,
-                        label:
-                            '${recipe.servings} ${recipe.servings == 1 ? 'porción' : 'porciones'}',
+                        label: recipe.servings == 1
+                            ? l10n.recipeCardServingsOne
+                            : l10n.recipeCardServingsMany(recipe.servings),
                       ),
                       _MetaItem(
                         icon: Icons.local_fire_department_outlined,

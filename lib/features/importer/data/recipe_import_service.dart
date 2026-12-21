@@ -162,15 +162,17 @@ class RecipeImportService {
     }
   }
 
-  /// Generates a complete Spanish [Recipe] via `POST {baseUrl}/generate` (Gemini fallback)
-  /// when external recipe APIs return no results for a query like "ajiaco" or "salchicha".
+  /// Generates a complete [Recipe] via `POST {baseUrl}/generate` (Gemini fallback)
+  /// in the requested language (`lang`: `'es'` or `'en'`).
   Future<Recipe> generateRecipe({
     required String baseUrl,
     required String query,
     List<String> pantryIngredients = const [],
+    String lang = 'es',
   }) async {
     final normalizedBaseUrl = ApiConfig.normalizeBaseUrl(baseUrl);
     final endpoint = '$normalizedBaseUrl/generate';
+    final normalizedLang = lang.toLowerCase() == 'en' ? 'en' : 'es';
 
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -178,6 +180,7 @@ class RecipeImportService {
         data: {
           'query': query.trim(),
           'pantryIngredients': pantryIngredients,
+          'lang': normalizedLang,
         },
         options: Options(
           sendTimeout: ApiConfig.sendTimeout,
@@ -216,9 +219,11 @@ class RecipeImportService {
     required String baseUrl,
     required Recipe recipe,
     required DietTag targetDiet,
+    String lang = 'es',
   }) async {
     final normalizedBaseUrl = ApiConfig.normalizeBaseUrl(baseUrl);
     final endpoint = '$normalizedBaseUrl/adapt';
+    final normalizedLang = lang.toLowerCase() == 'en' ? 'en' : 'es';
 
     try {
       final response = await _dio.post<Map<String, dynamic>>(
@@ -226,6 +231,7 @@ class RecipeImportService {
         data: {
           'recipe': recipe.toJson(),
           'targetDiet': targetDiet.key,
+          'lang': normalizedLang,
         },
         options: Options(
           sendTimeout: ApiConfig.sendTimeout,

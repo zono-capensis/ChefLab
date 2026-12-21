@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
 import '../../core/services/unit_converter_service.dart';
 
@@ -69,6 +70,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
   }
 
   void _toggleScreenOn() {
+    final l10n = context.l10n;
     final next = !_keepScreenOn;
     setState(() => _keepScreenOn = next);
     _applyWakelock(next);
@@ -78,8 +80,8 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
         SnackBar(
           content: Text(
             next
-                ? 'Pantalla encendida activada mientras cocinas.'
-                : 'Modo de pantalla normal restaurado.',
+                ? l10n.cookingModeScreenOnSnack
+                : l10n.cookingModeScreenOffSnack,
           ),
         ),
       );
@@ -125,8 +127,12 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                   index == 0 ? const SizedBox(height: 12) : const Divider(),
               itemBuilder: (context, index) {
                 if (index == 0) {
+                  final sheetL10n = context.l10n;
+                  final servingsText = widget.targetServings == 1
+                      ? sheetL10n.recipeCardServingsOne
+                      : sheetL10n.recipeCardServingsMany(widget.targetServings);
                   return Text(
-                    'Ingredientes (${widget.targetServings} ${widget.targetServings == 1 ? 'porción' : 'porciones'})',
+                    '${sheetL10n.detailIngredientsTitle} ($servingsText)',
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -172,6 +178,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final steps = widget.recipe.instructions;
@@ -189,7 +196,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            tooltip: 'Salir de Modo Cocina',
+            tooltip: l10n.cookingModeExitTooltip,
             icon: const Icon(Icons.close_rounded),
             onPressed: () => Navigator.of(context).pop(_completedSteps),
           ),
@@ -197,7 +204,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Modo Cocina',
+                l10n.cookingModeTitle,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -214,7 +221,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
           ),
           actions: [
             IconButton(
-              tooltip: 'Ver ingredientes',
+              tooltip: l10n.cookingModeViewIngredients,
               onPressed: _showIngredientsSheet,
               icon: const Icon(Icons.list_alt_rounded),
             ),
@@ -222,8 +229,8 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
               padding: const EdgeInsets.only(right: 8),
               child: IconButton.filledTonal(
                 tooltip: _keepScreenOn
-                    ? 'Mantener pantalla encendida: activado'
-                    : 'Mantener pantalla encendida: desactivado',
+                    ? l10n.cookingModeScreenOnTooltip
+                    : l10n.cookingModeScreenOffTooltip,
                 onPressed: _toggleScreenOn,
                 style: IconButton.styleFrom(
                   backgroundColor: _keepScreenOn
@@ -249,7 +256,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
               child: Row(
                 children: [
                   Text(
-                    'Paso ${_currentStep + 1} de $total',
+                    l10n.cookingModeStepOf(_currentStep + 1, total),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: colorScheme.primary,
@@ -267,7 +274,9 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    _keepScreenOn ? 'Pantalla encendida' : 'Pantalla normal',
+                    _keepScreenOn
+                        ? l10n.cookingModeScreenOnLabel
+                        : l10n.cookingModeScreenNormalLabel,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: _keepScreenOn
                           ? colorScheme.secondary
@@ -327,7 +336,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Text(
-                                    'PASO ${index + 1}',
+                                    l10n.cookingModeStepBadge(index + 1),
                                     style: theme.textTheme.labelLarge?.copyWith(
                                       fontWeight: FontWeight.w800,
                                       color: stepDone
@@ -375,7 +384,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                               onPressed: () =>
                                   _toggleStepCompleted(_currentStep),
                               icon: const Icon(Icons.check_circle_rounded),
-                              label: const Text('Paso completado'),
+                              label: Text(l10n.cookingModeStepDone),
                             )
                           : FilledButton.icon(
                               onPressed: () {
@@ -389,8 +398,8 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                               ),
                               label: Text(
                                 isLast
-                                    ? 'Marcar último paso completado'
-                                    : 'Completar paso y continuar',
+                                    ? l10n.cookingModeMarkLastDone
+                                    : l10n.cookingModeCompleteAndNext,
                               ),
                             ),
                     ),
@@ -403,7 +412,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                 ? () => _goToStep(_currentStep - 1)
                                 : null,
                             icon: const Icon(Icons.arrow_back_rounded),
-                            label: const Text('Anterior'),
+                            label: Text(l10n.cookingModePrevious),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -418,7 +427,11 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                   ? Icons.celebration_outlined
                                   : Icons.arrow_forward_rounded,
                             ),
-                            label: Text(isLast ? 'Finalizar' : 'Siguiente'),
+                            label: Text(
+                              isLast
+                                  ? l10n.cookingModeFinish
+                                  : l10n.cookingModeNext,
+                            ),
                           ),
                         ),
                       ],

@@ -137,7 +137,7 @@ void main() {
   testWidgets(
     'RecipeDetailScreen renders Unsplash attribution, category emoji fallback, and MacroLab button',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
 
       await tester.pumpWidget(

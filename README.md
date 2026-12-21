@@ -1,81 +1,86 @@
 # ChefIA `v1.1.0`
 
-Aplicación móvil de gestión de recetas y planificación de comidas hecha en **Flutter**, enfocada en cocina colombiana, latinoamericana y del día a día, respaldada por un backend ligero en **FastAPI** con **Gemini API** y **Unsplash API**.
-
-## Características principales
-
-- **Catálogo y búsqueda híbrida:** Combina un catálogo semilla de recetas colombianas y latinoamericanas (offline en JSON), búsqueda en línea y recetas guardadas o importadas desde videos de YouTube, Instagram, TikTok y Facebook (incluyendo *Share Intent* en Android).
-- **Filtros combinables en Explorar:** Filtra por texto, tipo de comida (**`Desayuno`**, **`Almuerzo`**, **`Cena`**, **`Dulce`**) y etiquetas de dieta (**`Keto`**, **`Sin azúcar`**, **`Vegetariana`**, **`Vegana`**, **`Alta en proteína`**).
-- **Generación y adaptación con IA (Gemini):**
-  - **Generar receta con ChefIA** (`POST /generate`): disponible siempre al buscar (tanto cuando no hay coincidencias como al final de la lista de resultados cuando ya existen recetas).
-  - **Adaptar receta** (`POST /adapt`): botón híbrido en el detalle de receta que evalúa primero si la adaptación a una de las 5 dietas tiene sentido culinario; si es viable, devuelve la receta adaptada con macros recalculados y nota de cambios, y si no lo es, sugiere explorar recetas nativas de esa dieta.
-- **Tabla nutricional escalable (`Por porción` | `Por 100 g`):** Selector directo en `RecipeDetailScreen` que recalcula calorías y macronutrientes en tiempo real según las porciones elegidas o por cada 100 g, junto con conversión entre **Tazas/cdas** y **g/ml**.
-- **Imágenes reales vía Unsplash API:** Fotos gastronómicas servidas por *hotlink* directo (`urls.regular`), disparo automático del evento de descarga (`download_location`) conforme a las reglas de producción de Unsplash, atribución clicable al fotógrafo y a Unsplash en la app, y *fallback* visual con degradado cálido y emoji de categoría cuando no hay imagen disponible.
-- **Motor de cocina offline:** Pestaña dedicada **Mi despensa** organizada por categorías con emojis y coincidencias en Explorar (*"Con tus ingredientes"* / *"Otras recetas"*), **Modo Cocina** paso a paso, **Lista de compras**, traducción al español (`POST /translate`) y compartir recetas en texto plano.
+A mobile recipe management and meal planning app built with **Flutter**, focused on Colombian, Latin American, and everyday cooking, backed by a lightweight **FastAPI** service powered by the **Gemini API** and **Unsplash API**.
 
 ---
 
-## Backend en producción (FastAPI + Render)
+## Overview & Key Features
 
-El backend de ChefIA vive en [`backend/`](backend/) y está desplegado en **Render**:
+- **Hybrid Recipe Catalog & Search:** Combines an offline-ready seed catalog of Colombian and Latin American recipes (JSON), live web search, and recipes imported from YouTube, Instagram, TikTok, and Facebook videos (including Android Share Intent support).
+- **Combinable Meal & Diet Filters:** Search and combine filters in **Explore** by meal type (**`Breakfast`**, **`Lunch`**, **`Dinner`**, **`Sweet`**) and diet tags (**`Keto`**, **`Sugar-free`**, **`Vegetarian`**, **`Vegan`**, **`High protein`**).
+- **AI Recipe Generation & Adaptation (Gemini):**
+  - **Generate with ChefIA (`POST /generate`):** Always available while searching (both when there are zero matches and at the bottom of existing search results), returning recipes in the app's active language (`es` or `en`).
+  - **Hybrid "Adapt recipe" (`POST /adapt`):** Evaluates culinary feasibility before modifying a recipe for a target diet. If feasible, it returns the adapted recipe with recalculated nutrition and a short note of changes; if not, it recommends browsing native recipes for that diet.
+- **Scalable Nutrition Table (`Per serving` | `Per 100 g`):** Built into `RecipeDetailScreen` to recalculate calories and macronutrients in real time according to selected servings or per 100 g, alongside live **Cups/tbsp ↔ g/ml** unit conversion.
+- **Real Food Photography via Unsplash API:** Uses direct hotlinks (`urls.regular`), triggers the required download endpoint (`download_location`), displays clickable attribution to the photographer and Unsplash in the app, and gracefully falls back to a warm gradient + category emoji placeholder when no photo is available.
+- **EN / ES Localization (`flutter_localizations`):** Full English and Spanish UI with an in-app real-time language switcher (**System | Español | English**) in **Settings** (persisted in `SharedPreferences`; defaults to device locale and falls back to Spanish for non-`en`/`es` locales).
+- **Offline Cooking Engine:** Dedicated **My Pantry** tab with categorized ingredients and emojis (powering *"With your ingredients"* vs *"More recipes to discover"* sections in Explore), step-by-step **Cooking Mode**, **Shopping List**, Spanish translation (`POST /translate`), and plain-text recipe sharing.
 
-- **URL pública:** `https://chefia-iodb.onrender.com`
-- **Verificación de estado:** `GET https://chefia-iodb.onrender.com/health` → `{"status": "ok"}`
+---
 
-### Endpoints principales
+## Bring Your Own Key (BYOK) — Required
 
-| Método | Ruta | Descripción |
+**ChefIA does not ship with a shared Gemini API key on the backend.** To use AI-powered features (generating recipes, adapting diets, translating recipes, or importing from social videos), each user must provide their own free key from **Google AI Studio** ([aistudio.google.com](https://aistudio.google.com)) in **Settings → Gemini API Key**:
+
+- **Device-Only Secure Storage:** Your API key is stored locally on your device using `flutter_secure_storage` (Android Keystore / iOS Keychain).
+- **Per-Request Header, Never Stored Server-Side:** The app attaches your key via the `X-Gemini-Api-Key` HTTP header on every AI request. The backend requires this header on all Gemini endpoints (returning `401 Unauthorized` if missing) and never writes it to files, caches, or logs.
+
+---
+
+## Production Backend (FastAPI + Render)
+
+The backend lives in [`backend/`](backend/) and is deployed on **Render**:
+
+- **Public URL:** `https://chefia-iodb.onrender.com`
+- **Health Check:** `GET https://chefia-iodb.onrender.com/health` → `{"status": "ok"}`
+
+### Main Endpoints
+
+| Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/health` | Comprueba que el servicio está activo (`{"status": "ok"}`). |
-| `POST` | `/extract` | Extrae metadatos/subtítulos de un video con `yt-dlp` y estructura la receta en español con Gemini. |
-| `POST` | `/generate` | Genera una receta completa en español con foto de Unsplash (con caché local). |
-| `POST` | `/adapt` | Evalúa viabilidad culinaria y adapta una receta a una dieta objetivo (con caché local). |
-| `POST` | `/translate` | Traduce recetas en inglés al español preservando cantidades, unidades y macros. |
-| `POST` | `/validate-key` | Valida una API key personal de Gemini enviada en `X-Gemini-Api-Key` sin almacenarla. |
+| `GET` | `/health` | Verifies the service is running (`{"status": "ok"}`). |
+| `POST` | `/extract` | Extracts video metadata/subtitles with `yt-dlp` and structures the recipe via Gemini. |
+| `POST` | `/generate` | Generates a full recipe (`lang`: `"es"` or `"en"`) with an Unsplash photo and local caching. |
+| `POST` | `/adapt` | Evaluates culinary feasibility and adapts a recipe to a target diet (`lang`: `"es"` or `"en"`) with caching. |
+| `POST` | `/translate` | Translates English recipes into natural Spanish while preserving quantities, units, and macros. |
+| `POST` | `/validate-key` | Validates a user-supplied `X-Gemini-Api-Key` directly against Gemini without storing it. |
 
-### Soporte BYOK obligatorio (API Key de Gemini por usuario)
+### Production Notes & Environment Variables
 
-**ChefIA no incluye una API key compartida de Gemini en el servidor.** Para usar las funciones con IA (generar recetas, adaptar dietas, traducir recetas o importar desde videos), cada usuario debe ingresar su propia clave gratuita de **Google AI Studio** ([aistudio.google.com](https://aistudio.google.com)) en **Ajustes → API Key de Gemini**:
-
-- **Almacenamiento seguro local:** la clave se guarda únicamente en el dispositivo mediante `flutter_secure_storage` (Keystore / Keychain).
-- **Envío por petición sin almacenamiento en servidor:** la app la envía en el header HTTP `X-Gemini-Api-Key`; el backend exige este header en todos los endpoints de IA (respondiendo `401 Unauthorized` si falta) y nunca la guarda en archivos, caché ni logs.
-
-### Notas de producción y variables de entorno
-
-- **Reposo en plan gratuito de Render:** Tras un periodo de inactividad, la primera petición puede tardar **~30–50 segundos** mientras el servicio despierta. La app usa timeouts HTTP de 60–90 s para no cortar la conexión durante ese arranque en frío.
-- **Resolución automática de URL:** En modo *release* (y al migrar desde versiones locales anteriores), la app reemplaza automáticamente cualquier IP local guardada por `https://chefia-iodb.onrender.com`. Desde **Ajustes** es posible configurar otra URL manualmente para depuración local o pulsar **Restablecer** para volver a producción.
-- **Variables de entorno en Render** (configuradas en el panel sin subir secretos al repositorio):
-  - `UNSPLASH_ACCESS_KEY` *(obligatoria para fotos automáticas)* — Access Key de Unsplash Developers.
-  - `GEMINI_MODEL` y `GEMINI_GENERATE_MODEL` *(opcionales)* — modelos de Gemini por defecto definidos en [`render.yaml`](render.yaml). *(No se configura una `GEMINI_API_KEY` compartida en el servidor; cada cliente envía la suya mediante `X-Gemini-Api-Key`.)*
+- **Free-Tier Cold Start:** On Render's free tier, the first request after an idle period may take **~30–50 seconds** while the service wakes up. The Flutter client uses 60–90 s HTTP timeouts to accommodate cold starts.
+- **Automatic Production URL:** In release builds (and when upgrading from older local configurations), ChefIA automatically replaces any saved private/local IP with `https://chefia-iodb.onrender.com`. You can still override the URL in **Settings** for local debugging or tap **Reset** to return to production.
+- **Required Render Environment Variables:**
+  - `UNSPLASH_ACCESS_KEY` *(required for automatic recipe photos)* — Unsplash Developers Access Key.
+  - `GEMINI_API_KEY` is **not** configured on the server; every client supplies its own key via `X-Gemini-Api-Key`.
 
 ---
 
-## Integración con MacroLab (Deep Link)
+## MacroLab Integration (Deep Link)
 
-Desde la tarjeta de **Información nutricional** en `RecipeDetailScreen`, el botón **"Registrar en MacroLab"** envía los valores actualmente visibles en pantalla (respetando tanto las porciones escaladas como el selector `Por porción` / `Por 100 g`) directamente a **MacroLab** usando el esquema:
+From the **Nutrition information** card in `RecipeDetailScreen`, tapping **"Log in MacroLab"** sends the currently displayed values (respecting scaled servings and the `Per serving` / `Per 100 g` toggle) directly to **MacroLab** using the URI scheme:
 
 ```text
-macrolab://add-food?name=<titulo>&calories=<cal>&protein=<prot>&carbs=<carbs>&fat=<fat>&serving=<etiqueta>&weight=<peso>
+macrolab://add-food?name=<title>&calories=<cal>&protein=<prot>&carbs=<carbs>&fat=<fat>&serving=<label>&weight=<weight>
 ```
 
-En MacroLab, los alimentos importados desde ChefIA se precargan automáticamente en la categoría **"Comidas completas"**. Si MacroLab no está instalada en el dispositivo, la app muestra un aviso discreto al usuario.
+Inside MacroLab, meals sent from ChefIA are pre-assigned to the **`"Comidas completas"`** category. If MacroLab is not installed on the device, ChefIA shows a brief snackbar notice.
 
 ---
 
-## Integración con FormLab (Deep Links entrantes)
+## FormLab Integration (Incoming Deep Links)
 
-ChefIA recibe Deep Links desde **FormLab** mediante el esquema personalizado `chefia://recipes` (usando `app_links` tanto en arranque en frío como en caliente con `singleTop`):
+ChefIA accepts incoming Deep Links from **FormLab** via the `chefia://recipes` URI scheme (handled by `app_links` on both cold start and warm launch with `singleTop`):
 
 ```text
 chefia://recipes?filter=high_protein&post_workout=true&kcal_burned=350
 ```
 
-- `filter=high_protein`: navega automáticamente a **Explorar** con el filtro **Alta en proteína** activo.
-- `post_workout=true` y `kcal_burned=<n>`: muestra un banner descartable de contexto post-entreno (ej. *"Post-entreno: ~350 kcal quemadas"*).
+- `filter=high_protein`: navigates directly to **Explore** with the **High protein** diet filter active.
+- `post_workout=true` & `kcal_burned=<n>`: displays a dismissible post-workout context banner (e.g., *"Post-workout: ~350 kcal burned"*).
 
-### Cómo probarlo con `adb`
+### Testing with `adb`
 
-Con la app instalada en un emulador o dispositivo Android conectado por USB:
+With the app installed on a connected Android emulator or device:
 
 ```bash
 adb shell am start -W -a android.intent.action.VIEW \
@@ -85,34 +90,35 @@ adb shell am start -W -a android.intent.action.VIEW \
 
 ---
 
-## Desarrollo local y despliegue
+## Local Development & Deployment
 
-### 1. Backend local (FastAPI)
+### 1. Local Backend (FastAPI)
 
 ```bash
 cd backend
 python3 -m venv .venv
-source .venv/bin/activate   # En Windows: .venv\Scripts\activate
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env        # Completa UNSPLASH_ACCESS_KEY (y GEMINI_MODEL si deseas)
+cp .env.example .env        # Set UNSPLASH_ACCESS_KEY
 uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Consulta más detalles en [`backend/README.md`](backend/README.md).
+See [`backend/README.md`](backend/README.md) for additional backend setup details.
 
-### 2. Aplicación Flutter
+### 2. Flutter App
 
 ```bash
 flutter pub get
+flutter gen-l10n
 flutter run
 ```
 
-Por defecto la app apunta a `https://chefia-iodb.onrender.com`. Si deseas probar contra tu backend local sin cambiar Ajustes, puedes pasar la URL en compilación:
+By default, the app points to `https://chefia-iodb.onrender.com`. To target a local backend without changing Settings:
 
 ```bash
 flutter run --dart-define=IMPORT_API_BASE_URL=http://10.0.2.2:8000
 ```
 
-### 3. Despliegue automático en Render
+### 3. Automatic Deployment on Render
 
-El repositorio incluye [`render.yaml`](render.yaml) y [`backend/Procfile`](backend/Procfile). Cada `push` a la rama **`main`** dispara automáticamente un nuevo despliegue del backend en **Render**.
+The repository includes [`render.yaml`](render.yaml) and [`backend/Procfile`](backend/Procfile). Every push to **`main`** automatically triggers a fresh backend deployment on **Render**.

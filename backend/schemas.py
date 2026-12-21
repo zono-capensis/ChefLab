@@ -35,6 +35,14 @@ DietTagLiteral = Literal[
     "alta_proteina",
 ]
 
+SupportedLanguage = Literal["es", "en"]
+
+
+def _normalize_lang(value: object) -> str:
+    if isinstance(value, str) and value.strip().lower().startswith("en"):
+        return "en"
+    return "es"
+
 
 class ExtractRequest(BaseModel):
     url: str = Field(
@@ -63,6 +71,15 @@ class GenerateRequest(BaseModel):
         default_factory=list,
         description="Ingredientes opcionales que el usuario ya tiene en Mi despensa.",
     )
+    lang: SupportedLanguage = Field(
+        default="es",
+        description="Idioma de respuesta opcional ('es' o 'en'). Por defecto 'es'.",
+    )
+
+    @field_validator("lang", mode="before")
+    @classmethod
+    def normalize_lang_field(cls, value: object) -> str:
+        return _normalize_lang(value)
 
     @field_validator("query")
     @classmethod
@@ -198,6 +215,15 @@ class AdaptRequest(BaseModel):
         ...,
         description="Dieta objetivo: keto, sin_azucar, vegetariana, vegana o alta_proteina.",
     )
+    lang: SupportedLanguage = Field(
+        default="es",
+        description="Idioma de respuesta opcional ('es' o 'en'). Por defecto 'es'.",
+    )
+
+    @field_validator("lang", mode="before")
+    @classmethod
+    def normalize_lang_field(cls, value: object) -> str:
+        return _normalize_lang(value)
 
 
 class GeminiAdaptedRecipeBody(BaseModel):

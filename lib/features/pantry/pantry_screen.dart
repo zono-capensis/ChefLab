@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/l10n/l10n_extension.dart';
 import '../../core/utils/text_normalizer.dart';
 import 'pantry_catalog.dart';
 import 'pantry_provider.dart';
@@ -32,6 +33,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     setState(() => _query = '');
 
     if (!mounted) return;
+    final l10n = context.l10n;
     final label = formatPantryItemLabel(TextNormalizer.normalize(raw));
     final emoji = pantryEmojiFor(TextNormalizer.normalize(raw));
 
@@ -41,8 +43,8 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
         SnackBar(
           content: Text(
             added
-                ? '$emoji $label agregado a Mi despensa.'
-                : '$emoji $label ya está en Mi despensa.',
+                ? l10n.pantryAddedSnack(emoji, label)
+                : l10n.pantryAlreadyAddedSnack(emoji, label),
           ),
         ),
       );
@@ -50,6 +52,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final pantryItems = ref.watch(pantryProvider);
@@ -72,7 +75,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
     for (final category in pantryCategories) {
       final matchesCategoryTitle =
           normalizedQuery.isNotEmpty &&
-          TextNormalizer.normalize(category.title).contains(normalizedQuery);
+          (TextNormalizer.normalize(category.title).contains(normalizedQuery) ||
+              TextNormalizer.normalize(
+                category.localizedTitle(l10n),
+              ).contains(normalizedQuery));
       final items = normalizedQuery.isEmpty || matchesCategoryTitle
           ? category.items
           : category.items
@@ -90,23 +96,23 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mi despensa'),
+        title: Text(l10n.pantryTitle),
         actions: [
           if (pantryItems.isNotEmpty) ...[
             TextButton.icon(
               onPressed: () => context.go('/explore'),
               icon: const Icon(Icons.restaurant_menu_rounded, size: 18),
-              label: const Text('Ver recetas'),
+              label: Text(l10n.pantryViewRecipes),
             ),
             IconButton(
-              tooltip: 'Vaciar Mi despensa',
+              tooltip: l10n.pantryClearTooltip,
               onPressed: () {
                 ref.read(pantryProvider.notifier).clearAll();
                 ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()
                   ..showSnackBar(
-                    const SnackBar(
-                      content: Text('Se vació Mi despensa.'),
+                    SnackBar(
+                      content: Text(l10n.pantryClearedSnack),
                     ),
                   );
               },
@@ -135,8 +141,10 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                 Expanded(
                   child: Text(
                     pantryItems.isEmpty
-                        ? 'Marca los ingredientes que tienes en casa y en Explorar verás primero recetas que puedes cocinar hoy.'
-                        : 'Tienes ${pantryItems.length} ${pantryItems.length == 1 ? 'ingrediente' : 'ingredientes'} en casa. Explorar ya prioriza recetas con tus coincidencias.',
+                        ? l10n.pantryBannerEmpty
+                        : pantryItems.length == 1
+                        ? l10n.pantryBannerCountOne
+                        : l10n.pantryBannerCountMany(pantryItems.length),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSecondaryContainer,
                       fontWeight: FontWeight.w600,
@@ -157,11 +165,11 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                   onChanged: (value) => setState(() => _query = value),
                   onSubmitted: (_) => _addCustomFromQuery(),
                   decoration: InputDecoration(
-                    hintText: 'Buscar o añadir ingrediente...',
+                    hintText: l10n.pantrySearchHint,
                     prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: _query.isNotEmpty
                         ? IconButton(
-                            tooltip: 'Limpiar búsqueda',
+                            tooltip: l10n.exploreClearSearchTooltip,
                             onPressed: () {
                               _searchController.clear();
                               setState(() => _query = '');
@@ -180,7 +188,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Añadir'),
+                label: Text(l10n.pantryAddButton),
               ),
             ],
           ),
@@ -194,7 +202,9 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                   style: const TextStyle(fontSize: 16),
                 ),
                 label: Text(
-                  'Añadir "${TextNormalizer.formatDisplayLabel(_query)}" a Mi despensa',
+                  l10n.pantryQuickAdd(
+                    TextNormalizer.formatDisplayLabel(_query),
+                  ),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 onPressed: _addCustomFromQuery,
@@ -206,7 +216,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
             Row(
               children: [
                 Text(
-                  'En tu despensa',
+                  l10n.pantryInYourPantry,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -234,7 +244,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
             const SizedBox(height: 10),
             if (filteredSelectedItems.isEmpty)
               Text(
-                'Ningún ingrediente marcado coincide con "$_query".',
+                l10n.pantryNoSelectedMatch(_query),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -251,7 +261,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                     selected: true,
                     showCheckmark: false,
                     deleteIcon: const Icon(Icons.close_rounded, size: 16),
-                    deleteButtonTooltipMessage: 'Quitar de Mi despensa',
+                    deleteButtonTooltipMessage: l10n.pantryRemoveChipTooltip,
                     onPressed: () {
                       ref.read(pantryProvider.notifier).removeItem(normalizedKey);
                     },
@@ -275,7 +285,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'No encontramos "$_query" en el catálogo',
+                      l10n.pantryNotFoundTitle(_query),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
@@ -283,7 +293,7 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Puedes agregarlo como ingrediente personalizado con el botón de arriba.',
+                      l10n.pantryNotFoundBody,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
@@ -336,6 +346,7 @@ class _PantryCategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final totalCount = category.items.length;
@@ -362,7 +373,7 @@ class _PantryCategoryCard extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          category.title,
+                          category.localizedTitle(l10n),
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
@@ -401,7 +412,7 @@ class _PantryCategoryCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                   child: Text(
-                    allSelected ? 'Desmarcar todas' : 'Marcar todas',
+                    allSelected ? l10n.pantryDeselectAll : l10n.pantrySelectAll,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),

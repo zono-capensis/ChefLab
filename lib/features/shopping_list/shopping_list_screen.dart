@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/l10n/l10n_extension.dart';
 import 'shopping_list_provider.dart';
 
 class ShoppingListScreen extends ConsumerStatefulWidget {
@@ -28,6 +29,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final items = ref.watch(shoppingListProvider);
@@ -36,25 +38,25 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Lista de Compras'),
+        title: Text(l10n.shoppingListTitle),
         actions: [
           if (completed.isNotEmpty)
             TextButton(
               onPressed: () {
                 ref.read(shoppingListProvider.notifier).clearChecked();
               },
-              child: const Text('Limpiar comprados'),
+              child: Text(l10n.shoppingListClearPurchased),
             ),
           if (items.isNotEmpty)
             IconButton(
-              tooltip: 'Vaciar lista',
+              tooltip: l10n.shoppingListClearAllTooltip,
               onPressed: () {
                 ref.read(shoppingListProvider.notifier).clearAll();
                 ScaffoldMessenger.of(context)
                   ..hideCurrentSnackBar()
                   ..showSnackBar(
-                    const SnackBar(
-                      content: Text('Se vació la Lista de Compras.'),
+                    SnackBar(
+                      content: Text(l10n.shoppingListClearedSnack),
                     ),
                   );
               },
@@ -72,16 +74,16 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   controller: _addController,
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => _addManual(),
-                  decoration: const InputDecoration(
-                    hintText: 'Agregar producto manualmente...',
-                    prefixIcon: Icon(Icons.add_shopping_cart_rounded),
+                  decoration: InputDecoration(
+                    hintText: l10n.shoppingListAddHint,
+                    prefixIcon: const Icon(Icons.add_shopping_cart_rounded),
                   ),
                 ),
               ),
               const SizedBox(width: 10),
               FilledButton(
                 onPressed: _addManual,
-                child: const Text('Agregar'),
+                child: Text(l10n.shoppingListAddBtn),
               ),
             ],
           ),
@@ -109,7 +111,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Tu lista de compras está vacía',
+                    l10n.shoppingListEmptyTitle,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
@@ -117,7 +119,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Abre cualquier receta y pulsa "Agregar a lista de compras" para añadir automáticamente los ingredientes que te faltan.',
+                    l10n.shoppingListEmptyBody,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
@@ -130,7 +132,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           else ...[
             if (pending.isNotEmpty) ...[
               _ListSectionTitle(
-                title: 'Por comprar',
+                title: l10n.shoppingListToBuy,
                 count: pending.length,
               ),
               const SizedBox(height: 8),
@@ -149,7 +151,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
             if (completed.isNotEmpty) ...[
               const SizedBox(height: 20),
               _ListSectionTitle(
-                title: 'Comprados',
+                title: l10n.shoppingListPurchased,
                 count: completed.length,
               ),
               const SizedBox(height: 8),
@@ -253,7 +255,7 @@ class _ShoppingItemRow extends ConsumerWidget {
             )
           : null,
       trailing: IconButton(
-        tooltip: 'Quitar de la lista',
+        tooltip: context.l10n.shoppingListRemoveTooltip,
         icon: const Icon(Icons.close_rounded, size: 18),
         onPressed: () {
           ref.read(shoppingListProvider.notifier).removeItem(item.id);

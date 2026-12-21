@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/l10n/l10n_extension.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../main.dart';
@@ -69,6 +70,9 @@ class _ChefIaBootstrapAppState extends State<ChefIaBootstrapApp> {
               debugShowCheckedModeBanner: false,
               theme: AppTheme.light,
               darkTheme: AppTheme.dark,
+              supportedLocales: AppLocalizations.supportedLocales,
+              localeListResolutionCallback: resolveChefIaLocaleList,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
               home: const ChefIaSplashView(),
             )
           : ProviderScope(
@@ -173,7 +177,7 @@ class _ChefIaSplashViewState extends State<ChefIaSplashView>
               ),
               const SizedBox(height: 6),
               Text(
-                'Tu cocina inteligente',
+                context.l10n.splashTagline,
                 style: TextStyle(
                   color: _brandCream.withValues(alpha: 0.88),
                   fontSize: 15,

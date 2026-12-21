@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,29 +8,70 @@ import '../constants/api_config.dart';
 import '../models/models.dart';
 import '../services/local_storage_service.dart';
 
+/// User-selected app language mode persisted in SharedPreferences.
+enum AppLanguage {
+  system,
+  es,
+  en;
+
+  String? get localeCode => switch (this) {
+    AppLanguage.system => null,
+    AppLanguage.es => 'es',
+    AppLanguage.en => 'en',
+  };
+
+  Locale? get locale => switch (this) {
+    AppLanguage.system => null,
+    AppLanguage.es => const Locale('es'),
+    AppLanguage.en => const Locale('en'),
+  };
+
+  static AppLanguage fromCode(String? code) {
+    return switch (code?.trim().toLowerCase()) {
+      'es' => AppLanguage.es,
+      'en' => AppLanguage.en,
+      _ => AppLanguage.system,
+    };
+  }
+}
+
 /// User preferences persisted offline via SharedPreferences.
 class AppSettings {
   const AppSettings({
     this.themeMode = ThemeMode.system,
     this.defaultUnit = MeasurementUnit.cups,
+    this.language = AppLanguage.system,
     this.importApiBaseUrl = ApiConfig.defaultImportApiBaseUrl,
     this.hasCustomImportApiUrl = false,
   });
 
   final ThemeMode themeMode;
   final MeasurementUnit defaultUnit;
+  final AppLanguage language;
   final String importApiBaseUrl;
   final bool hasCustomImportApiUrl;
+
+  /// Resolves the active `'es'` or `'en'` language code (for backend AI prompts),
+  /// falling back to `'es'` when the device uses an unsupported language.
+  String get effectiveLanguageCode {
+    final explicit = language.localeCode;
+    if (explicit != null) return explicit;
+    final systemLang = PlatformDispatcher.instance.locale.languageCode
+        .toLowerCase();
+    return systemLang == 'en' ? 'en' : 'es';
+  }
 
   AppSettings copyWith({
     ThemeMode? themeMode,
     MeasurementUnit? defaultUnit,
+    AppLanguage? language,
     String? importApiBaseUrl,
     bool? hasCustomImportApiUrl,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
       defaultUnit: defaultUnit ?? this.defaultUnit,
+      language: language ?? this.language,
       importApiBaseUrl: importApiBaseUrl ?? this.importApiBaseUrl,
       hasCustomImportApiUrl:
           hasCustomImportApiUrl ?? this.hasCustomImportApiUrl,
@@ -58,6 +101,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
     return AppSettings(
       themeMode: storage.loadThemeMode(),
       defaultUnit: storage.loadDefaultUnit(),
+      language: AppLanguage.fromCode(storage.loadLocaleCode()),
       importApiBaseUrl: resolved.url,
       hasCustomImportApiUrl: resolved.isCustom,
     );
@@ -71,6 +115,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void setDefaultUnit(MeasurementUnit unit) {
     state = state.copyWith(defaultUnit: unit);
     ref.read(localStorageServiceProvider).saveDefaultUnit(unit);
+  }
+
+  void setLanguage(AppLanguage language) {
+    state = state.copyWith(language: language);
+    ref.read(localStorageServiceProvider).saveLocaleCode(language.localeCode);
   }
 
   void setImportApiBaseUrl(String rawUrl) {

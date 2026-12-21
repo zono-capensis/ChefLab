@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/pantry/pantry_provider.dart';
+import '../l10n/l10n_extension.dart';
 
 /// Root shell displaying the 5-tab Material 3 NavigationBar for ChefIA.
 class MainShell extends ConsumerWidget {
@@ -22,6 +23,7 @@ class MainShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final pantryCount = ref.watch(pantryProvider.select((list) => list.length));
 
     Widget pantryIcon(IconData icon) {
@@ -38,30 +40,30 @@ class MainShell extends ConsumerWidget {
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: _onDestinationSelected,
         destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            selectedIcon: Icon(Icons.explore_rounded),
-            label: 'Explorar',
+          NavigationDestination(
+            icon: const Icon(Icons.explore_outlined),
+            selectedIcon: const Icon(Icons.explore_rounded),
+            label: l10n.navExplore,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.add_link_outlined),
-            selectedIcon: Icon(Icons.add_link_rounded),
-            label: 'Importar',
+          NavigationDestination(
+            icon: const Icon(Icons.add_link_outlined),
+            selectedIcon: const Icon(Icons.add_link_rounded),
+            label: l10n.navImport,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.bookmark_border_rounded),
-            selectedIcon: Icon(Icons.bookmark_rounded),
-            label: 'Mis recetas',
+          NavigationDestination(
+            icon: const Icon(Icons.bookmark_border_rounded),
+            selectedIcon: const Icon(Icons.bookmark_rounded),
+            label: l10n.navSaved,
           ),
           NavigationDestination(
             icon: pantryIcon(Icons.kitchen_outlined),
             selectedIcon: pantryIcon(Icons.kitchen_rounded),
-            label: 'Mi despensa',
+            label: l10n.navPantry,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'Ajustes',
+          NavigationDestination(
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon: const Icon(Icons.settings_rounded),
+            label: l10n.navSettings,
           ),
         ],
       ),

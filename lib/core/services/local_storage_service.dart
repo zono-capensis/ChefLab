@@ -24,6 +24,7 @@ class LocalStorageService {
   static const _pantryItemsKey = 'chefia_pantry_items_v1';
   static const _themeModeKey = 'chefia_theme_mode_v1';
   static const _defaultUnitKey = 'chefia_default_unit_v1';
+  static const _localeCodeKey = 'chefia_locale_code_v1';
   static const _importApiBaseUrlKey = 'chefia_import_api_base_url_v1';
   static const _migratedProdBackendUrlKey = 'chefia_migrated_prod_url_v1';
   static const _shoppingListKey = 'chefia_shopping_list_v1';
@@ -103,6 +104,22 @@ class LocalStorageService {
 
   Future<void> saveDefaultUnit(MeasurementUnit unit) async {
     await _prefs.setString(_defaultUnitKey, unit.name);
+  }
+
+  /// Returns saved language preference (`'es'`, `'en'`), or `null` for System default.
+  String? loadLocaleCode() {
+    final raw = _prefs.getString(_localeCodeKey)?.trim().toLowerCase();
+    if (raw == 'es' || raw == 'en') return raw;
+    return null;
+  }
+
+  Future<void> saveLocaleCode(String? code) async {
+    final cleaned = code?.trim().toLowerCase();
+    if (cleaned == 'es' || cleaned == 'en') {
+      await _prefs.setString(_localeCodeKey, cleaned!);
+    } else {
+      await _prefs.remove(_localeCodeKey);
+    }
   }
 
   /// Returns a custom backend URL saved in Settings, or `null` if using the build default.

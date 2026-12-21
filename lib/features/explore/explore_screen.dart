@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/data/mock_recipes.dart';
+import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/widgets/recipe_card.dart';
@@ -44,16 +45,15 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 
   Future<void> _generateWithAi(String query) async {
+    final l10n = context.l10n;
     final trimmed = query.trim();
     if (trimmed.length < 2) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(
-            duration: Duration(seconds: 2),
-            content: Text(
-              'Escribe al menos 2 caracteres para generar una receta con ChefIA.',
-            ),
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(l10n.exploreMinCharsToGenerate),
           ),
         );
       return;
@@ -66,6 +66,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   }
 
   void _toggleSaveWithFeedback(Recipe recipe, bool wasSaved) {
+    final l10n = context.l10n;
     ref.read(savedRecipeIdsProvider.notifier).toggleRecipe(recipe);
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -75,8 +76,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           duration: const Duration(seconds: 2),
           content: Text(
             wasSaved
-                ? 'Quitaste "${recipe.title}" de Mis recetas.'
-                : '"${recipe.title}" guardada en Mis recetas.',
+                ? l10n.snackRemovedFromSaved(recipe.title)
+                : l10n.snackSavedToSaved(recipe.title),
           ),
         ),
       );
@@ -155,6 +156,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final filter = ref.watch(exploreFilterProvider);
@@ -209,14 +211,14 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'ChefIA',
+                        l10n.appTitle,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.4,
                         ),
                       ),
                       Text(
-                        '¿Qué vamos a cocinar hoy?',
+                        l10n.exploreSubtitle,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,
@@ -240,8 +242,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ),
                   label: Text(
                     hasPantryItems
-                        ? 'Mi despensa (${pantryItems.length})'
-                        : 'Mi despensa',
+                        ? l10n.explorePantryChipCount(pantryItems.length)
+                        : l10n.explorePantryChip,
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       color: hasPantryItems
@@ -278,11 +280,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 },
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: 'Buscar recetas en línea o ingredientes...',
+                  hintText: l10n.exploreSearchHint,
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: filter.query.isNotEmpty
                       ? IconButton(
-                          tooltip: 'Limpiar búsqueda',
+                          tooltip: l10n.exploreClearSearchTooltip,
                           onPressed: () {
                             _searchController.clear();
                             ref
@@ -312,7 +314,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   final category = exploreCategories[index];
                   final isSelected = filter.selectedCategory == category;
                   return FilterChip(
-                    label: Text(category),
+                    label: Text(localizedExploreCategory(category, l10n)),
                     selected: isSelected,
                     showCheckmark: false,
                     onSelected: (_) {
@@ -338,7 +340,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   final diet = DietTag.values[index];
                   final isSelected = filter.selectedDiets.contains(diet.key);
                   return FilterChip(
-                    label: Text('${diet.emoji} ${diet.label}'),
+                    label: Text('${diet.emoji} ${diet.localizedLabel(l10n)}'),
                     selected: isSelected,
                     showCheckmark: true,
                     selectedColor: colorScheme.secondaryContainer,
@@ -383,7 +385,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Buscando recetas en línea...',
+                      l10n.exploreSearchingOnline,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -433,7 +435,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'No encontramos recetas con ese filtro',
+                        l10n.exploreEmptyTitle,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
@@ -442,8 +444,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       const SizedBox(height: 6),
                       Text(
                         filter.query.trim().length >= 2
-                            ? 'No encontramos resultados en línea para "${filter.query.trim()}". Puedes crearla al instante con ChefIA.'
-                            : 'Prueba con otro ingrediente o vuelve a explorar todas las categorías.',
+                            ? l10n.exploreEmptyWithQuery(filter.query.trim())
+                            : l10n.exploreEmptyDefault,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,
@@ -452,7 +454,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       if (remoteState.generateError != null) ...[
                         const SizedBox(height: 12),
                         Text(
-                          remoteState.generateError!,
+                          remoteState.isGenerateAuthError &&
+                                  remoteState.generateError ==
+                                      'Configura tu propia API key de Gemini en Ajustes para usar esta función.'
+                              ? l10n.byokMissingKeyMessage
+                              : remoteState.generateError!,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.error,
@@ -464,7 +470,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           OutlinedButton.icon(
                             onPressed: () => context.go('/settings'),
                             icon: const Icon(Icons.vpn_key_outlined, size: 18),
-                            label: const Text('Ir a Ajustes'),
+                            label: Text(l10n.importerGoToSettings),
                           ),
                         ],
                       ],
@@ -486,8 +492,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                               : const Icon(Icons.auto_awesome_rounded),
                           label: Text(
                             remoteState.isGeneratingAi
-                                ? 'Generando receta con ChefIA...'
-                                : 'Generar receta con ChefIA para "${filter.query.trim()}"',
+                                ? l10n.exploreGeneratingWithAi
+                                : l10n.exploreGenerateForQuery(
+                                    filter.query.trim(),
+                                  ),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -495,7 +503,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       FilledButton.tonalIcon(
                         onPressed: _clearFilters,
                         icon: const Icon(Icons.refresh_rounded),
-                        label: const Text('Limpiar filtros'),
+                        label: Text(l10n.exploreClearFilters),
                       ),
                     ],
                   ),
@@ -507,10 +515,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             SliverToBoxAdapter(
               child: _SectionBannerHeader(
                 icon: Icons.kitchen_rounded,
-                title: 'Con tus ingredientes',
+                title: l10n.exploreWithYourIngredients,
                 subtitle: sections.pantryMatching.isNotEmpty
-                    ? 'Ordenadas por mayor número de coincidencias con tu despensa'
-                    : 'Ninguna receta de esta vista coincide aún con tu despensa',
+                    ? l10n.exploreWithYourIngredientsSub
+                    : l10n.exploreWithYourIngredientsEmpty,
                 count: sections.pantryMatching.length,
                 accentColor: colorScheme.secondary,
               ),
@@ -533,7 +541,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Text(
-                          'Más inspiración',
+                          l10n.exploreMoreInspiration,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w700,
@@ -549,8 +557,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               SliverToBoxAdapter(
                 child: _SectionBannerHeader(
                   icon: Icons.explore_outlined,
-                  title: 'Otras recetas para descubrir',
-                  subtitle: 'Sin coincidencias directas con tu despensa',
+                  title: l10n.exploreOtherRecipes,
+                  subtitle: l10n.exploreOtherRecipesSub,
                   count: sections.otherRecipes.length,
                   accentColor: colorScheme.primary,
                 ),
@@ -571,8 +579,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     Expanded(
                       child: Text(
                         filter.selectedCategory == 'Todas'
-                            ? 'Descubre recetas'
-                            : filter.selectedCategory,
+                            ? l10n.exploreDiscoverRecipes
+                            : localizedExploreCategory(
+                                filter.selectedCategory,
+                                l10n,
+                              ),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -586,11 +597,15 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                               .reshuffle();
                         },
                         icon: const Icon(Icons.shuffle_rounded, size: 18),
-                        label: const Text('Mezclar'),
+                        label: Text(l10n.exploreShuffle),
                       )
                     else
                       Text(
-                        '${sections.otherRecipes.length} ${sections.otherRecipes.length == 1 ? 'receta' : 'recetas'}',
+                        sections.otherRecipes.length == 1
+                            ? l10n.exploreRecipeCountOne
+                            : l10n.exploreRecipeCountMany(
+                                sections.otherRecipes.length,
+                              ),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
@@ -636,8 +651,13 @@ class _PostWorkoutContextBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final bannerText =
+        (contextInfo.kcalBurned != null && contextInfo.kcalBurned! > 0)
+        ? l10n.explorePostWorkoutKcal(contextInfo.kcalBurned!)
+        : l10n.explorePostWorkoutDefault;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
@@ -669,14 +689,14 @@ class _PostWorkoutContextBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  contextInfo.bannerLabel,
+                  bannerText,
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: colorScheme.onTertiaryContainer,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
-                  'Sugerencias de recuperación desde FormLab',
+                  l10n.explorePostWorkoutSubtitle,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colorScheme.onTertiaryContainer.withValues(
                       alpha: 0.85,
@@ -687,7 +707,7 @@ class _PostWorkoutContextBanner extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Ocultar aviso post-entreno',
+            tooltip: l10n.explorePostWorkoutDismissTooltip,
             visualDensity: VisualDensity.compact,
             onPressed: onDismiss,
             icon: Icon(
@@ -721,6 +741,7 @@ class _GenerateRecipeFooterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -755,7 +776,7 @@ class _GenerateRecipeFooterCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    '¿No es lo que buscas? Generar receta con ChefIA para "$query"',
+                    l10n.exploreNotWhatLookingFor(query),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: colorScheme.onSurface,
@@ -767,7 +788,11 @@ class _GenerateRecipeFooterCard extends StatelessWidget {
             if (errorMessage != null) ...[
               const SizedBox(height: 10),
               Text(
-                errorMessage!,
+                isAuthError &&
+                        errorMessage ==
+                            'Configura tu propia API key de Gemini en Ajustes para usar esta función.'
+                    ? l10n.byokMissingKeyMessage
+                    : errorMessage!,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.error,
                   fontWeight: FontWeight.w600,
@@ -778,7 +803,7 @@ class _GenerateRecipeFooterCard extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: onOpenSettings,
                   icon: const Icon(Icons.vpn_key_outlined, size: 18),
-                  label: const Text('Ir a Ajustes'),
+                  label: Text(l10n.importerGoToSettings),
                 ),
               ],
             ],
@@ -797,8 +822,8 @@ class _GenerateRecipeFooterCard extends StatelessWidget {
                   : const Icon(Icons.auto_awesome_rounded, size: 18),
               label: Text(
                 isGenerating
-                    ? 'Generando receta con ChefIA...'
-                    : 'Generar receta con ChefIA para "$query"',
+                    ? l10n.exploreGeneratingWithAi
+                    : l10n.exploreGenerateForQuery(query),
               ),
             ),
           ],
@@ -927,7 +952,7 @@ class _OfflineErrorBanner extends StatelessWidget {
                 minimumSize: const Size(0, 36),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
-              child: const Text('Reintentar'),
+              child: Text(context.l10n.exploreRetry),
             ),
           ],
         ),

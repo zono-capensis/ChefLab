@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/l10n/l10n_extension.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/widgets/recipe_card.dart';
 import '../shopping_list/shopping_list_provider.dart';
@@ -11,6 +12,7 @@ class SavedRecipesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final savedRecipes = ref.watch(savedRecipesProvider);
@@ -18,7 +20,7 @@ class SavedRecipesScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mis Recetas'),
+        title: Text(l10n.savedTitle),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -32,8 +34,8 @@ class SavedRecipesScreen extends ConsumerWidget {
               ),
               label: Text(
                 pendingShoppingCount > 0
-                    ? 'Compras ($pendingShoppingCount)'
-                    : 'Compras',
+                    ? l10n.savedShoppingChipCount(pendingShoppingCount)
+                    : l10n.savedShoppingChip,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: pendingShoppingCount > 0
@@ -73,7 +75,7 @@ class SavedRecipesScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Aún no tienes recetas guardadas',
+                      l10n.savedEmptyTitle,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
@@ -81,7 +83,7 @@ class SavedRecipesScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Guarda tus platos favoritos desde Explorar o importa un enlace para tenerlos siempre a mano.',
+                      l10n.savedEmptyBody,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
@@ -92,7 +94,7 @@ class SavedRecipesScreen extends ConsumerWidget {
                     FilledButton.icon(
                       onPressed: () => context.go('/explore'),
                       icon: const Icon(Icons.explore_outlined),
-                      label: const Text('Explorar recetas'),
+                      label: Text(l10n.savedExploreButton),
                     ),
                   ],
                 ),
@@ -122,7 +124,7 @@ class SavedRecipesScreen extends ConsumerWidget {
                           behavior: SnackBarBehavior.fixed,
                           duration: const Duration(seconds: 2),
                           content: Text(
-                            'Quitaste "${recipe.title}" de Mis recetas.',
+                            l10n.snackRemovedFromSaved(recipe.title),
                           ),
                         ),
                       );

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
@@ -67,14 +68,15 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
         return AlertDialog(
           icon: const Icon(Icons.vpn_key_outlined),
-          title: const Text('API Key de Gemini requerida'),
+          title: Text(l10n.byokDialogTitle),
           content: Text(message),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancelar'),
+              child: Text(l10n.commonCancel),
             ),
             FilledButton.icon(
               onPressed: () {
@@ -82,7 +84,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                 context.go('/settings');
               },
               icon: const Icon(Icons.settings_outlined, size: 18),
-              label: const Text('Ir a Ajustes'),
+              label: Text(l10n.commonGoToSettings),
             ),
           ],
         );
@@ -98,7 +100,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         .ensureLoaded();
     if (!mounted) return;
     if (userApiKey == null || userApiKey.isEmpty) {
-      await _showMissingApiKeyDialog(RecipeImportService.missingApiKeyMessage);
+      await _showMissingApiKeyDialog(context.l10n.byokMissingKeyMessage);
       return;
     }
 
@@ -130,12 +132,10 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          const SnackBar(
+          SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: Duration(seconds: 2),
-            content: Text(
-              'Receta traducida al español. Puedes guardarla en Mis recetas.',
-            ),
+            duration: const Duration(seconds: 2),
+            content: Text(context.l10n.detailTranslatedSnack),
           ),
         );
     } on RecipeImportException catch (error) {
@@ -160,12 +160,10 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          const SnackBar(
+          SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: Duration(seconds: 2),
-            content: Text(
-              'No pudimos traducir la receta en este momento. Inténtalo de nuevo.',
-            ),
+            duration: const Duration(seconds: 2),
+            content: Text(context.l10n.detailTranslateError),
           ),
         );
     }
@@ -181,6 +179,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         final colorScheme = theme.colorScheme;
+        final l10n = sheetContext.l10n;
         return SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -189,14 +188,14 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Adaptar receta con ChefIA',
+                  l10n.detailAdaptSheetTitle,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Elige la dieta objetivo. ChefIA evaluará primero si es culinariamente viable.',
+                  l10n.detailAdaptSheetSubtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),
@@ -210,11 +209,11 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                       style: const TextStyle(fontSize: 22),
                     ),
                     title: Text(
-                      diet.label,
+                      diet.localizedLabel(l10n),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: baseRecipe.dietTags.contains(diet.key)
-                        ? const Text('Esta receta ya cumple esta dieta')
+                        ? Text(l10n.detailAlreadyMatchesDiet)
                         : null,
                     trailing: baseRecipe.dietTags.contains(diet.key)
                         ? Icon(
@@ -244,7 +243,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         .ensureLoaded();
     if (!mounted) return;
     if (userApiKey == null || userApiKey.isEmpty) {
-      await _showMissingApiKeyDialog(RecipeImportService.missingApiKeyMessage);
+      await _showMissingApiKeyDialog(context.l10n.byokMissingKeyMessage);
       return;
     }
 
@@ -254,7 +253,9 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       _infeasibleMessage = null;
     });
 
-    final baseUrl = ref.read(settingsProvider).importApiBaseUrl;
+    final settings = ref.read(settingsProvider);
+    final baseUrl = settings.importApiBaseUrl;
+    final lang = settings.effectiveLanguageCode;
     final service = ref.read(recipeImportServiceProvider);
 
     try {
@@ -262,6 +263,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         baseUrl: baseUrl,
         recipe: baseRecipe,
         targetDiet: targetDiet,
+        lang: lang,
       );
       if (!mounted) return;
 
@@ -282,12 +284,13 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
           _completedSteps.clear();
         });
       } else {
+        final l10n = context.l10n;
         setState(() {
           _isAdapting = false;
           _infeasibleDiet = targetDiet;
           _infeasibleMessage = result.message.isNotEmpty
               ? result.message
-              : 'Esta receta no se puede adaptar a ${targetDiet.label} sin arruinar su resultado. Te recomendamos buscar una receta nativa.';
+              : l10n.detailInfeasibleFallback(targetDiet.localizedLabel(l10n));
         });
       }
     } on RecipeImportException catch (error) {
@@ -312,12 +315,10 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          const SnackBar(
+          SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: Duration(seconds: 2),
-            content: Text(
-              'No pudimos adaptar la receta en este momento. Inténtalo de nuevo.',
-            ),
+            duration: const Duration(seconds: 2),
+            content: Text(context.l10n.detailAdaptError),
           ),
         );
     }
@@ -372,10 +373,10 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          const SnackBar(
+          SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: Duration(seconds: 2),
-            content: Text('MacroLab no está instalada en este dispositivo'),
+            duration: const Duration(seconds: 2),
+            content: Text(context.l10n.detailMacroLabNotInstalled),
           ),
         );
     }
@@ -408,10 +409,10 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          const SnackBar(
+          SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: Duration(seconds: 2),
-            content: Text('Receta copiada al portapapeles para compartir.'),
+            duration: const Duration(seconds: 2),
+            content: Text(context.l10n.detailCopiedToShareSnack),
           ),
         );
     }
@@ -461,12 +462,10 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
         ..showSnackBar(
-          const SnackBar(
+          SnackBar(
             behavior: SnackBarBehavior.fixed,
-            duration: Duration(seconds: 2),
-            content: Text(
-              '¡Ya tienes todos los ingredientes en Mi Despensa!',
-            ),
+            duration: const Duration(seconds: 2),
+            content: Text(context.l10n.detailShoppingAllInPantrySnack),
           ),
         );
       return;
@@ -483,6 +482,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
           converter: converter,
         );
 
+    final l10n = context.l10n;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
@@ -491,11 +491,11 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
           duration: const Duration(seconds: 3),
           content: Text(
             addedCount > 0
-                ? 'Se ${addedCount == 1 ? 'agregó 1 ingrediente faltante' : 'agregaron $addedCount ingredientes faltantes'} a tu Lista de Compras.'
-                : 'Esos ingredientes faltantes ya estaban en tu Lista de Compras.',
+                ? l10n.detailShoppingAddedSnack(addedCount)
+                : l10n.detailShoppingAlreadyInListSnack,
           ),
           action: SnackBarAction(
-            label: 'Ver lista',
+            label: l10n.detailViewListAction,
             onPressed: () => context.push('/shopping-list'),
           ),
         ),
@@ -504,15 +504,16 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final originalRecipe = ref.watch(recipeByIdProvider(widget.recipeId));
     if (originalRecipe == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Receta no encontrada')),
-        body: const Center(
+        appBar: AppBar(title: Text(l10n.detailNotFoundTitle)),
+        body: Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
+            padding: const EdgeInsets.all(24),
             child: Text(
-              'No pudimos encontrar esta receta. Vuelve a Explorar para elegir otra.',
+              l10n.detailNotFoundBody,
               textAlign: TextAlign.center,
             ),
           ),
@@ -561,8 +562,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
             duration: const Duration(seconds: 2),
             content: Text(
               isSaved
-                  ? 'Receta quitada de Mis recetas.'
-                  : 'Receta guardada en Mis recetas.',
+                  ? l10n.detailRemovedFromSavedSnack
+                  : l10n.detailSavedToMyRecipesSnack,
             ),
           ),
         );
@@ -581,7 +582,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
             leading: Padding(
               padding: const EdgeInsets.all(8),
               child: _CircleHeaderButton(
-                tooltip: 'Volver',
+                tooltip: l10n.detailBack,
                 icon: Icons.arrow_back_rounded,
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
@@ -590,7 +591,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
               Padding(
                 padding: const EdgeInsets.only(right: 4, top: 8, bottom: 8),
                 child: _CircleHeaderButton(
-                  tooltip: 'Compartir receta',
+                  tooltip: l10n.detailShareTooltip,
                   icon: Icons.share_rounded,
                   onPressed: () => _shareRecipe(
                     recipe: recipe,
@@ -603,8 +604,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                 padding: const EdgeInsets.only(right: 12, top: 8, bottom: 8),
                 child: _CircleHeaderButton(
                   tooltip: isSaved
-                      ? 'Quitar de Mis recetas'
-                      : 'Guardar en Mis recetas',
+                      ? l10n.detailRemoveTooltip
+                      : l10n.detailSaveTooltip,
                   icon: isSaved
                       ? Icons.bookmark_rounded
                       : Icons.bookmark_border_rounded,
@@ -657,7 +658,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        recipe.category,
+                        localizedExploreCategory(recipe.category, l10n),
                         style: TextStyle(
                           color: colorScheme.onPrimary,
                           fontSize: 12,
@@ -711,22 +712,21 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                     children: [
                       _DetailChip(
                         icon: Icons.schedule_rounded,
-                        label: '${recipe.totalTimeMinutes} min totales',
+                        label: l10n.detailTotalMinutes(recipe.totalTimeMinutes),
                       ),
                       if (recipe.prepTimeMinutes > 0)
                         _DetailChip(
                           icon: Icons.kitchen_outlined,
-                          label: 'Prep ${recipe.prepTimeMinutes} min',
+                          label: l10n.detailPrepMinutes(recipe.prepTimeMinutes),
                         ),
                       if (recipe.cookTimeMinutes > 0)
                         _DetailChip(
                           icon: Icons.local_fire_department_outlined,
-                          label: 'Cocción ${recipe.cookTimeMinutes} min',
+                          label: l10n.detailCookMinutes(recipe.cookTimeMinutes),
                         ),
                       _DetailChip(
                         icon: Icons.people_outline_rounded,
-                        label:
-                            '$activeServings ${activeServings == 1 ? 'porción' : 'porciones'}',
+                        label: l10n.detailServingsCount(activeServings),
                       ),
                       if (recipe.region != null)
                         RegionBadge(region: recipe.region!),
@@ -744,7 +744,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            '${tag.emoji} ${tag.label}',
+                            '${tag.emoji} ${tag.localizedLabel(l10n)}',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -765,7 +765,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                             activeUnit: activeUnit,
                           ),
                           icon: const Icon(Icons.restaurant_rounded),
-                          label: const Text('Modo Cocina'),
+                          label: Text(l10n.detailCookingMode),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -774,12 +774,12 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                             ? FilledButton.tonalIcon(
                                 onPressed: toggleSave,
                                 icon: const Icon(Icons.bookmark_rounded),
-                                label: const Text('Guardada'),
+                                label: Text(l10n.detailSavedShort),
                               )
                             : OutlinedButton.icon(
                                 onPressed: toggleSave,
                                 icon: const Icon(Icons.bookmark_add_outlined),
-                                label: const Text('Guardar'),
+                                label: Text(l10n.detailSaveShort),
                               ),
                       ),
                     ],
@@ -811,8 +811,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                               ),
                         label: Text(
                           _isAdapting
-                              ? 'Evaluando adaptación...'
-                              : 'Adaptar receta',
+                              ? l10n.detailAdapting
+                              : l10n.detailAdaptBtn,
                         ),
                       ),
                       if (showTranslate)
@@ -835,8 +835,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                               : const Icon(Icons.translate_rounded, size: 18),
                           label: Text(
                             _isTranslating
-                                ? 'Traduciendo...'
-                                : 'Traducir al español',
+                                ? l10n.detailTranslating
+                                : l10n.detailTranslateBtn,
                           ),
                         ),
                     ],
@@ -847,7 +847,9 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                       diet: _adaptedDiet!,
                       note:
                           _adaptationNote ??
-                          'Receta adaptada a ${_adaptedDiet!.label}.',
+                          l10n.detailAdaptedBannerTitle(
+                            _adaptedDiet!.localizedLabel(l10n),
+                          ),
                       isSaved: isSaved,
                       onSaveAdapted: toggleSave,
                       onRestoreOriginal: () {
@@ -887,15 +889,20 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Ingredientes',
+                              l10n.detailIngredientsTitle,
                               style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                             Text(
                               pantryMatchCount > 0
-                                  ? '${recipe.ingredients.length} ingredientes · tienes $pantryMatchCount en tu despensa'
-                                  : '${recipe.ingredients.length} ingredientes · toca para marcar',
+                                  ? l10n.detailIngredientsWithPantry(
+                                      recipe.ingredients.length,
+                                      pantryMatchCount,
+                                    )
+                                  : l10n.detailIngredientsTapToCheck(
+                                      recipe.ingredients.length,
+                                    ),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -919,16 +926,16 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<MeasurementUnit>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: MeasurementUnit.cups,
-                          icon: Icon(Icons.local_cafe_outlined, size: 18),
-                          label: Text('Tazas'),
+                          icon: const Icon(Icons.local_cafe_outlined, size: 18),
+                          label: Text(l10n.detailCupsUnitShort),
                         ),
                         ButtonSegment(
                           value: MeasurementUnit.metric,
-                          icon: Icon(Icons.scale_outlined, size: 18),
-                          label: Text('g / ml'),
+                          icon: const Icon(Icons.scale_outlined, size: 18),
+                          label: Text(l10n.settingsUnitMetric),
                         ),
                       ],
                       selected: {activeUnit},
@@ -1042,7 +1049,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                                                       ),
                                                       const SizedBox(width: 4),
                                                       Text(
-                                                        'En tu despensa',
+                                                        l10n.detailInPantryBadge,
                                                         style: theme
                                                             .textTheme
                                                             .labelSmall
@@ -1059,7 +1066,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                                                 ),
                                               if (ingredient.optional)
                                                 Text(
-                                                  'Opcional',
+                                                  l10n.detailOptionalBadge,
                                                   style: theme
                                                       .textTheme
                                                       .labelSmall
@@ -1114,8 +1121,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                       icon: const Icon(Icons.add_shopping_cart_rounded),
                       label: Text(
                         missingCount > 0 && pantryMatchCount > 0
-                            ? 'Agregar a lista de compras ($missingCount faltantes)'
-                            : 'Agregar a lista de compras',
+                            ? l10n.detailAddToShoppingListMissing(missingCount)
+                            : l10n.detailAddToShoppingList,
                       ),
                     ),
                   ),
@@ -1127,13 +1134,16 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Preparación',
+                              l10n.detailStepsTitle,
                               style: theme.textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                             Text(
-                              '$completedStepsCount de $totalSteps pasos completados',
+                              l10n.detailStepsCompleted(
+                                completedStepsCount,
+                                totalSteps,
+                              ),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
@@ -1146,7 +1156,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                           onPressed: () {
                             setState(() => _completedSteps.clear());
                           },
-                          child: const Text('Reiniciar'),
+                          child: Text(l10n.detailResetSteps),
                         ),
                     ],
                   ),
@@ -1225,7 +1235,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Paso ${index + 1}',
+                                        l10n.detailStepLabel(index + 1),
                                         style: theme.textTheme.labelMedium
                                             ?.copyWith(
                                               fontWeight: FontWeight.w700,
@@ -1273,7 +1283,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   ),
                   const SizedBox(height: 28),
                   Text(
-                    'Información nutricional',
+                    l10n.detailNutritionTitle,
                     style: theme.textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -1281,8 +1291,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   const SizedBox(height: 4),
                   Text(
                     _nutritionBasis == _NutritionBasis.per100g
-                        ? 'Valores estimados por cada 100 g'
-                        : 'Valores estimados por porción',
+                        ? l10n.detailNutritionSub100g
+                        : l10n.detailNutritionSubServing,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),
@@ -1291,14 +1301,14 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<_NutritionBasis>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: _NutritionBasis.perServing,
-                          label: Text('Por porción'),
+                          label: Text(l10n.detailPerServing),
                         ),
                         ButtonSegment(
                           value: _NutritionBasis.per100g,
-                          label: Text('Por 100 g'),
+                          label: Text(l10n.detailPer100g),
                         ),
                       ],
                       selected: {_nutritionBasis},
@@ -1322,8 +1332,12 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         Expanded(
                           child: Text(
                             weightEstimate.isLowConfidence
-                                ? 'Estimación aproximada basada en peso estándar (~${weightEstimate.grams.round()} g totales).'
-                                : 'Estimación calculada con el peso total de los ingredientes (~${weightEstimate.grams.round()} g).',
+                                ? l10n.detailNutritionStdEstimate(
+                                    weightEstimate.grams.round(),
+                                  )
+                                : l10n.detailNutritionIngEstimate(
+                                    weightEstimate.grams.round(),
+                                  ),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -1345,7 +1359,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         activeServings: activeServings,
                       ),
                       icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Registrar en MacroLab'),
+                      label: Text(l10n.detailLogInMacroLab),
                     ),
                   ),
                 ],
@@ -1391,12 +1405,12 @@ class _UnsplashAttributionLine extends StatelessWidget {
           color: colorScheme.onSurfaceVariant,
         ),
         const SizedBox(width: 5),
-        Text('Foto por ', style: mutedStyle),
+        Text(context.l10n.detailPhotoByPrefix, style: mutedStyle),
         InkWell(
           onTap: onTapAuthor,
           child: Text(authorName, style: linkStyle),
         ),
-        Text(' en ', style: mutedStyle),
+        Text(context.l10n.detailPhotoByMiddle, style: mutedStyle),
         InkWell(
           onTap: onTapUnsplash,
           child: Text('Unsplash', style: linkStyle),
@@ -1439,7 +1453,9 @@ class _AdaptedNoticeCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Receta adaptada a ${diet.label}',
+                    context.l10n.detailAdaptedBannerTitle(
+                      diet.localizedLabel(context.l10n),
+                    ),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: colorScheme.onSecondaryContainer,
@@ -1473,12 +1489,14 @@ class _AdaptedNoticeCard extends StatelessWidget {
                     size: 18,
                   ),
                   label: Text(
-                    isSaved ? 'Guardada en Mis recetas' : 'Guardar adaptada',
+                    isSaved
+                        ? context.l10n.detailAdaptedSavedBadge
+                        : context.l10n.detailSaveAdapted,
                   ),
                 ),
                 TextButton(
                   onPressed: onRestoreOriginal,
-                  child: const Text('Volver a la original'),
+                  child: Text(context.l10n.detailViewOriginal),
                 ),
               ],
             ),
@@ -1523,7 +1541,9 @@ class _InfeasibleAdaptationCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'No recomendamos adaptarla a ${diet.label}',
+                    context.l10n.detailInfeasibleTitle(
+                      diet.localizedLabel(context.l10n),
+                    ),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: colorScheme.onTertiaryContainer,
@@ -1531,7 +1551,7 @@ class _InfeasibleAdaptationCard extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Cerrar aviso',
+                  tooltip: context.l10n.detailDismissNoticeTooltip,
                   visualDensity: VisualDensity.compact,
                   onPressed: onDismiss,
                   icon: const Icon(Icons.close_rounded, size: 18),
@@ -1553,7 +1573,11 @@ class _InfeasibleAdaptationCard extends StatelessWidget {
                 minimumSize: const Size(0, 40),
               ),
               icon: const Icon(Icons.explore_outlined, size: 18),
-              label: Text('Buscar recetas ${diet.label}'),
+              label: Text(
+                context.l10n.detailExploreNativeDiet(
+                  diet.localizedLabel(context.l10n),
+                ),
+              ),
             ),
           ],
         ),
@@ -1599,7 +1623,7 @@ class _ServingsScalerCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Porciones',
+                    context.l10n.detailServingsLabel,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -1608,7 +1632,9 @@ class _ServingsScalerCard extends StatelessWidget {
                     GestureDetector(
                       onTap: onReset,
                       child: Text(
-                        'Original: $originalServings · Restablecer',
+                        context.l10n.detailServingsOriginalReset(
+                          originalServings,
+                        ),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: colorScheme.primary,
                           fontWeight: FontWeight.w600,
@@ -1617,7 +1643,7 @@ class _ServingsScalerCard extends StatelessWidget {
                     )
                   else
                     Text(
-                      'Ajusta las cantidades al instante',
+                      context.l10n.detailServingsAdjustHint,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -1626,7 +1652,7 @@ class _ServingsScalerCard extends StatelessWidget {
               ),
             ),
             IconButton.filledTonal(
-              tooltip: 'Reducir porciones',
+              tooltip: context.l10n.detailDecreaseServingsTooltip,
               visualDensity: VisualDensity.compact,
               onPressed: activeServings > minServings ? onDecrement : null,
               icon: const Icon(Icons.remove_rounded),
@@ -1642,7 +1668,7 @@ class _ServingsScalerCard extends StatelessWidget {
               ),
             ),
             IconButton.filledTonal(
-              tooltip: 'Aumentar porciones',
+              tooltip: context.l10n.detailIncreaseServingsTooltip,
               visualDensity: VisualDensity.compact,
               onPressed: activeServings < maxServings ? onIncrement : null,
               icon: const Icon(Icons.add_rounded),
@@ -1738,15 +1764,16 @@ class _NutritionTableCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = context.l10n;
 
     final rows = [
-      ('Calorías', '${nutrition.calories} kcal', true),
-      ('Proteína', _formatGrams(nutrition.proteinG), false),
-      ('Carbohidratos', _formatGrams(nutrition.carbsG), false),
-      ('Grasas', _formatGrams(nutrition.fatG), false),
-      ('Fibra', _formatGrams(nutrition.fiberG), false),
-      ('Azúcar', _formatGrams(nutrition.sugarG), false),
-      ('Sodio', '${nutrition.sodiumMg} mg', false),
+      (l10n.detailCalories, '${nutrition.calories} kcal', true),
+      (l10n.detailProtein, _formatGrams(nutrition.proteinG), false),
+      (l10n.detailCarbs, _formatGrams(nutrition.carbsG), false),
+      (l10n.detailFat, _formatGrams(nutrition.fatG), false),
+      (l10n.detailFiber, _formatGrams(nutrition.fiberG), false),
+      (l10n.detailSugar, _formatGrams(nutrition.sugarG), false),
+      (l10n.detailSodium, '${nutrition.sodiumMg} mg', false),
     ];
 
     return Card(
@@ -1758,23 +1785,23 @@ class _NutritionTableCard extends StatelessWidget {
             child: Row(
               children: [
                 _MacroTile(
-                  label: 'Calorías',
+                  label: l10n.detailCalories,
                   value: '${nutrition.calories}',
                   unit: 'kcal',
                   highlight: true,
                 ),
                 _MacroTile(
-                  label: 'Proteína',
+                  label: l10n.detailProtein,
                   value: nutrition.proteinG.toStringAsFixed(1),
                   unit: 'g',
                 ),
                 _MacroTile(
-                  label: 'Carbos',
+                  label: l10n.detailCarbsShort,
                   value: nutrition.carbsG.toStringAsFixed(1),
                   unit: 'g',
                 ),
                 _MacroTile(
-                  label: 'Grasas',
+                  label: l10n.detailFat,
                   value: nutrition.fatG.toStringAsFixed(1),
                   unit: 'g',
                 ),

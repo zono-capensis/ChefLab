@@ -325,7 +325,9 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
       clearGenerateError: true,
     );
 
-    final baseUrl = ref.read(settingsProvider).importApiBaseUrl;
+    final settings = ref.read(settingsProvider);
+    final baseUrl = settings.importApiBaseUrl;
+    final lang = settings.effectiveLanguageCode;
     final pantryItems = ref.read(pantryProvider);
     final importService = ref.read(recipeImportServiceProvider);
 
@@ -334,6 +336,7 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
         baseUrl: baseUrl,
         query: trimmed,
         pantryIngredients: pantryItems,
+        lang: lang,
       );
       if (_disposed) return null;
 

@@ -401,7 +401,7 @@ void main() {
   testWidgets(
     'Importer shows step-by-step progress, editable preview, persists edited recipe, and uses Settings URL',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final completer = Completer<Recipe>();
       final fakeImportService = _FakeImportService(completer: completer);
@@ -545,7 +545,7 @@ void main() {
   testWidgets(
     'Settings shows clean labels without RecipeMe, saves/toggles/deletes Gemini key, and Importer prompts Ir a Ajustes when key is missing',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final secureStorage = InMemorySecureKeyStorage();
 
@@ -614,12 +614,19 @@ void main() {
       expect(find.text('Servidor de importación'), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('Eliminar'),
+        find.text('API Key de Gemini'),
         150,
         scrollable: settingsScrollable,
       );
       await tester.pump();
       expect(find.text('API Key de Gemini'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Eliminar'),
+        150,
+        scrollable: settingsScrollable,
+      );
+      await tester.pump();
 
       final keyFieldFinder = find.byKey(const Key('gemini_api_key_field'));
       await tester.ensureVisible(keyFieldFinder);

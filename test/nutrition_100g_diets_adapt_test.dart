@@ -60,6 +60,7 @@ class _FakeAdaptService extends RecipeImportService {
     required String baseUrl,
     required Recipe recipe,
     required DietTag targetDiet,
+    String lang = 'es',
   }) async {
     lastTargetDiet = targetDiet;
     return result;
@@ -244,7 +245,7 @@ void main() {
   testWidgets(
     'Explore combines Dulce + Diet filters, Detail toggles Por 100 g and adapts recipe',
     (WidgetTester tester) async {
-      SharedPreferences.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final fakeAdapt = _FakeAdaptService(
         const RecipeAdaptationResult(

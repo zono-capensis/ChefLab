@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/l10n/l10n_extension.dart';
 import 'core/providers/settings_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/services/deep_link_handler.dart';
@@ -56,6 +57,9 @@ class _ChefIaAppState extends ConsumerState<ChefIaApp> {
     final themeMode = ref.watch(
       settingsProvider.select((settings) => settings.themeMode),
     );
+    final appLanguage = ref.watch(
+      settingsProvider.select((settings) => settings.language),
+    );
 
     return MaterialApp.router(
       title: 'ChefIA',
@@ -63,6 +67,10 @@ class _ChefIaAppState extends ConsumerState<ChefIaApp> {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
+      locale: appLanguage.locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localeListResolutionCallback: resolveChefIaLocaleList,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       routerConfig: router,
     );
   }

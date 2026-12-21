@@ -1,0 +1,1029 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'ChefIA';
+
+  @override
+  String get splashTagline => 'Your smart kitchen assistant';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonGoToSettings => 'Go to Settings';
+
+  @override
+  String get navExplore => 'Explore';
+
+  @override
+  String get navImport => 'Import';
+
+  @override
+  String get navSaved => 'My Recipes';
+
+  @override
+  String get navPantry => 'My Pantry';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get categoryAll => 'All';
+
+  @override
+  String get categoryBreakfast => 'Breakfast';
+
+  @override
+  String get categoryLunch => 'Lunch';
+
+  @override
+  String get categoryDinner => 'Dinner';
+
+  @override
+  String get categorySweet => 'Sweet';
+
+  @override
+  String get dietKeto => 'Keto';
+
+  @override
+  String get dietSugarFree => 'Sugar-free';
+
+  @override
+  String get dietVegetarian => 'Vegetarian';
+
+  @override
+  String get dietVegan => 'Vegan';
+
+  @override
+  String get dietHighProtein => 'High protein';
+
+  @override
+  String get exploreSubtitle => 'What are we cooking today?';
+
+  @override
+  String get explorePantryChip => 'My Pantry';
+
+  @override
+  String explorePantryChipCount(int count) {
+    return 'My Pantry ($count)';
+  }
+
+  @override
+  String get exploreSearchHint => 'Search recipes or ingredients...';
+
+  @override
+  String get exploreClearSearchTooltip => 'Clear search';
+
+  @override
+  String get exploreSearchingOnline => 'Searching recipes online...';
+
+  @override
+  String get exploreEmptyTitle => 'No recipes found for that filter';
+
+  @override
+  String exploreEmptyWithQuery(String query) {
+    return 'No online results found for \"$query\". You can generate one instantly with ChefIA.';
+  }
+
+  @override
+  String get exploreEmptyDefault =>
+      'Try another ingredient or explore all categories.';
+
+  @override
+  String get exploreGeneratingWithAi => 'Generating recipe with ChefIA...';
+
+  @override
+  String exploreGenerateForQuery(String query) {
+    return 'Generate recipe with ChefIA for \"$query\"';
+  }
+
+  @override
+  String exploreNotWhatLookingFor(String query) {
+    return 'Not what you\'re looking for? Generate recipe with ChefIA for \"$query\"';
+  }
+
+  @override
+  String get exploreMinCharsToGenerate =>
+      'Enter at least 2 characters to generate a recipe with ChefIA.';
+
+  @override
+  String get exploreClearFilters => 'Clear filters';
+
+  @override
+  String get exploreWithYourIngredients => 'With your ingredients';
+
+  @override
+  String get exploreWithYourIngredientsSub =>
+      'Sorted by most matches with your pantry';
+
+  @override
+  String get exploreWithYourIngredientsEmpty =>
+      'No recipes in this view match your pantry yet';
+
+  @override
+  String get exploreMoreInspiration => 'More inspiration';
+
+  @override
+  String get exploreOtherRecipes => 'More recipes to discover';
+
+  @override
+  String get exploreOtherRecipesSub => 'No direct matches with your pantry';
+
+  @override
+  String get exploreDiscoverRecipes => 'Discover recipes';
+
+  @override
+  String get exploreShuffle => 'Shuffle';
+
+  @override
+  String get exploreRecipeCountOne => '1 recipe';
+
+  @override
+  String exploreRecipeCountMany(int count) {
+    return '$count recipes';
+  }
+
+  @override
+  String get exploreRetry => 'Retry';
+
+  @override
+  String explorePostWorkoutKcal(int kcal) {
+    return 'Post-workout: ~$kcal kcal burned';
+  }
+
+  @override
+  String get explorePostWorkoutDefault =>
+      'Post-workout: recommended recovery recipes';
+
+  @override
+  String get explorePostWorkoutSubtitle => 'Recovery suggestions from FormLab';
+
+  @override
+  String get explorePostWorkoutDismissTooltip => 'Dismiss post-workout banner';
+
+  @override
+  String get recipeCardRemoveTooltip => 'Remove from My Recipes';
+
+  @override
+  String get recipeCardSaveTooltip => 'Save to My Recipes';
+
+  @override
+  String get recipeCardPantryMatchOne => 'You have 1 ingredient';
+
+  @override
+  String recipeCardPantryMatchMany(int count) {
+    return 'You have $count ingredients';
+  }
+
+  @override
+  String get recipeCardServingsOne => '1 serving';
+
+  @override
+  String recipeCardServingsMany(int count) {
+    return '$count servings';
+  }
+
+  @override
+  String snackRemovedFromSaved(String title) {
+    return 'Removed \"$title\" from My Recipes.';
+  }
+
+  @override
+  String snackSavedToSaved(String title) {
+    return 'Saved \"$title\" to My Recipes.';
+  }
+
+  @override
+  String get savedTitle => 'My Recipes';
+
+  @override
+  String get savedShoppingChip => 'Shopping';
+
+  @override
+  String savedShoppingChipCount(int count) {
+    return 'Shopping ($count)';
+  }
+
+  @override
+  String get savedEmptyTitle => 'No saved recipes yet';
+
+  @override
+  String get savedEmptyBody =>
+      'Save your favorite dishes from Explore or import a video link to keep them handy.';
+
+  @override
+  String get savedExploreButton => 'Explore recipes';
+
+  @override
+  String get pantryTitle => 'My Pantry';
+
+  @override
+  String get pantryViewRecipes => 'View recipes';
+
+  @override
+  String get pantryClearTooltip => 'Clear My Pantry';
+
+  @override
+  String get pantryClearedSnack => 'My Pantry was cleared.';
+
+  @override
+  String get pantryBannerEmpty =>
+      'Select the ingredients you have at home and Explore will prioritize recipes you can cook today.';
+
+  @override
+  String get pantryBannerCountOne =>
+      'You have 1 ingredient at home. Explore already prioritizes recipes matching your pantry.';
+
+  @override
+  String pantryBannerCountMany(int count) {
+    return 'You have $count ingredients at home. Explore already prioritizes recipes matching your pantry.';
+  }
+
+  @override
+  String get pantrySearchHint => 'Search or add ingredient...';
+
+  @override
+  String get pantryAddButton => 'Add';
+
+  @override
+  String pantryQuickAdd(String name) {
+    return 'Add \"$name\" to My Pantry';
+  }
+
+  @override
+  String pantryAddedSnack(String emoji, String name) {
+    return '$emoji $name added to My Pantry.';
+  }
+
+  @override
+  String pantryAlreadyAddedSnack(String emoji, String name) {
+    return '$emoji $name is already in My Pantry.';
+  }
+
+  @override
+  String get pantryInYourPantry => 'In your pantry';
+
+  @override
+  String pantryNoSelectedMatch(String query) {
+    return 'No selected ingredients match \"$query\".';
+  }
+
+  @override
+  String get pantryRemoveChipTooltip => 'Remove from My Pantry';
+
+  @override
+  String pantryNotFoundTitle(String query) {
+    return 'We couldn\'t find \"$query\" in the catalog';
+  }
+
+  @override
+  String get pantryNotFoundBody =>
+      'You can add it as a custom ingredient using the button above.';
+
+  @override
+  String get pantrySelectAll => 'Select all';
+
+  @override
+  String get pantryDeselectAll => 'Deselect all';
+
+  @override
+  String get pantryCatProteins => 'Proteins';
+
+  @override
+  String get pantryCatComplexCarbs => 'Complex carbs';
+
+  @override
+  String get pantryCatVegetables => 'Vegetables';
+
+  @override
+  String get pantryCatFruits => 'Fruits';
+
+  @override
+  String get pantryCatDairyEggs => 'Dairy & eggs';
+
+  @override
+  String get pantryCatFatsSauces => 'Fats, oils & sauces';
+
+  @override
+  String get pantryCatBasicsSpices => 'Pantry staples & spices';
+
+  @override
+  String get importerTitle => 'Import recipe';
+
+  @override
+  String get importerHeroTitle => 'Turn any video into a clear recipe';
+
+  @override
+  String get importerHeroBody =>
+      'Paste a link or share it directly from YouTube, Instagram, TikTok, or Facebook to ChefIA.';
+
+  @override
+  String get importerReceivedFromShare => 'Link received from another app.';
+
+  @override
+  String get importerLinkLabel => 'Video link';
+
+  @override
+  String get importerClearLinkTooltip => 'Clear link';
+
+  @override
+  String get importerPasteTooltip => 'Paste from clipboard';
+
+  @override
+  String get importerClipboardEmpty => 'Clipboard is empty.';
+
+  @override
+  String get importerDetectedPlatform => 'Detected platform:';
+
+  @override
+  String get importerButtonImporting => 'Importing...';
+
+  @override
+  String get importerButtonImport => 'Import recipe';
+
+  @override
+  String get importerButtonPaste => 'Paste';
+
+  @override
+  String importerServerLabel(String url) {
+    return 'Server: $url';
+  }
+
+  @override
+  String get importerChangeServer => 'Change';
+
+  @override
+  String importerSavedSnack(String title) {
+    return '\"$title\" saved to My Recipes';
+  }
+
+  @override
+  String get importerViewAction => 'View';
+
+  @override
+  String importerProcessingVideo(String platform) {
+    return 'Processing video from $platform';
+  }
+
+  @override
+  String get importerSocialNetwork => 'social media';
+
+  @override
+  String get importerStepAnalyzing => 'Analyzing link...';
+
+  @override
+  String get importerStepExtracting => 'Extracting video information...';
+
+  @override
+  String get importerStepParsing =>
+      'Interpreting ingredients and nutrition with AI...';
+
+  @override
+  String get importerGoToSettings => 'Go to Settings';
+
+  @override
+  String get importerConfigureServer => 'Configure server';
+
+  @override
+  String get importerPreviewHeader => 'Editable preview';
+
+  @override
+  String get importerPreviewReady => 'Review and adjust before saving';
+
+  @override
+  String get importerPreviewTitleLabel => 'Recipe title';
+
+  @override
+  String get importerPreviewServings => 'Servings';
+
+  @override
+  String importerPreviewIngredients(int count) {
+    return 'Ingredients ($count)';
+  }
+
+  @override
+  String get importerEditIngredientTitle => 'Edit ingredient';
+
+  @override
+  String get importerIngredientLabel => 'Ingredient';
+
+  @override
+  String get importerAmountLabel => 'Amount';
+
+  @override
+  String get importerUnitLabel => 'Unit';
+
+  @override
+  String get importerAddIngredientHint => 'Add quick ingredient...';
+
+  @override
+  String get importerSaveToLibrary => 'Save to My Recipes';
+
+  @override
+  String get importerSavedInLibrary => 'Saved to My Recipes';
+
+  @override
+  String get importerOpenDetail => 'View details';
+
+  @override
+  String get importerImportAnother => 'Import another';
+
+  @override
+  String get importerCancel => 'Cancel';
+
+  @override
+  String get importerSave => 'Save';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsSectionAppearance => 'Appearance';
+
+  @override
+  String get settingsThemeTitle => 'App theme';
+
+  @override
+  String get settingsThemeSubtitle =>
+      'Choose light, dark, or follow your device theme.';
+
+  @override
+  String get settingsThemeSystem => 'System';
+
+  @override
+  String get settingsThemeLight => 'Light';
+
+  @override
+  String get settingsThemeDark => 'Dark';
+
+  @override
+  String get settingsSectionLanguage => 'Language';
+
+  @override
+  String get settingsLanguageTitle => 'App language';
+
+  @override
+  String get settingsLanguageSubtitle =>
+      'Switch the interface and AI-generated recipes language in real time.';
+
+  @override
+  String get settingsLanguageSystem => 'System';
+
+  @override
+  String get settingsLanguageSpanish => 'Español';
+
+  @override
+  String get settingsLanguageEnglish => 'English';
+
+  @override
+  String get settingsSectionKitchen => 'Kitchen & units';
+
+  @override
+  String get settingsUnitTitle => 'Default measurement unit';
+
+  @override
+  String get settingsUnitSubtitle =>
+      'Applied automatically when opening any recipe.';
+
+  @override
+  String get settingsUnitCups => 'Cups & tbsp';
+
+  @override
+  String get settingsUnitMetric => 'g / ml';
+
+  @override
+  String get settingsSectionServer => 'Import server';
+
+  @override
+  String get settingsServerTitle => 'FastAPI backend URL';
+
+  @override
+  String get settingsServerSubtitle =>
+      'Defaults to the production backend. For local debugging use http://10.0.2.2:8000 or your PC\'s Wi-Fi IP.';
+
+  @override
+  String get settingsServerFieldLabel => 'Server URL';
+
+  @override
+  String get settingsServerInvalidUrl =>
+      'URL must start with http:// or https:// (e.g. https://chefia-iodb.onrender.com).';
+
+  @override
+  String settingsServerSavedSnack(String url) {
+    return 'Server URL saved: $url';
+  }
+
+  @override
+  String settingsServerResetSnack(String url) {
+    return 'URL reset to $url';
+  }
+
+  @override
+  String get settingsServerSaveBtn => 'Save URL';
+
+  @override
+  String get settingsServerTestingBtn => 'Testing...';
+
+  @override
+  String get settingsServerTestBtn => 'Test';
+
+  @override
+  String get settingsServerResetBtn => 'Reset';
+
+  @override
+  String settingsServerTestOk(String url) {
+    return 'Successfully connected to $url';
+  }
+
+  @override
+  String settingsServerTestFail(String url) {
+    return 'Could not connect to $url/health';
+  }
+
+  @override
+  String get settingsSectionGeminiKey => 'Gemini API Key';
+
+  @override
+  String get settingsGeminiKeyTitle => 'Your personal Gemini key';
+
+  @override
+  String get settingsGeminiKeyActive => 'Active: ready to use AI features.';
+
+  @override
+  String get settingsGeminiKeyRequired =>
+      'Required to generate, adapt, translate, and import recipes with AI.';
+
+  @override
+  String get settingsGeminiKeyHelp =>
+      'You can create a free API key at Google AI Studio (aistudio.google.com). Your key is stored securely on this device only and is never stored on the server.';
+
+  @override
+  String get settingsGeminiOpenAiStudio => 'Open aistudio.google.com';
+
+  @override
+  String get settingsGeminiOpenBrowserFallback =>
+      'Open aistudio.google.com in your browser.';
+
+  @override
+  String get settingsGeminiFieldLabel => 'Google AI Studio key (AIza...)';
+
+  @override
+  String get settingsGeminiShowTooltip => 'Show API key';
+
+  @override
+  String get settingsGeminiHideTooltip => 'Hide API key';
+
+  @override
+  String get settingsGeminiSaveBtn => 'Save';
+
+  @override
+  String get settingsGeminiDeleteBtn => 'Delete';
+
+  @override
+  String get settingsGeminiSavedSnack =>
+      'Gemini API key saved securely on this device.';
+
+  @override
+  String get settingsGeminiDeletedSnack =>
+      'Gemini API key removed from this device.';
+
+  @override
+  String get settingsGeminiEmptyTestSnack =>
+      'Enter your Gemini API key before testing.';
+
+  @override
+  String get settingsSectionAbout => 'About ChefIA';
+
+  @override
+  String get settingsAboutSubtitle => 'Your smart cooking assistant';
+
+  @override
+  String get settingsOfflineTitle => 'Local offline storage active';
+
+  @override
+  String get settingsOfflineSubtitle =>
+      'Your saved recipes, My Pantry, and settings stay on your device.';
+
+  @override
+  String get byokMissingKeyMessage =>
+      'Configure your own Gemini API key in Settings to use this feature.';
+
+  @override
+  String get byokDialogTitle => 'Gemini API Key required';
+
+  @override
+  String get detailNotFoundTitle => 'Recipe not found';
+
+  @override
+  String get detailNotFoundBody => 'This recipe is no longer available.';
+
+  @override
+  String get detailBack => 'Back';
+
+  @override
+  String get detailShareTooltip => 'Share recipe';
+
+  @override
+  String get detailSaveTooltip => 'Save to My Recipes';
+
+  @override
+  String get detailRemoveTooltip => 'Remove from My Recipes';
+
+  @override
+  String get detailTranslateBtn => 'Translate to Spanish';
+
+  @override
+  String get detailTranslating => 'Translating...';
+
+  @override
+  String get detailTranslatedSnack =>
+      'Recipe translated to Spanish. You can save it to My Recipes.';
+
+  @override
+  String get detailTranslateError =>
+      'Could not translate the recipe right now. Please try again.';
+
+  @override
+  String get detailAdaptBtn => 'Adapt recipe';
+
+  @override
+  String get detailAdapting => 'Adapting...';
+
+  @override
+  String get detailAdaptSheetTitle => 'Adapt recipe with ChefIA';
+
+  @override
+  String get detailAdaptSheetSubtitle =>
+      'Choose a target diet. ChefIA will check if the adaptation makes culinary sense before changing it.';
+
+  @override
+  String detailAdaptedBannerTitle(String diet) {
+    return 'Adapted version ($diet)';
+  }
+
+  @override
+  String get detailViewOriginal => 'View original';
+
+  @override
+  String get detailSaveAdapted => 'Save adapted version';
+
+  @override
+  String get detailAdaptedSavedSnack => 'Adapted version saved to My Recipes.';
+
+  @override
+  String get detailAdaptError =>
+      'Could not adapt the recipe right now. Please try again.';
+
+  @override
+  String detailInfeasibleTitle(String diet) {
+    return 'Adaptation not recommended for $diet';
+  }
+
+  @override
+  String detailExploreNativeDiet(String diet) {
+    return 'Browse native $diet recipes';
+  }
+
+  @override
+  String get detailCookingMode => 'Cooking Mode';
+
+  @override
+  String get detailAddToShoppingList => 'Add to shopping list';
+
+  @override
+  String detailShoppingAddedSnack(int count) {
+    return '$count ingredients added to Shopping List.';
+  }
+
+  @override
+  String get detailShoppingAllInPantrySnack =>
+      'You already have all ingredients in My Pantry!';
+
+  @override
+  String get detailViewListAction => 'View list';
+
+  @override
+  String get detailServingsLabel => 'Servings';
+
+  @override
+  String get detailIngredientsTitle => 'Ingredients';
+
+  @override
+  String get detailInPantryBadge => 'In pantry';
+
+  @override
+  String get detailOptionalBadge => 'Optional';
+
+  @override
+  String get detailStepsTitle => 'Instructions';
+
+  @override
+  String detailStepsProgress(int done, int total) {
+    return '$done of $total steps';
+  }
+
+  @override
+  String get detailNutritionTitle => 'Nutrition information';
+
+  @override
+  String get detailPerServing => 'Per serving';
+
+  @override
+  String get detailPer100g => 'Per 100 g';
+
+  @override
+  String get detailNutritionSubServing => 'Estimated values per serving';
+
+  @override
+  String get detailNutritionSub100g => 'Estimated values per 100 g';
+
+  @override
+  String get detailNutritionLowConfidence =>
+      'Approximate estimate based on calculated ingredient weight.';
+
+  @override
+  String get detailLogInMacroLab => 'Log in MacroLab';
+
+  @override
+  String get detailMacroLabNotInstalled =>
+      'MacroLab is not installed on this device';
+
+  @override
+  String get detailPhotoByPrefix => 'Photo by ';
+
+  @override
+  String get detailPhotoByMiddle => ' on ';
+
+  @override
+  String get detailCalories => 'Calories';
+
+  @override
+  String get detailProtein => 'Protein';
+
+  @override
+  String get detailCarbs => 'Carbs';
+
+  @override
+  String get detailFat => 'Fat';
+
+  @override
+  String get detailFiber => 'Fiber';
+
+  @override
+  String get detailSugar => 'Sugar';
+
+  @override
+  String get detailSodium => 'Sodium';
+
+  @override
+  String get detailPrepTime => 'Prep';
+
+  @override
+  String get detailCookTime => 'Cook';
+
+  @override
+  String get detailTotalTime => 'Total';
+
+  @override
+  String get cookingModeTitle => 'Cooking Mode';
+
+  @override
+  String get cookingModeExitTooltip => 'Exit Cooking Mode';
+
+  @override
+  String get cookingModeViewIngredients => 'View ingredients';
+
+  @override
+  String get cookingModeScreenOnTooltip => 'Keep screen on: enabled';
+
+  @override
+  String get cookingModeScreenOffTooltip => 'Keep screen on: disabled';
+
+  @override
+  String get cookingModeScreenOnSnack =>
+      'Keep screen on enabled while cooking.';
+
+  @override
+  String get cookingModeScreenOffSnack => 'Normal screen mode restored.';
+
+  @override
+  String cookingModeStepOf(int current, int total) {
+    return 'Step $current of $total';
+  }
+
+  @override
+  String get cookingModeScreenOnLabel => 'Screen on';
+
+  @override
+  String get cookingModeScreenNormalLabel => 'Normal screen';
+
+  @override
+  String cookingModeStepBadge(int number) {
+    return 'STEP $number';
+  }
+
+  @override
+  String get cookingModeStepDone => 'Step completed';
+
+  @override
+  String get cookingModeMarkLastDone => 'Mark final step completed';
+
+  @override
+  String get cookingModeCompleteAndNext => 'Complete step & next';
+
+  @override
+  String get cookingModePrevious => 'Previous';
+
+  @override
+  String get cookingModeNext => 'Next';
+
+  @override
+  String get cookingModeFinish => 'Finish';
+
+  @override
+  String get shoppingListTitle => 'Shopping List';
+
+  @override
+  String get shoppingListClearPurchased => 'Clear purchased';
+
+  @override
+  String get shoppingListClearAllTooltip => 'Clear list';
+
+  @override
+  String get shoppingListClearedSnack => 'Shopping List cleared.';
+
+  @override
+  String get shoppingListAddHint => 'Add item manually...';
+
+  @override
+  String get shoppingListAddBtn => 'Add';
+
+  @override
+  String get shoppingListEmptyTitle => 'Your shopping list is empty';
+
+  @override
+  String get shoppingListEmptyBody =>
+      'Open any recipe and tap \"Add to shopping list\" to automatically add the ingredients you\'re missing.';
+
+  @override
+  String get shoppingListToBuy => 'To buy';
+
+  @override
+  String get shoppingListPurchased => 'Purchased';
+
+  @override
+  String get shoppingListRemoveTooltip => 'Remove from list';
+
+  @override
+  String get importerIngredientNameLabel => 'Ingredient';
+
+  @override
+  String get importerApplyBtn => 'Apply';
+
+  @override
+  String get importerPreviewBanner =>
+      'Recipe extracted · review or edit before saving';
+
+  @override
+  String importerPreviewMeta(int steps, int calories) {
+    return '$steps steps · $calories kcal';
+  }
+
+  @override
+  String get importerPreviewIngredientsHint =>
+      'Tap an ingredient to edit it or add missing ones.';
+
+  @override
+  String get importerRemoveIngredientTooltip => 'Remove ingredient';
+
+  @override
+  String get importerTasteUnit => 'to taste';
+
+  @override
+  String get detailSaveShort => 'Save';
+
+  @override
+  String get detailSavedShort => 'Saved';
+
+  @override
+  String detailTotalMinutes(int minutes) {
+    return '$minutes min total';
+  }
+
+  @override
+  String detailPrepMinutes(int minutes) {
+    return 'Prep $minutes min';
+  }
+
+  @override
+  String detailCookMinutes(int minutes) {
+    return 'Cook $minutes min';
+  }
+
+  @override
+  String detailServingsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count servings',
+      one: '1 serving',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get detailAlreadyMatchesDiet =>
+      'This recipe already matches this diet';
+
+  @override
+  String detailInfeasibleFallback(String diet) {
+    return 'This recipe can\'t be adapted to $diet without compromising the result. We recommend browsing a native recipe.';
+  }
+
+  @override
+  String get detailCopiedToShareSnack =>
+      'Recipe copied to clipboard for sharing.';
+
+  @override
+  String get detailShoppingAlreadyInListSnack =>
+      'Those missing ingredients were already in your Shopping List.';
+
+  @override
+  String get detailRemovedFromSavedSnack => 'Recipe removed from My Recipes.';
+
+  @override
+  String get detailSavedToMyRecipesSnack => 'Recipe saved to My Recipes.';
+
+  @override
+  String detailIngredientsWithPantry(int total, int have) {
+    return '$total ingredients · you have $have in your pantry';
+  }
+
+  @override
+  String detailIngredientsTapToCheck(int total) {
+    return '$total ingredients · tap to check off';
+  }
+
+  @override
+  String get detailCupsUnitShort => 'Cups';
+
+  @override
+  String detailAddToShoppingListMissing(int count) {
+    return 'Add to shopping list ($count missing)';
+  }
+
+  @override
+  String detailStepsCompleted(int done, int total) {
+    return '$done of $total steps completed';
+  }
+
+  @override
+  String get detailResetSteps => 'Reset';
+
+  @override
+  String detailStepLabel(int number) {
+    return 'Step $number';
+  }
+
+  @override
+  String detailNutritionStdEstimate(int grams) {
+    return 'Approximate estimate based on standard weight (~$grams g total).';
+  }
+
+  @override
+  String detailNutritionIngEstimate(int grams) {
+    return 'Estimate calculated from total ingredient weight (~$grams g).';
+  }
+
+  @override
+  String get detailDismissNoticeTooltip => 'Dismiss notice';
+
+  @override
+  String detailServingsOriginalReset(int count) {
+    return 'Original: $count · Reset';
+  }
+
+  @override
+  String get detailServingsAdjustHint => 'Adjust quantities instantly';
+
+  @override
+  String get detailDecreaseServingsTooltip => 'Decrease servings';
+
+  @override
+  String get detailIncreaseServingsTooltip => 'Increase servings';
+
+  @override
+  String get detailCarbsShort => 'Carbs';
+
+  @override
+  String get detailAdaptedSavedBadge => 'Saved in My Recipes';
+}

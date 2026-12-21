@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui';
 
 import 'package:chef_ia/core/models/models.dart';
 import 'package:chef_ia/features/explore/data/latam_recipe_catalog.dart';
@@ -291,7 +292,13 @@ void main() {
     testWidgets(
       'ChefIaBootstrapApp renders animated splash immediately then transitions to Explore',
       (WidgetTester tester) async {
-        SharedPreferences.setMockInitialValues({});
+        tester.platformDispatcher.localeTestValue = const Locale('es', 'CO');
+        tester.platformDispatcher.localesTestValue = const [Locale('es', 'CO')];
+        addTearDown(() {
+          tester.platformDispatcher.clearLocaleTestValue();
+          tester.platformDispatcher.clearLocalesTestValue();
+        });
+        SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
         final prefs = await SharedPreferences.getInstance();
 
         await tester.pumpWidget(
