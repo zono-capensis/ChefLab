@@ -506,6 +506,115 @@
   "shoppingListToBuy": "Por comprar",
   "shoppingListPurchased": "Comprados",
   "shoppingListRemoveTooltip": "Quitar de la lista",
+  "shoppingListInPantryBanner": "{count, plural, =1{1 artículo ya está en Mi despensa} other{{count} artículos ya están en Mi despensa}}",
+  "@shoppingListInPantryBanner": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "shoppingListHideInPantry": "Ocultar en despensa",
+  "shoppingListInPantryTag": "En tu despensa",
+  "shoppingListAllHiddenInPantry": "Todos los artículos pendientes ya están en Mi despensa.",
+
+  "mealPlannerTitle": "Planificador semanal",
+  "mealPlannerChip": "Plan semanal",
+  "mealPlannerChipCount": "Plan ({count})",
+  "@mealPlannerChipCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "mealSlotBreakfast": "Desayuno",
+  "mealSlotLunch": "Almuerzo",
+  "mealSlotDinner": "Cena",
+  "mealSlotSnack": "Snack",
+  "weekdayMonShort": "Lun",
+  "weekdayTueShort": "Mar",
+  "weekdayWedShort": "Mié",
+  "weekdayThuShort": "Jue",
+  "weekdayFriShort": "Vie",
+  "weekdaySatShort": "Sáb",
+  "weekdaySunShort": "Dom",
+  "weekdayMon": "Lunes",
+  "weekdayTue": "Martes",
+  "weekdayWed": "Miércoles",
+  "weekdayThu": "Jueves",
+  "weekdayFri": "Viernes",
+  "weekdaySat": "Sábado",
+  "weekdaySun": "Domingo",
+  "mealPlannerAddRecipe": "Agregar receta",
+  "mealPlannerEmptySlot": "Sin receta asignada",
+  "mealPlannerEmptyWeekTitle": "Tu semana está vacía",
+  "mealPlannerEmptyWeekBody": "Asigna recetas a cada día para organizar tus comidas y generar una lista de compras consolidada.",
+  "mealPlannerGenerateShoppingBtn": "Generar lista de compras",
+  "mealPlannerGenerateShoppingCount": "Generar lista de compras ({count})",
+  "@mealPlannerGenerateShoppingCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "mealPlannerGenerateSheetTitle": "Generar lista consolidada",
+  "mealPlannerGenerateSheetSubtitle": "Elige los días a incluir. Sumaremos ingredientes repetidos automáticamente.",
+  "mealPlannerSelectAllDays": "Toda la semana",
+  "mealPlannerSkipPantryOption": "Omitir ingredientes ya en Mi despensa",
+  "mealPlannerSkipPantryHint": "{count} ya están en tu despensa",
+  "@mealPlannerSkipPantryHint": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "mealPlannerGeneratedSnack": "{count} ingredientes consolidados agregados a la Lista de Compras.",
+  "@mealPlannerGeneratedSnack": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "mealPlannerPickRecipeTitle": "Elegir receta",
+  "mealPlannerPickRecipeSearchHint": "Buscar en Mis recetas o catálogo...",
+  "mealPlannerMyRecipesSection": "Mis recetas guardadas",
+  "mealPlannerCatalogSection": "Catálogo local",
+  "mealPlannerScaleLabel": "Porciones / escala:",
+  "mealPlannerMoveAction": "Mover",
+  "mealPlannerAdjustScaleAction": "Cambiar escala",
+  "mealPlannerRemoveAction": "Quitar",
+  "mealPlannerMoveDialogTitle": "Mover comida",
+  "mealPlannerSavedPlansTooltip": "Planes guardados",
+  "mealPlannerSavedPlansTitle": "Planes semanales guardados",
+  "mealPlannerSaveCurrentPlanBtn": "Guardar semana actual",
+  "mealPlannerSavePlanNameHint": "Ej. Semana alta en proteína",
+  "mealPlannerPlanSavedSnack": "Plan \"{name}\" guardado localmente.",
+  "@mealPlannerPlanSavedSnack": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "mealPlannerPlanLoadedSnack": "Plan \"{name}\" cargado.",
+  "@mealPlannerPlanLoadedSnack": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "mealPlannerNoSavedPlans": "Aún no tienes planes guardados para reutilizar.",
+  "mealPlannerPlanMealsCount": "{count} comidas",
+  "@mealPlannerPlanMealsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "mealPlannerLoadBtn": "Cargar",
+  "mealPlannerClearWeekTooltip": "Vaciar semana",
+  "mealPlannerClearedSnack": "Se vació el plan semanal.",
+  "detailAddToMealPlanBtn": "Agregar al plan",
+  "detailAddToMealPlanTitle": "Agregar al plan semanal",
+  "detailAddedToMealPlanSnack": "\"{title}\" agregada a {day} ({slot}).",
+  "@detailAddedToMealPlanSnack": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "day": { "type": "String" },
+      "slot": { "type": "String" }
+    }
+  },
+  "detailViewMealPlanAction": "Ver plan",
 
   "importerEditIngredientTitle": "Editar ingrediente",
   "importerIngredientNameLabel": "Ingrediente",

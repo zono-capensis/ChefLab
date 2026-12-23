@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v1.4.0-C85A28?style=flat-square" alt="Release v1.4.0" />
+  <img src="https://img.shields.io/badge/Release-v1.5.0-C85A28?style=flat-square" alt="Release v1.5.0" />
 </p>
 
 <p align="center">
@@ -38,6 +38,10 @@ ChefLab is part of the **Lab** personal health ecosystem alongside **FormLab** (
 
 ## Key Features
 
+- **Weekly Meal Planner & Consolidated Shopping List (`v1.5.0`)**
+  - Plan **Monday–Sunday** meals across **Breakfast, Lunch, Dinner, and Snack** slots 100% locally/offline (`SharedPreferences`), including reusable saved weekly plan templates.
+  - Add recipes from **My Recipes** or directly from any recipe detail screen (**Add to meal plan**), preserving custom portion scaling (`0.5x`, `1x`, `2x`, `3x`), with quick move, rescale, and remove actions.
+  - **Consolidated Shopping List**: Automatically groups and sums duplicate ingredients across the selected week or day range—normalizing compatible units (e.g. `200 g` + `300 g` chicken = `500 g`, `120 ml` + `240 ml` = `360 ml` / `1 1/2 cups`)—and cross-checks against **My Pantry** so items you already have at home can be highlighted or filtered out.
 - **Photo / Screenshot Recipe OCR (`v1.4.0` — Client-Side Gemini Vision via BYOK)**
   - Capture a cookbook page, handwritten note, or recipe screenshot using **Camera** or **Gallery** (`image_picker`) right from the **Import** tab.
   - **100% client-side BYOK:** Images are base64-encoded (`inline_data`) and sent directly from the Flutter app to the **Gemini Vision REST API** using your personal Google AI Studio key—**never uploaded through Render**, saving server RAM, latency, and bandwidth.

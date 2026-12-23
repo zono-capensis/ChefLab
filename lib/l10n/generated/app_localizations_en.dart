@@ -1018,6 +1018,218 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shoppingListRemoveTooltip => 'Remove from list';
 
   @override
+  String shoppingListInPantryBanner(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items are already in My Pantry',
+      one: '1 item is already in My Pantry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shoppingListHideInPantry => 'Hide in pantry';
+
+  @override
+  String get shoppingListInPantryTag => 'In pantry';
+
+  @override
+  String get shoppingListAllHiddenInPantry =>
+      'All pending items are already in My Pantry.';
+
+  @override
+  String get mealPlannerTitle => 'Meal Planner';
+
+  @override
+  String get mealPlannerChip => 'Meal Plan';
+
+  @override
+  String mealPlannerChipCount(int count) {
+    return 'Plan ($count)';
+  }
+
+  @override
+  String get mealSlotBreakfast => 'Breakfast';
+
+  @override
+  String get mealSlotLunch => 'Lunch';
+
+  @override
+  String get mealSlotDinner => 'Dinner';
+
+  @override
+  String get mealSlotSnack => 'Snack';
+
+  @override
+  String get weekdayMonShort => 'Mon';
+
+  @override
+  String get weekdayTueShort => 'Tue';
+
+  @override
+  String get weekdayWedShort => 'Wed';
+
+  @override
+  String get weekdayThuShort => 'Thu';
+
+  @override
+  String get weekdayFriShort => 'Fri';
+
+  @override
+  String get weekdaySatShort => 'Sat';
+
+  @override
+  String get weekdaySunShort => 'Sun';
+
+  @override
+  String get weekdayMon => 'Monday';
+
+  @override
+  String get weekdayTue => 'Tuesday';
+
+  @override
+  String get weekdayWed => 'Wednesday';
+
+  @override
+  String get weekdayThu => 'Thursday';
+
+  @override
+  String get weekdayFri => 'Friday';
+
+  @override
+  String get weekdaySat => 'Saturday';
+
+  @override
+  String get weekdaySun => 'Sunday';
+
+  @override
+  String get mealPlannerAddRecipe => 'Add recipe';
+
+  @override
+  String get mealPlannerEmptySlot => 'No recipe assigned';
+
+  @override
+  String get mealPlannerEmptyWeekTitle => 'Your week is empty';
+
+  @override
+  String get mealPlannerEmptyWeekBody =>
+      'Assign recipes to each day to organize your meals and generate a consolidated shopping list.';
+
+  @override
+  String get mealPlannerGenerateShoppingBtn => 'Generate shopping list';
+
+  @override
+  String mealPlannerGenerateShoppingCount(int count) {
+    return 'Generate shopping list ($count)';
+  }
+
+  @override
+  String get mealPlannerGenerateSheetTitle => 'Generate consolidated list';
+
+  @override
+  String get mealPlannerGenerateSheetSubtitle =>
+      'Choose which days to include. Duplicate ingredients will be summed automatically.';
+
+  @override
+  String get mealPlannerSelectAllDays => 'Full week';
+
+  @override
+  String get mealPlannerSkipPantryOption =>
+      'Skip ingredients already in My Pantry';
+
+  @override
+  String mealPlannerSkipPantryHint(int count) {
+    return '$count already in your pantry';
+  }
+
+  @override
+  String mealPlannerGeneratedSnack(int count) {
+    return '$count consolidated ingredients added to Shopping List.';
+  }
+
+  @override
+  String get mealPlannerPickRecipeTitle => 'Choose recipe';
+
+  @override
+  String get mealPlannerPickRecipeSearchHint =>
+      'Search My Recipes or local catalog...';
+
+  @override
+  String get mealPlannerMyRecipesSection => 'My saved recipes';
+
+  @override
+  String get mealPlannerCatalogSection => 'Local catalog';
+
+  @override
+  String get mealPlannerScaleLabel => 'Servings / scale:';
+
+  @override
+  String get mealPlannerMoveAction => 'Move';
+
+  @override
+  String get mealPlannerAdjustScaleAction => 'Change scale';
+
+  @override
+  String get mealPlannerRemoveAction => 'Remove';
+
+  @override
+  String get mealPlannerMoveDialogTitle => 'Move meal';
+
+  @override
+  String get mealPlannerSavedPlansTooltip => 'Saved plans';
+
+  @override
+  String get mealPlannerSavedPlansTitle => 'Saved weekly plans';
+
+  @override
+  String get mealPlannerSaveCurrentPlanBtn => 'Save current week';
+
+  @override
+  String get mealPlannerSavePlanNameHint => 'e.g. High-protein week';
+
+  @override
+  String mealPlannerPlanSavedSnack(String name) {
+    return 'Plan \"$name\" saved locally.';
+  }
+
+  @override
+  String mealPlannerPlanLoadedSnack(String name) {
+    return 'Plan \"$name\" loaded.';
+  }
+
+  @override
+  String get mealPlannerNoSavedPlans => 'No saved weekly plans to reuse yet.';
+
+  @override
+  String mealPlannerPlanMealsCount(int count) {
+    return '$count meals';
+  }
+
+  @override
+  String get mealPlannerLoadBtn => 'Load';
+
+  @override
+  String get mealPlannerClearWeekTooltip => 'Clear week';
+
+  @override
+  String get mealPlannerClearedSnack => 'Weekly meal plan cleared.';
+
+  @override
+  String get detailAddToMealPlanBtn => 'Add to meal plan';
+
+  @override
+  String get detailAddToMealPlanTitle => 'Add to weekly meal plan';
+
+  @override
+  String detailAddedToMealPlanSnack(String title, String day, String slot) {
+    return '\"$title\" added to $day ($slot).';
+  }
+
+  @override
+  String get detailViewMealPlanAction => 'View plan';
+
+  @override
   String get importerIngredientNameLabel => 'Ingredient';
 
   @override

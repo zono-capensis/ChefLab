@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/models.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../core/services/unit_converter_service.dart';
+import '../../core/utils/shopping_list_consolidator.dart';
 import '../../core/utils/text_normalizer.dart';
 
 /// Persisted shopping list entry generated from missing recipe ingredients or manual input.
@@ -120,6 +121,47 @@ class ShoppingListNotifier extends Notifier<List<ShoppingListItem>> {
     final next = [...toAdd, ...state];
     _persist(next);
     return toAdd.length;
+  }
+
+  /// Adds consolidated ingredients generated from the Weekly Meal Planner.
+  ///
+  /// When [excludeInPantry] is `true`, items already in Mi Despensa are omitted.
+  /// Returns the number of items added or updated in the shopping list.
+  int addConsolidatedItems(
+    List<ConsolidatedShoppingItem> consolidated, {
+    bool excludeInPantry = true,
+  }) {
+    final filtered = excludeInPantry
+        ? consolidated.where((item) => !item.inPantry).toList()
+        : consolidated;
+    if (filtered.isEmpty) return 0;
+
+    final remaining = List<ShoppingListItem>.from(state);
+    final nowMicros = DateTime.now().microsecondsSinceEpoch;
+    final generated = <ShoppingListItem>[];
+    var index = 0;
+
+    for (final item in filtered) {
+      final normKey = TextNormalizer.normalize(item.name);
+      // Replace any unchecked duplicate of the same ingredient so consolidated totals stay clean.
+      remaining.removeWhere(
+        (existing) =>
+            !existing.checked &&
+            TextNormalizer.normalize(existing.name) == normKey,
+      );
+      generated.add(
+        ShoppingListItem(
+          id: 'shop_plan_${nowMicros}_${index++}',
+          name: item.name,
+          quantity: item.quantity,
+          recipeTitle: item.recipeTitles.join(', '),
+        ),
+      );
+    }
+
+    final next = [...generated, ...remaining];
+    _persist(next);
+    return generated.length;
   }
 
   /// Adds a single manual item to the shopping list.

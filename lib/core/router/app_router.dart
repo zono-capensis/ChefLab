@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/explore/explore_screen.dart';
 import '../../features/importer/importer_screen.dart';
+import '../../features/meal_planner/meal_planner_screen.dart';
 import '../../features/pantry/pantry_screen.dart';
 import '../../features/recipe_detail/recipe_detail_screen.dart';
 import '../../features/saved/saved_recipes_screen.dart';
@@ -104,6 +105,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'shopping-list',
         builder: (context, state) =>
             const ScaffoldMessenger(child: ShoppingListScreen()),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/meal-planner',
+        name: 'meal-planner',
+        builder: (context, state) =>
+            const ScaffoldMessenger(child: MealPlannerScreen()),
       ),
     ],
   );

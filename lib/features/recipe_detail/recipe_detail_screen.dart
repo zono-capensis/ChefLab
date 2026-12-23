@@ -22,6 +22,7 @@ import '../../core/widgets/region_badge.dart';
 import '../explore/explore_providers.dart';
 import '../importer/data/recipe_import_service.dart';
 import '../importer/importer_providers.dart';
+import '../meal_planner/meal_planner_provider.dart';
 import '../pantry/pantry_provider.dart';
 import '../shopping_list/shopping_list_provider.dart';
 import 'cooking_mode_screen.dart';
@@ -493,6 +494,153 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     }
   }
 
+  Future<void> _openAddToMealPlanSheet({
+    required Recipe recipe,
+    required double currentScale,
+  }) async {
+    var selectedDay = DateTime.monday;
+    var selectedSlot = MealSlot.lunch;
+    var selectedScale = currentScale;
+
+    final result = await showModalBottomSheet<
+        ({int day, MealSlot slot, double scale})>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final l10n = context.l10n;
+            final theme = Theme.of(context);
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.detailAddToMealPlanTitle,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (var day = 1; day <= 7; day++)
+                          ChoiceChip(
+                            key: Key('detail_plan_day_$day'),
+                            label: Text(localizedWeekdayShort(day, l10n)),
+                            selected: selectedDay == day,
+                            onSelected: (_) =>
+                                setSheetState(() => selectedDay = day),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final slot in MealSlot.values)
+                          ChoiceChip(
+                            key: Key('detail_plan_slot_${slot.name}'),
+                            label: Text(
+                              '${slot.emoji} ${slot.localizedLabel(l10n)}',
+                            ),
+                            selected: selectedSlot == slot,
+                            onSelected: (_) =>
+                                setSheetState(() => selectedSlot = slot),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Text(
+                          l10n.mealPlannerScaleLabel,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            children: [
+                              for (final preset in _presetMultipliers)
+                                ChoiceChip(
+                                  label: Text(formatScaleMultiplier(preset)),
+                                  selected:
+                                      (selectedScale - preset).abs() < 0.01,
+                                  visualDensity: VisualDensity.compact,
+                                  onSelected: (_) => setSheetState(
+                                    () => selectedScale = preset,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        key: const Key('detail_confirm_add_to_plan_btn'),
+                        onPressed: () => Navigator.of(sheetContext).pop((
+                          day: selectedDay,
+                          slot: selectedSlot,
+                          scale: selectedScale,
+                        )),
+                        icon: const Icon(Icons.calendar_month_rounded),
+                        label: Text(l10n.detailAddToMealPlanBtn),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (result == null || !mounted) return;
+    ref
+        .read(mealPlannerProvider.notifier)
+        .addEntry(
+          dayOfWeek: result.day,
+          slot: result.slot,
+          recipe: recipe,
+          scaleFactor: result.scale,
+        );
+
+    final l10n = context.l10n;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.fixed,
+          duration: const Duration(seconds: 3),
+          content: Text(
+            l10n.detailAddedToMealPlanSnack(
+              recipe.title,
+              localizedWeekdayFull(result.day, l10n),
+              result.slot.localizedLabel(l10n),
+            ),
+          ),
+          action: SnackBarAction(
+            label: l10n.detailViewMealPlanAction,
+            onPressed: () => context.push('/meal-planner'),
+          ),
+        ),
+      );
+  }
+
   void _addMissingToShoppingList({
     required Recipe recipe,
     required List<String> pantryItems,
@@ -908,6 +1056,21 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                                 : l10n.detailTranslateBtn,
                           ),
                         ),
+                      OutlinedButton.icon(
+                        key: const Key('detail_add_to_meal_plan_btn'),
+                        onPressed: () => _openAddToMealPlanSheet(
+                          recipe: recipe,
+                          currentScale: _scaleMultiplier,
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                        ),
+                        icon: const Icon(
+                          Icons.calendar_month_outlined,
+                          size: 18,
+                        ),
+                        label: Text(l10n.detailAddToMealPlanBtn),
+                      ),
                     ],
                   ),
                   if ((_isAdapting || _isTranslating) &&

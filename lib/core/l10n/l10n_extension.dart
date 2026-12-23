@@ -5,6 +5,7 @@ import '../../features/importer/importer_providers.dart';
 import '../../features/pantry/pantry_catalog.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../models/diet_tag.dart';
+import '../models/meal_plan.dart';
 
 export '../../l10n/generated/app_localizations.dart';
 
@@ -75,6 +76,41 @@ extension LocalizedImportErrorKind on RecipeImportErrorKind {
     RecipeImportErrorKind.malformedResponse => l10n.importerOcrMalformed,
     RecipeImportErrorKind.rateLimited => l10n.backendRateLimited,
     _ => null,
+  };
+}
+
+extension LocalizedMealSlot on MealSlot {
+  String localizedLabel(AppLocalizations l10n) => switch (this) {
+    MealSlot.breakfast => l10n.mealSlotBreakfast,
+    MealSlot.lunch => l10n.mealSlotLunch,
+    MealSlot.dinner => l10n.mealSlotDinner,
+    MealSlot.snack => l10n.mealSlotSnack,
+  };
+}
+
+String localizedWeekdayShort(int dayOfWeek, AppLocalizations l10n) {
+  return switch (dayOfWeek) {
+    1 => l10n.weekdayMonShort,
+    2 => l10n.weekdayTueShort,
+    3 => l10n.weekdayWedShort,
+    4 => l10n.weekdayThuShort,
+    5 => l10n.weekdayFriShort,
+    6 => l10n.weekdaySatShort,
+    7 => l10n.weekdaySunShort,
+    _ => l10n.weekdayMonShort,
+  };
+}
+
+String localizedWeekdayFull(int dayOfWeek, AppLocalizations l10n) {
+  return switch (dayOfWeek) {
+    1 => l10n.weekdayMon,
+    2 => l10n.weekdayTue,
+    3 => l10n.weekdayWed,
+    4 => l10n.weekdayThu,
+    5 => l10n.weekdayFri,
+    6 => l10n.weekdaySat,
+    7 => l10n.weekdaySun,
+    _ => l10n.weekdayMon,
   };
 }
 

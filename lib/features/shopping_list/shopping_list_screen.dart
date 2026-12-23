@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n_extension.dart';
+import '../pantry/pantry_provider.dart';
 import 'shopping_list_provider.dart';
 
 class ShoppingListScreen extends ConsumerStatefulWidget {
@@ -13,6 +14,7 @@ class ShoppingListScreen extends ConsumerStatefulWidget {
 
 class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   final TextEditingController _addController = TextEditingController();
+  bool _hideItemsInPantry = false;
 
   @override
   void dispose() {
@@ -33,7 +35,16 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final items = ref.watch(shoppingListProvider);
-    final pending = items.where((item) => !item.checked).toList();
+    final pantryItems = ref.watch(pantryProvider);
+
+    bool inPantry(ShoppingListItem item) =>
+        isIngredientInPantry(item.name, pantryItems);
+
+    final pendingAll = items.where((item) => !item.checked).toList();
+    final pendingInPantryCount = pendingAll.where(inPantry).length;
+    final pendingVisible = _hideItemsInPantry
+        ? pendingAll.where((item) => !inPantry(item)).toList()
+        : pendingAll;
     final completed = items.where((item) => item.checked).toList();
 
     return Scaffold(
@@ -87,6 +98,45 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
               ),
             ],
           ),
+          if (pendingInPantryCount > 0) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const Key('shopping_pantry_crosscheck_banner'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: colorScheme.secondaryContainer.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.kitchen_rounded,
+                    size: 18,
+                    color: colorScheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.shoppingListInPantryBanner(pendingInPantryCount),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colorScheme.onSecondaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  FilterChip(
+                    key: const Key('shopping_hide_pantry_chip'),
+                    label: Text(l10n.shoppingListHideInPantry),
+                    selected: _hideItemsInPantry,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (selected) {
+                      setState(() => _hideItemsInPantry = selected);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 20),
           if (items.isEmpty)
             Padding(
@@ -130,21 +180,39 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
               ),
             )
           else ...[
-            if (pending.isNotEmpty) ...[
+            if (pendingVisible.isNotEmpty) ...[
               _ListSectionTitle(
                 title: l10n.shoppingListToBuy,
-                count: pending.length,
+                count: pendingVisible.length,
               ),
               const SizedBox(height: 8),
               Card(
                 child: ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  itemCount: pending.length,
+                  itemCount: pendingVisible.length,
                   separatorBuilder: (context, index) => const Divider(),
                   itemBuilder: (context, index) {
-                    return _ShoppingItemRow(item: pending[index]);
+                    final item = pendingVisible[index];
+                    return _ShoppingItemRow(
+                      item: item,
+                      isInPantry: inPantry(item),
+                    );
                   },
+                ),
+              ),
+            ] else if (pendingAll.isNotEmpty && _hideItemsInPantry) ...[
+              Card(
+                color: colorScheme.surfaceContainerLow,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    l10n.shoppingListAllHiddenInPantry,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -162,7 +230,11 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                   itemCount: completed.length,
                   separatorBuilder: (context, index) => const Divider(),
                   itemBuilder: (context, index) {
-                    return _ShoppingItemRow(item: completed[index]);
+                    final item = completed[index];
+                    return _ShoppingItemRow(
+                      item: item,
+                      isInPantry: inPantry(item),
+                    );
                   },
                 ),
               ),
@@ -215,12 +287,17 @@ class _ListSectionTitle extends StatelessWidget {
 }
 
 class _ShoppingItemRow extends ConsumerWidget {
-  const _ShoppingItemRow({required this.item});
+  const _ShoppingItemRow({
+    required this.item,
+    required this.isInPantry,
+  });
 
   final ShoppingListItem item;
+  final bool isInPantry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -231,15 +308,38 @@ class _ShoppingItemRow extends ConsumerWidget {
           ref.read(shoppingListProvider.notifier).toggleChecked(item.id);
         },
       ),
-      title: Text(
-        item.name,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-          decoration: item.checked ? TextDecoration.lineThrough : null,
-          color: item.checked
-              ? colorScheme.onSurfaceVariant
-              : colorScheme.onSurface,
-        ),
+      title: Row(
+        children: [
+          Expanded(
+            child: Text(
+              item.name,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                decoration: item.checked ? TextDecoration.lineThrough : null,
+                color: item.checked
+                    ? colorScheme.onSurfaceVariant
+                    : colorScheme.onSurface,
+              ),
+            ),
+          ),
+          if (isInPantry && !item.checked) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                l10n.shoppingListInPantryTag,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.onSecondaryContainer,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
       subtitle: (item.quantity.isNotEmpty || item.recipeTitle.isNotEmpty)
           ? Text(
@@ -255,7 +355,7 @@ class _ShoppingItemRow extends ConsumerWidget {
             )
           : null,
       trailing: IconButton(
-        tooltip: context.l10n.shoppingListRemoveTooltip,
+        tooltip: l10n.shoppingListRemoveTooltip,
         icon: const Icon(Icons.close_rounded, size: 18),
         onPressed: () {
           ref.read(shoppingListProvider.notifier).removeItem(item.id);

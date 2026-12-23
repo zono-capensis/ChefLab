@@ -1871,6 +1871,372 @@ abstract class AppLocalizations {
   /// **'Quitar de la lista'**
   String get shoppingListRemoveTooltip;
 
+  /// No description provided for @shoppingListInPantryBanner.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 artículo ya está en Mi despensa} other{{count} artículos ya están en Mi despensa}}'**
+  String shoppingListInPantryBanner(int count);
+
+  /// No description provided for @shoppingListHideInPantry.
+  ///
+  /// In es, this message translates to:
+  /// **'Ocultar en despensa'**
+  String get shoppingListHideInPantry;
+
+  /// No description provided for @shoppingListInPantryTag.
+  ///
+  /// In es, this message translates to:
+  /// **'En tu despensa'**
+  String get shoppingListInPantryTag;
+
+  /// No description provided for @shoppingListAllHiddenInPantry.
+  ///
+  /// In es, this message translates to:
+  /// **'Todos los artículos pendientes ya están en Mi despensa.'**
+  String get shoppingListAllHiddenInPantry;
+
+  /// No description provided for @mealPlannerTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Planificador semanal'**
+  String get mealPlannerTitle;
+
+  /// No description provided for @mealPlannerChip.
+  ///
+  /// In es, this message translates to:
+  /// **'Plan semanal'**
+  String get mealPlannerChip;
+
+  /// No description provided for @mealPlannerChipCount.
+  ///
+  /// In es, this message translates to:
+  /// **'Plan ({count})'**
+  String mealPlannerChipCount(int count);
+
+  /// No description provided for @mealSlotBreakfast.
+  ///
+  /// In es, this message translates to:
+  /// **'Desayuno'**
+  String get mealSlotBreakfast;
+
+  /// No description provided for @mealSlotLunch.
+  ///
+  /// In es, this message translates to:
+  /// **'Almuerzo'**
+  String get mealSlotLunch;
+
+  /// No description provided for @mealSlotDinner.
+  ///
+  /// In es, this message translates to:
+  /// **'Cena'**
+  String get mealSlotDinner;
+
+  /// No description provided for @mealSlotSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Snack'**
+  String get mealSlotSnack;
+
+  /// No description provided for @weekdayMonShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Lun'**
+  String get weekdayMonShort;
+
+  /// No description provided for @weekdayTueShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Mar'**
+  String get weekdayTueShort;
+
+  /// No description provided for @weekdayWedShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Mié'**
+  String get weekdayWedShort;
+
+  /// No description provided for @weekdayThuShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Jue'**
+  String get weekdayThuShort;
+
+  /// No description provided for @weekdayFriShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Vie'**
+  String get weekdayFriShort;
+
+  /// No description provided for @weekdaySatShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Sáb'**
+  String get weekdaySatShort;
+
+  /// No description provided for @weekdaySunShort.
+  ///
+  /// In es, this message translates to:
+  /// **'Dom'**
+  String get weekdaySunShort;
+
+  /// No description provided for @weekdayMon.
+  ///
+  /// In es, this message translates to:
+  /// **'Lunes'**
+  String get weekdayMon;
+
+  /// No description provided for @weekdayTue.
+  ///
+  /// In es, this message translates to:
+  /// **'Martes'**
+  String get weekdayTue;
+
+  /// No description provided for @weekdayWed.
+  ///
+  /// In es, this message translates to:
+  /// **'Miércoles'**
+  String get weekdayWed;
+
+  /// No description provided for @weekdayThu.
+  ///
+  /// In es, this message translates to:
+  /// **'Jueves'**
+  String get weekdayThu;
+
+  /// No description provided for @weekdayFri.
+  ///
+  /// In es, this message translates to:
+  /// **'Viernes'**
+  String get weekdayFri;
+
+  /// No description provided for @weekdaySat.
+  ///
+  /// In es, this message translates to:
+  /// **'Sábado'**
+  String get weekdaySat;
+
+  /// No description provided for @weekdaySun.
+  ///
+  /// In es, this message translates to:
+  /// **'Domingo'**
+  String get weekdaySun;
+
+  /// No description provided for @mealPlannerAddRecipe.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar receta'**
+  String get mealPlannerAddRecipe;
+
+  /// No description provided for @mealPlannerEmptySlot.
+  ///
+  /// In es, this message translates to:
+  /// **'Sin receta asignada'**
+  String get mealPlannerEmptySlot;
+
+  /// No description provided for @mealPlannerEmptyWeekTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu semana está vacía'**
+  String get mealPlannerEmptyWeekTitle;
+
+  /// No description provided for @mealPlannerEmptyWeekBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Asigna recetas a cada día para organizar tus comidas y generar una lista de compras consolidada.'**
+  String get mealPlannerEmptyWeekBody;
+
+  /// No description provided for @mealPlannerGenerateShoppingBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Generar lista de compras'**
+  String get mealPlannerGenerateShoppingBtn;
+
+  /// No description provided for @mealPlannerGenerateShoppingCount.
+  ///
+  /// In es, this message translates to:
+  /// **'Generar lista de compras ({count})'**
+  String mealPlannerGenerateShoppingCount(int count);
+
+  /// No description provided for @mealPlannerGenerateSheetTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Generar lista consolidada'**
+  String get mealPlannerGenerateSheetTitle;
+
+  /// No description provided for @mealPlannerGenerateSheetSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Elige los días a incluir. Sumaremos ingredientes repetidos automáticamente.'**
+  String get mealPlannerGenerateSheetSubtitle;
+
+  /// No description provided for @mealPlannerSelectAllDays.
+  ///
+  /// In es, this message translates to:
+  /// **'Toda la semana'**
+  String get mealPlannerSelectAllDays;
+
+  /// No description provided for @mealPlannerSkipPantryOption.
+  ///
+  /// In es, this message translates to:
+  /// **'Omitir ingredientes ya en Mi despensa'**
+  String get mealPlannerSkipPantryOption;
+
+  /// No description provided for @mealPlannerSkipPantryHint.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} ya están en tu despensa'**
+  String mealPlannerSkipPantryHint(int count);
+
+  /// No description provided for @mealPlannerGeneratedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} ingredientes consolidados agregados a la Lista de Compras.'**
+  String mealPlannerGeneratedSnack(int count);
+
+  /// No description provided for @mealPlannerPickRecipeTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Elegir receta'**
+  String get mealPlannerPickRecipeTitle;
+
+  /// No description provided for @mealPlannerPickRecipeSearchHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Buscar en Mis recetas o catálogo...'**
+  String get mealPlannerPickRecipeSearchHint;
+
+  /// No description provided for @mealPlannerMyRecipesSection.
+  ///
+  /// In es, this message translates to:
+  /// **'Mis recetas guardadas'**
+  String get mealPlannerMyRecipesSection;
+
+  /// No description provided for @mealPlannerCatalogSection.
+  ///
+  /// In es, this message translates to:
+  /// **'Catálogo local'**
+  String get mealPlannerCatalogSection;
+
+  /// No description provided for @mealPlannerScaleLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Porciones / escala:'**
+  String get mealPlannerScaleLabel;
+
+  /// No description provided for @mealPlannerMoveAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Mover'**
+  String get mealPlannerMoveAction;
+
+  /// No description provided for @mealPlannerAdjustScaleAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Cambiar escala'**
+  String get mealPlannerAdjustScaleAction;
+
+  /// No description provided for @mealPlannerRemoveAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar'**
+  String get mealPlannerRemoveAction;
+
+  /// No description provided for @mealPlannerMoveDialogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Mover comida'**
+  String get mealPlannerMoveDialogTitle;
+
+  /// No description provided for @mealPlannerSavedPlansTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Planes guardados'**
+  String get mealPlannerSavedPlansTooltip;
+
+  /// No description provided for @mealPlannerSavedPlansTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Planes semanales guardados'**
+  String get mealPlannerSavedPlansTitle;
+
+  /// No description provided for @mealPlannerSaveCurrentPlanBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar semana actual'**
+  String get mealPlannerSaveCurrentPlanBtn;
+
+  /// No description provided for @mealPlannerSavePlanNameHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Ej. Semana alta en proteína'**
+  String get mealPlannerSavePlanNameHint;
+
+  /// No description provided for @mealPlannerPlanSavedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Plan \"{name}\" guardado localmente.'**
+  String mealPlannerPlanSavedSnack(String name);
+
+  /// No description provided for @mealPlannerPlanLoadedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Plan \"{name}\" cargado.'**
+  String mealPlannerPlanLoadedSnack(String name);
+
+  /// No description provided for @mealPlannerNoSavedPlans.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no tienes planes guardados para reutilizar.'**
+  String get mealPlannerNoSavedPlans;
+
+  /// No description provided for @mealPlannerPlanMealsCount.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} comidas'**
+  String mealPlannerPlanMealsCount(int count);
+
+  /// No description provided for @mealPlannerLoadBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Cargar'**
+  String get mealPlannerLoadBtn;
+
+  /// No description provided for @mealPlannerClearWeekTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Vaciar semana'**
+  String get mealPlannerClearWeekTooltip;
+
+  /// No description provided for @mealPlannerClearedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Se vació el plan semanal.'**
+  String get mealPlannerClearedSnack;
+
+  /// No description provided for @detailAddToMealPlanBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar al plan'**
+  String get detailAddToMealPlanBtn;
+
+  /// No description provided for @detailAddToMealPlanTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar al plan semanal'**
+  String get detailAddToMealPlanTitle;
+
+  /// No description provided for @detailAddedToMealPlanSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'\"{title}\" agregada a {day} ({slot}).'**
+  String detailAddedToMealPlanSnack(String title, String day, String slot);
+
+  /// No description provided for @detailViewMealPlanAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver plan'**
+  String get detailViewMealPlanAction;
+
   /// No description provided for @importerIngredientNameLabel.
   ///
   /// In es, this message translates to:

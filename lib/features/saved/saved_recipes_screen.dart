@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/widgets/recipe_card.dart';
+import '../meal_planner/meal_planner_provider.dart';
 import '../shopping_list/shopping_list_provider.dart';
 
 class SavedRecipesScreen extends ConsumerWidget {
@@ -17,11 +18,40 @@ class SavedRecipesScreen extends ConsumerWidget {
     final colorScheme = theme.colorScheme;
     final savedRecipes = ref.watch(savedRecipesProvider);
     final pendingShoppingCount = ref.watch(pendingShoppingCountProvider);
+    final mealPlanCount = ref.watch(mealPlanCountProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.savedTitle),
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ActionChip(
+              key: const Key('saved_open_meal_planner_chip'),
+              avatar: Icon(
+                Icons.calendar_month_outlined,
+                size: 17,
+                color: mealPlanCount > 0
+                    ? colorScheme.onSecondaryContainer
+                    : colorScheme.primary,
+              ),
+              label: Text(
+                mealPlanCount > 0
+                    ? l10n.mealPlannerChipCount(mealPlanCount)
+                    : l10n.mealPlannerChip,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: mealPlanCount > 0
+                      ? colorScheme.onSecondaryContainer
+                      : colorScheme.onSurface,
+                ),
+              ),
+              backgroundColor: mealPlanCount > 0
+                  ? colorScheme.secondaryContainer
+                  : colorScheme.surfaceContainerLow,
+              onPressed: () => context.push('/meal-planner'),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: ActionChip(

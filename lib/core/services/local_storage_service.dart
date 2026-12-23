@@ -28,6 +28,8 @@ class LocalStorageService {
   static const _importApiBaseUrlKey = 'chefia_import_api_base_url_v1';
   static const _migratedProdBackendUrlKey = 'chefia_migrated_prod_url_v1';
   static const _shoppingListKey = 'chefia_shopping_list_v1';
+  static const _mealPlanEntriesKey = 'chefia_meal_plan_entries_v1';
+  static const _savedMealPlansKey = 'chefia_saved_meal_plans_v1';
 
   // --- Saved/Favorite Recipe IDs ---
 
@@ -168,6 +170,58 @@ class LocalStorageService {
   Future<void> saveShoppingListRaw(List<Map<String, dynamic>> items) async {
     final encoded = items.map(jsonEncode).toList();
     await _prefs.setStringList(_shoppingListKey, encoded);
+  }
+
+  // --- Weekly Meal Planner ---
+
+  List<MealPlanEntry> loadMealPlanEntries() {
+    final rawList = _prefs.getStringList(_mealPlanEntriesKey);
+    if (rawList == null || rawList.isEmpty) return const [];
+    final entries = <MealPlanEntry>[];
+    for (final raw in rawList) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          final entry = MealPlanEntry.fromJson(decoded);
+          if (entry.id.isNotEmpty && entry.recipeId.isNotEmpty) {
+            entries.add(entry);
+          }
+        }
+      } catch (_) {
+        // Ignore malformed local meal plan entries gracefully.
+      }
+    }
+    return entries;
+  }
+
+  Future<void> saveMealPlanEntries(List<MealPlanEntry> entries) async {
+    final encoded = entries.map((e) => jsonEncode(e.toJson())).toList();
+    await _prefs.setStringList(_mealPlanEntriesKey, encoded);
+  }
+
+  List<SavedWeeklyPlan> loadSavedMealPlans() {
+    final rawList = _prefs.getStringList(_savedMealPlansKey);
+    if (rawList == null || rawList.isEmpty) return const [];
+    final plans = <SavedWeeklyPlan>[];
+    for (final raw in rawList) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          final plan = SavedWeeklyPlan.fromJson(decoded);
+          if (plan.id.isNotEmpty && plan.name.isNotEmpty) {
+            plans.add(plan);
+          }
+        }
+      } catch (_) {
+        // Ignore malformed saved weekly plans gracefully.
+      }
+    }
+    return plans;
+  }
+
+  Future<void> saveSavedMealPlans(List<SavedWeeklyPlan> plans) async {
+    final encoded = plans.map((p) => jsonEncode(p.toJson())).toList();
+    await _prefs.setStringList(_savedMealPlansKey, encoded);
   }
 }
 
