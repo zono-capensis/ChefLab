@@ -261,6 +261,7 @@
   "settingsUnitSubtitle": "Se aplicará automáticamente al abrir cualquier receta.",
   "settingsUnitCups": "Tazas y cdas",
   "settingsUnitMetric": "g / ml",
+  "settingsUnitImperial": "oz / °F",
   "settingsSectionServer": "Servidor de importación",
   "settingsServerTitle": "URL del backend FastAPI",
   "settingsServerSubtitle": "Por defecto apunta al backend en producción. Para depurar en local usa http://10.0.2.2:8000 o la IP Wi-Fi de tu PC.",
@@ -401,6 +402,12 @@
   "detailPerServing": "Por porción",
   "detailPer100g": "Por 100 g",
   "detailNutritionSubServing": "Valores estimados por porción",
+  "detailNutritionSubScaled": "Valores estimados escalados ({multiplier})",
+  "@detailNutritionSubScaled": {
+    "placeholders": {
+      "multiplier": { "type": "String" }
+    }
+  },
   "detailNutritionSub100g": "Valores estimados por cada 100 g",
   "detailNutritionLowConfidence": "Estimación aproximada basada en el peso calculado de los ingredientes.",
   "detailLogInMacroLab": "Registrar en MacroLab",
@@ -568,6 +575,13 @@
     }
   },
   "detailCupsUnitShort": "Tazas",
+  "detailImperialUnitShort": "oz / °F",
+  "detailServingsDecimalCount": "{count} porciones",
+  "@detailServingsDecimalCount": {
+    "placeholders": {
+      "count": { "type": "String" }
+    }
+  },
   "detailAddToShoppingListMissing": "Agregar a lista de compras ({count} faltantes)",
   "@detailAddToShoppingListMissing": {
     "placeholders": {

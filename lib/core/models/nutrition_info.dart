@@ -18,6 +18,21 @@ class NutritionInfo {
   final double sugarG;
   final int sodiumMg;
 
+  /// Returns a new [NutritionInfo] with all macronutrients and calories scaled by [factor].
+  NutritionInfo scaledBy(double factor) {
+    if (factor <= 0 || (factor - 1.0).abs() < 0.001) return this;
+    double round1(double v) => (v * 10).round() / 10;
+    return NutritionInfo(
+      calories: (calories * factor).round(),
+      proteinG: round1(proteinG * factor),
+      carbsG: round1(carbsG * factor),
+      fatG: round1(fatG * factor),
+      fiberG: round1(fiberG * factor),
+      sugarG: round1(sugarG * factor),
+      sodiumMg: (sodiumMg * factor).round(),
+    );
+  }
+
   Map<String, dynamic> toJson() => {
     'calories': calories,
     'proteinG': proteinG,

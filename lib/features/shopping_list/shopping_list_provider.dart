@@ -75,6 +75,7 @@ class ShoppingListNotifier extends Notifier<List<ShoppingListItem>> {
     required List<Ingredient> missingIngredients,
     required MeasurementUnit preferredUnit,
     required int targetServings,
+    double? scaleMultiplier,
     required UnitConverterService converter,
   }) {
     if (missingIngredients.isEmpty) return 0;
@@ -102,6 +103,7 @@ class ShoppingListNotifier extends Notifier<List<ShoppingListItem>> {
         preferredUnit: preferredUnit,
         baseServings: recipe.servings,
         targetServings: targetServings,
+        scaleMultiplier: scaleMultiplier,
       );
       toAdd.add(
         ShoppingListItem(

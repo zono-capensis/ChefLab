@@ -1,16 +1,28 @@
 import '../models/models.dart';
 import '../services/unit_converter_service.dart';
+import 'recipe_scaling_converter.dart';
 
 /// Formats a [Recipe] into clean plain text suitable for sharing via WhatsApp,
-/// email, or social apps, respecting the active servings count and measurement unit.
+/// email, or social apps, respecting the active servings count, scale multiplier,
+/// and measurement unit (including temperature conversion in steps).
 String formatRecipeForSharing({
   required Recipe recipe,
   required int servings,
   required MeasurementUnit unit,
+  double? scaleMultiplier,
   UnitConverterService converter = const UnitConverterService(),
 }) {
   final buffer = StringBuffer();
-  final servingsLabel = servings == 1 ? '1 porción' : '$servings porciones';
+  final effectiveMultiplier =
+      scaleMultiplier ??
+      (recipe.servings > 0 ? servings / recipe.servings : 1.0);
+  final effectiveServings = recipe.servings > 0
+      ? recipe.servings * effectiveMultiplier
+      : servings.toDouble();
+  final formattedServings = formatServingsValue(effectiveServings);
+  final servingsLabel = effectiveServings == 1
+      ? '1 porción'
+      : '$formattedServings porciones';
 
   buffer.writeln('🍽️ ${recipe.title}');
   buffer.writeln(
@@ -25,6 +37,7 @@ String formatRecipeForSharing({
       preferredUnit: unit,
       baseServings: recipe.servings,
       targetServings: servings,
+      scaleMultiplier: effectiveMultiplier,
     );
     final optionalSuffix = ingredient.optional ? ' (opcional)' : '';
     buffer.writeln('• $qty — ${ingredient.name}$optionalSuffix');
@@ -33,7 +46,11 @@ String formatRecipeForSharing({
   buffer.writeln();
   buffer.writeln('👨‍🍳 Preparación:');
   for (var i = 0; i < recipe.instructions.length; i++) {
-    buffer.writeln('${i + 1}. ${recipe.instructions[i]}');
+    final stepText = convertTemperaturesInText(
+      recipe.instructions[i],
+      targetUnit: unit,
+    );
+    buffer.writeln('${i + 1}. $stepText');
   }
 
   buffer.writeln();

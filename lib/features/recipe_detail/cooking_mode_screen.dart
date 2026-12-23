@@ -7,6 +7,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
 import '../../core/services/unit_converter_service.dart';
+import '../../core/utils/recipe_scaling_converter.dart';
 import '../../core/utils/step_timer_parser.dart';
 
 /// Alias matching the v1.2 Cook Mode screen name while preserving existing references.
@@ -25,6 +26,7 @@ class CookingModeScreen extends StatefulWidget {
     required this.targetServings,
     required this.activeUnit,
     required this.initialCompletedSteps,
+    this.scaleMultiplier,
     this.initialCheckedIngredients = const {},
     this.onCheckedIngredientsChanged,
     this.converter = const UnitConverterService(),
@@ -34,6 +36,7 @@ class CookingModeScreen extends StatefulWidget {
   final int targetServings;
   final MeasurementUnit activeUnit;
   final Set<int> initialCompletedSteps;
+  final double? scaleMultiplier;
   final Set<int> initialCheckedIngredients;
   final ValueChanged<Set<int>>? onCheckedIngredientsChanged;
   final UnitConverterService converter;
@@ -268,9 +271,21 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
     );
   }
 
+  double get _effectiveMultiplier {
+    final explicit = widget.scaleMultiplier;
+    if (explicit != null && explicit > 0) return explicit;
+    if (widget.recipe.servings <= 0) return 1.0;
+    return widget.targetServings / widget.recipe.servings;
+  }
+
   void _showIngredientsSheet() {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final multiplier = _effectiveMultiplier;
+    final scaledServings = widget.recipe.servings > 0
+        ? widget.recipe.servings * multiplier
+        : widget.targetServings.toDouble();
+    final isScaled = (multiplier - 1.0).abs() > 0.01;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -281,9 +296,13 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
             final sheetL10n = context.l10n;
             final totalIngredients = widget.recipe.ingredients.length;
             final doneIngredients = _checkedIngredients.length;
-            final servingsText = widget.targetServings == 1
+            final formattedServings = formatServingsValue(scaledServings);
+            final servingsText = scaledServings == 1.0
                 ? sheetL10n.recipeCardServingsOne
-                : sheetL10n.recipeCardServingsMany(widget.targetServings);
+                : sheetL10n.detailServingsDecimalCount(formattedServings);
+            final headerScope = isScaled
+                ? '${formatScaleMultiplier(multiplier)} · $servingsText'
+                : servingsText;
 
             return DraggableScrollableSheet(
               expand: false,
@@ -308,7 +327,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${sheetL10n.detailIngredientsTitle} ($servingsText)',
+                                    '${sheetL10n.detailIngredientsTitle} ($headerScope)',
                                     style: theme.textTheme.titleLarge?.copyWith(
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -350,6 +369,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                       preferredUnit: widget.activeUnit,
                       baseServings: widget.recipe.servings,
                       targetServings: widget.targetServings,
+                      scaleMultiplier: multiplier,
                     );
 
                     return CheckboxListTile(
@@ -557,7 +577,10 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                   setState(() => _currentStep = page);
                 },
                 itemBuilder: (context, index) {
-                  final stepText = steps[index];
+                  final stepText = convertTemperaturesInText(
+                    steps[index],
+                    targetUnit: widget.activeUnit,
+                  );
                   final stepDone = _completedSteps.contains(index);
                   final detectedTimers = detectStepTimers(stepText);
 

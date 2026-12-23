@@ -505,6 +505,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsUnitMetric => 'g / ml';
 
   @override
+  String get settingsUnitImperial => 'oz / °F';
+
+  @override
   String get settingsSectionServer => 'Servidor de importación';
 
   @override
@@ -827,6 +830,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get detailNutritionSubServing => 'Valores estimados por porción';
 
   @override
+  String detailNutritionSubScaled(String multiplier) {
+    return 'Valores estimados escalados ($multiplier)';
+  }
+
+  @override
   String get detailNutritionSub100g => 'Valores estimados por cada 100 g';
 
   @override
@@ -1108,6 +1116,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get detailCupsUnitShort => 'Tazas';
+
+  @override
+  String get detailImperialUnitShort => 'oz / °F';
+
+  @override
+  String detailServingsDecimalCount(String count) {
+    return '$count porciones';
+  }
 
   @override
   String detailAddToShoppingListMissing(int count) {

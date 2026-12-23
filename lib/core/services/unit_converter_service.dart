@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import '../utils/recipe_scaling_converter.dart';
 import '../utils/text_normalizer.dart';
 
 /// Density profile for converting common kitchen ingredients between cups and g/ml.
@@ -71,21 +72,35 @@ class UnitConverterService {
     return null;
   }
 
-  /// Formats an [Ingredient] scaled to [targetServings] in [preferredUnit].
+  /// Formats an [Ingredient] scaled to [targetServings] (or explicit [scaleMultiplier])
+  /// in [preferredUnit] (`cups`, `metric`, or `imperial`).
   String formatIngredient(
     Ingredient ingredient, {
     required MeasurementUnit preferredUnit,
     required int baseServings,
     required int targetServings,
+    double? scaleMultiplier,
   }) {
-    final factor = scaleFactor(
-      baseServings: baseServings,
-      targetServings: targetServings,
-    );
+    final factor =
+        scaleMultiplier ??
+        scaleFactor(
+          baseServings: baseServings,
+          targetServings: targetServings,
+        );
 
     if (preferredUnit == MeasurementUnit.metric) {
       if (ingredient.metricAmount > 0) {
         final scaledMetric = ingredient.metricAmount * factor;
+        final normalizedMetricUnit = TextNormalizer.normalize(
+          ingredient.metricUnit,
+        );
+        if ((normalizedMetricUnit == 'g' || normalizedMetricUnit == 'gr') &&
+            scaledMetric >= 1000) {
+          return '${formatKitchenQuantity(scaledMetric / 1000, preferFractions: false, maxDecimals: 2)} kg';
+        }
+        if (normalizedMetricUnit == 'ml' && scaledMetric >= 1000) {
+          return '${formatKitchenQuantity(scaledMetric / 1000, preferFractions: false, maxDecimals: 2)} L';
+        }
         return '${formatMetricAmount(scaledMetric)} ${ingredient.metricUnit}';
       }
       final converted = convertVolumetricToMetric(
@@ -98,6 +113,10 @@ class UnitConverterService {
       }
       final fallback = ingredient.amount * factor;
       return '${formatVolumetricAmount(fallback)} ${_pluralizeUnit(ingredient.unit, fallback)}';
+    }
+
+    if (preferredUnit == MeasurementUnit.imperial) {
+      return _formatImperialIngredient(ingredient, factor);
     }
 
     // Household / cups system
@@ -113,6 +132,66 @@ class UnitConverterService {
     );
     if (converted != null) {
       return '${formatVolumetricAmount(converted.amount)} ${_pluralizeUnit(converted.unit, converted.amount)}';
+    }
+
+    final fallback = ingredient.metricAmount * factor;
+    return '${formatMetricAmount(fallback)} ${ingredient.metricUnit}';
+  }
+
+  String _formatImperialIngredient(Ingredient ingredient, double factor) {
+    // 1. Prefer converting explicit metric weight/volume to oz/lb or cups/fl oz.
+    if (ingredient.metricAmount > 0) {
+      final scaledMetric = ingredient.metricAmount * factor;
+      final weightConverted = convertWeightUnit(
+        amount: scaledMetric,
+        unit: ingredient.metricUnit,
+        toImperial: true,
+      );
+      if (weightConverted != null) {
+        final formatted = formatKitchenQuantity(
+          weightConverted.amount,
+          preferFractions: false,
+          maxDecimals: 1,
+        );
+        return '$formatted ${weightConverted.unit}';
+      }
+
+      final volumeConverted = convertVolumeUnit(
+        amount: scaledMetric,
+        unit: ingredient.metricUnit,
+        toImperial: true,
+      );
+      if (volumeConverted != null) {
+        final useFractions =
+            volumeConverted.unit == 'cup' || volumeConverted.unit == 'cups';
+        final formatted = formatKitchenQuantity(
+          volumeConverted.amount,
+          preferFractions: useFractions,
+          maxDecimals: 1,
+        );
+        return '$formatted ${volumeConverted.unit}';
+      }
+    }
+
+    // 2. Fallback to household amount converted to Imperial volume when possible.
+    if (ingredient.amount > 0) {
+      final scaled = ingredient.amount * factor;
+      final volumeConverted = convertVolumeUnit(
+        amount: scaled,
+        unit: ingredient.unit,
+        toImperial: true,
+      );
+      if (volumeConverted != null) {
+        final useFractions =
+            volumeConverted.unit == 'cup' || volumeConverted.unit == 'cups';
+        final formatted = formatKitchenQuantity(
+          volumeConverted.amount,
+          preferFractions: useFractions,
+          maxDecimals: 1,
+        );
+        return '$formatted ${volumeConverted.unit}';
+      }
+      return '${formatVolumetricAmount(scaled)} ${_pluralizeUnit(ingredient.unit, scaled)}';
     }
 
     final fallback = ingredient.metricAmount * factor;

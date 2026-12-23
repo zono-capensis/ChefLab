@@ -399,16 +399,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<MeasurementUnit>(
+                      key: const Key('settings_unit_selector'),
                       segments: [
                         ButtonSegment(
                           value: MeasurementUnit.cups,
-                          icon: const Icon(Icons.local_cafe_outlined, size: 18),
+                          icon: const Icon(Icons.local_cafe_outlined, size: 17),
                           label: Text(l10n.settingsUnitCups),
                         ),
                         ButtonSegment(
                           value: MeasurementUnit.metric,
-                          icon: const Icon(Icons.scale_outlined, size: 18),
+                          icon: const Icon(Icons.scale_outlined, size: 17),
                           label: Text(l10n.settingsUnitMetric),
+                        ),
+                        ButtonSegment(
+                          value: MeasurementUnit.imperial,
+                          icon: const Icon(Icons.straighten_rounded, size: 17),
+                          label: Text(l10n.settingsUnitImperial),
                         ),
                       ],
                       selected: {settings.defaultUnit},
@@ -673,7 +679,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: Text(l10n.appTitle),
                   subtitle: Text(l10n.settingsAboutSubtitle),
                   trailing: Text(
-                    'v1.2.0',
+                    'v1.3.0',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

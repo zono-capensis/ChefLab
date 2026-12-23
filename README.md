@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v1.2.0-C85A28?style=flat-square" alt="Release v1.2.0" />
+  <img src="https://img.shields.io/badge/Release-v1.3.0-C85A28?style=flat-square" alt="Release v1.3.0" />
 </p>
 
 <p align="center">
@@ -38,6 +38,10 @@ ChefLab is part of the **Lab** personal health ecosystem alongside **FormLab** (
 
 ## Key Features
 
+- **Dynamic Portion Scaling & Unit Conversion (`v1.3.0`)**
+  - Compact multiplier chips (**`0.5x`**, **`1x`**, **`2x`**, **`3x`**) alongside custom **`-` / `+`** serving controls recalculate ingredient quantities in real time with readable fraction formatting (`1/4`, `1/2`, `3/4`, `1 1/2`).
+  - Instant **Cups ↔ Metric (`g`, `ml`, `°C`) ↔ Imperial (`oz`/`lb`, `cups`/`fl oz`, `°F`)** toggle in recipe detail (plus default preference in **Settings**), including automatic oven/cooking temperature conversion inside preparation steps (e.g. `180°C` ↔ `350°F`).
+  - Scaled portions, converted units, and scaled nutrition automatically propagate into **Cook Mode**, **Shopping List**, plain-text sharing, and **MacroLab** deep links.
 - **Cook Mode (`v1.2.0`)**
   - Hands-busy, distraction-free step-by-step view with large typography, live `Step X of Y` progress, and oversized **Previous / Next** controls.
   - Keeps the screen awake automatically via **`wakelock_plus`** (`WakelockPlus.enable()` on enter, `WakelockPlus.disable()` on exit, plus an inline keep-screen-on toggle).
@@ -174,7 +178,7 @@ ChefLab integrates seamlessly with the **Lab** Android health suite using custom
 
 ### MacroLab (`macrolab://add-food`)
 
-From the **Nutrition information** card in any recipe detail view, tapping **Log in MacroLab** sends the currently displayed macros (respecting scaled servings and the `Per serving` / `Per 100 g` toggle) directly to **MacroLab** (`com.zonocapensis.macrolab`):
+From the **Nutrition information** card in any recipe detail view, tapping **Log in MacroLab** sends the currently displayed macros (respecting active `0.5x`/`1x`/`2x`/`3x` or custom serving scale and the `Per serving` / `Per 100 g` toggle) directly to **MacroLab** (`com.zonocapensis.macrolab`):
 
 ```text
 macrolab://add-food?name=<title>&calories=<cal>&protein=<prot>&carbs=<carbs>&fat=<fat>&serving=<label>&weight=<weight>

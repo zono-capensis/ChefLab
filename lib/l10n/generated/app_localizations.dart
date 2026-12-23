@@ -965,6 +965,12 @@ abstract class AppLocalizations {
   /// **'g / ml'**
   String get settingsUnitMetric;
 
+  /// No description provided for @settingsUnitImperial.
+  ///
+  /// In es, this message translates to:
+  /// **'oz / °F'**
+  String get settingsUnitImperial;
+
   /// No description provided for @settingsSectionServer.
   ///
   /// In es, this message translates to:
@@ -1517,6 +1523,12 @@ abstract class AppLocalizations {
   /// **'Valores estimados por porción'**
   String get detailNutritionSubServing;
 
+  /// No description provided for @detailNutritionSubScaled.
+  ///
+  /// In es, this message translates to:
+  /// **'Valores estimados escalados ({multiplier})'**
+  String detailNutritionSubScaled(String multiplier);
+
   /// No description provided for @detailNutritionSub100g.
   ///
   /// In es, this message translates to:
@@ -1990,6 +2002,18 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Tazas'**
   String get detailCupsUnitShort;
+
+  /// No description provided for @detailImperialUnitShort.
+  ///
+  /// In es, this message translates to:
+  /// **'oz / °F'**
+  String get detailImperialUnitShort;
+
+  /// No description provided for @detailServingsDecimalCount.
+  ///
+  /// In es, this message translates to:
+  /// **'{count} porciones'**
+  String detailServingsDecimalCount(String count);
 
   /// No description provided for @detailAddToShoppingListMissing.
   ///

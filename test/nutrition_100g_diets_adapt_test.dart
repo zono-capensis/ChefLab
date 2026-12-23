@@ -347,9 +347,13 @@ void main() {
         feasible: false,
         message: 'No conviene adaptarla a Keto sin arruinar la textura.',
       );
-      await tester.drag(detailScrollable, const Offset(0, 900));
+      await tester.drag(detailScrollable, const Offset(0, 1200));
       await tester.pump();
-      await tester.ensureVisible(find.text('Adaptar receta'));
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Adaptar receta')),
+        alignment: 0.5,
+      );
+      await tester.pump();
       await tester.tap(find.text('Adaptar receta'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));

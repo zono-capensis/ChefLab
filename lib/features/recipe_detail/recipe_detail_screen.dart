@@ -13,6 +13,7 @@ import '../../core/models/models.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/utils/macrolab_link_builder.dart';
+import '../../core/utils/recipe_scaling_converter.dart';
 import '../../core/utils/recipe_share_formatter.dart';
 import '../../core/widgets/gemini_key_onboarding_dialog.dart';
 import '../../core/widgets/platform_badge.dart';
@@ -42,11 +43,12 @@ class RecipeDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
-  static const int _minServings = 1;
+  static const double _minScaleMultiplier = 0.25;
   static const int _maxServings = 24;
+  static const List<double> _presetMultipliers = [0.5, 1.0, 2.0, 3.0];
 
   MeasurementUnit? _selectedUnitOverride;
-  int? _targetServings;
+  double _scaleMultiplier = 1.0;
   _NutritionBasis _nutritionBasis = _NutritionBasis.perServing;
   final Set<int> _checkedIngredients = {};
   final Set<int> _completedSteps = {};
@@ -289,7 +291,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   result.adaptationNote!.isNotEmpty)
               ? result.adaptationNote
               : result.message;
-          _targetServings = null;
+          _scaleMultiplier = 1.0;
           _checkedIngredients.clear();
           _completedSteps.clear();
         });
@@ -378,6 +380,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     required NutritionInfo displayedNutrition,
     required bool isPer100g,
     required int activeServings,
+    required double scaleMultiplier,
   }) async {
     final converter = ref.read(unitConverterProvider);
     final uri = buildMacroLabDeepLinkUri(
@@ -385,6 +388,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       displayedNutrition: displayedNutrition,
       isPer100g: isPer100g,
       activeServings: activeServings,
+      scaleMultiplier: scaleMultiplier,
       converter: converter,
     );
 
@@ -415,12 +419,14 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   Future<void> _shareRecipe({
     required Recipe recipe,
     required int activeServings,
+    required double scaleMultiplier,
     required MeasurementUnit activeUnit,
   }) async {
     final converter = ref.read(unitConverterProvider);
     final shareText = formatRecipeForSharing(
       recipe: recipe,
       servings: activeServings,
+      scaleMultiplier: scaleMultiplier,
       unit: activeUnit,
       converter: converter,
     );
@@ -451,6 +457,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   Future<void> _openCookingMode({
     required Recipe recipe,
     required int activeServings,
+    required double scaleMultiplier,
     required MeasurementUnit activeUnit,
   }) async {
     final converter = ref.read(unitConverterProvider);
@@ -460,6 +467,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         builder: (context) => CookingModeScreen(
           recipe: recipe,
           targetServings: activeServings,
+          scaleMultiplier: scaleMultiplier,
           activeUnit: activeUnit,
           initialCompletedSteps: _completedSteps,
           initialCheckedIngredients: _checkedIngredients,
@@ -490,6 +498,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     required List<String> pantryItems,
     required MeasurementUnit activeUnit,
     required int activeServings,
+    required double scaleMultiplier,
   }) {
     final missing = recipe.ingredients
         .where(
@@ -518,6 +527,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
           missingIngredients: missing,
           preferredUnit: activeUnit,
           targetServings: activeServings,
+          scaleMultiplier: scaleMultiplier,
           converter: converter,
         );
 
@@ -567,10 +577,14 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       settingsProvider.select((settings) => settings.defaultUnit),
     );
     final activeUnit = _selectedUnitOverride ?? defaultUnit;
-    final activeServings = (_targetServings ?? recipe.servings).clamp(
-      _minServings,
-      _maxServings,
-    );
+    final baseServings = recipe.servings > 0 ? recipe.servings : 1;
+    final effectiveServings = baseServings * _scaleMultiplier;
+    final activeServings = effectiveServings.round().clamp(1, _maxServings * 3);
+    final isScaled = (_scaleMultiplier - 1.0).abs() > 0.01;
+    final formattedServings = formatServingsValue(effectiveServings);
+    final servingsChipLabel = effectiveServings == 1.0
+        ? l10n.detailServingsCount(1)
+        : l10n.detailServingsDecimalCount(formattedServings);
     final converter = ref.watch(unitConverterProvider);
     final pantryItems = ref.watch(pantryProvider);
     final pantryMatchCount = countRecipePantryMatches(recipe, pantryItems);
@@ -583,12 +597,24 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     final weightEstimate = recipe.resolveTotalWeight(converter: converter);
     final displayedNutrition = _nutritionBasis == _NutritionBasis.per100g
         ? recipe.nutritionPer100g(converter: converter)
-        : recipe.nutrition;
+        : recipe.nutrition.scaledBy(_scaleMultiplier);
 
-    void updateServings(int next) {
-      final clamped = next.clamp(_minServings, _maxServings);
-      if (clamped == activeServings) return;
-      setState(() => _targetServings = clamped);
+    void updateScaleMultiplier(double nextMultiplier) {
+      final maxMultiplier = (_maxServings / baseServings).clamp(3.0, 24.0);
+      final clamped = nextMultiplier.clamp(_minScaleMultiplier, maxMultiplier);
+      if ((clamped - _scaleMultiplier).abs() < 0.001) return;
+      setState(() => _scaleMultiplier = clamped);
+    }
+
+    void stepServingsBy(int delta) {
+      final nextServings = (effectiveServings + delta).clamp(
+        0.5,
+        _maxServings.toDouble(),
+      );
+      final normalizedNext = nextServings >= 1.0
+          ? nextServings.roundToDouble()
+          : 0.5;
+      updateScaleMultiplier(normalizedNext / baseServings);
     }
 
     void toggleSave() {
@@ -635,6 +661,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   onPressed: () => _shareRecipe(
                     recipe: recipe,
                     activeServings: activeServings,
+                    scaleMultiplier: _scaleMultiplier,
                     activeUnit: activeUnit,
                   ),
                 ),
@@ -765,7 +792,9 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         ),
                       _DetailChip(
                         icon: Icons.people_outline_rounded,
-                        label: l10n.detailServingsCount(activeServings),
+                        label: isScaled
+                            ? '$servingsChipLabel (${formatScaleMultiplier(_scaleMultiplier)})'
+                            : servingsChipLabel,
                       ),
                       if (recipe.region != null)
                         RegionBadge(region: recipe.region!),
@@ -801,6 +830,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                           onPressed: () => _openCookingMode(
                             recipe: recipe,
                             activeServings: activeServings,
+                            scaleMultiplier: _scaleMultiplier,
                             activeUnit: activeUnit,
                           ),
                           icon: const Icon(Icons.restaurant_rounded),
@@ -930,7 +960,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                           _adaptedRecipe = null;
                           _adaptedDiet = null;
                           _adaptationNote = null;
-                          _targetServings = null;
+                          _scaleMultiplier = 1.0;
                           _checkedIngredients.clear();
                           _completedSteps.clear();
                         });
@@ -987,28 +1017,37 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   ),
                   const SizedBox(height: 12),
                   _ServingsScalerCard(
-                    activeServings: activeServings,
-                    originalServings: recipe.servings,
-                    minServings: _minServings,
-                    maxServings: _maxServings,
-                    onDecrement: () => updateServings(activeServings - 1),
-                    onIncrement: () => updateServings(activeServings + 1),
-                    onReset: () => updateServings(recipe.servings),
+                    effectiveServings: effectiveServings,
+                    originalServings: baseServings,
+                    scaleMultiplier: _scaleMultiplier,
+                    presetMultipliers: _presetMultipliers,
+                    canDecrement: effectiveServings > 0.5,
+                    canIncrement: effectiveServings < _maxServings,
+                    onSelectMultiplier: updateScaleMultiplier,
+                    onDecrement: () => stepServingsBy(-1),
+                    onIncrement: () => stepServingsBy(1),
+                    onReset: () => updateScaleMultiplier(1.0),
                   ),
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
                     child: SegmentedButton<MeasurementUnit>(
+                      key: const Key('detail_unit_selector'),
                       segments: [
                         ButtonSegment(
                           value: MeasurementUnit.cups,
-                          icon: const Icon(Icons.local_cafe_outlined, size: 18),
+                          icon: const Icon(Icons.local_cafe_outlined, size: 17),
                           label: Text(l10n.detailCupsUnitShort),
                         ),
                         ButtonSegment(
                           value: MeasurementUnit.metric,
-                          icon: const Icon(Icons.scale_outlined, size: 18),
+                          icon: const Icon(Icons.scale_outlined, size: 17),
                           label: Text(l10n.settingsUnitMetric),
+                        ),
+                        ButtonSegment(
+                          value: MeasurementUnit.imperial,
+                          icon: const Icon(Icons.straighten_rounded, size: 17),
+                          label: Text(l10n.detailImperialUnitShort),
                         ),
                       ],
                       selected: {activeUnit},
@@ -1038,6 +1077,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                           preferredUnit: activeUnit,
                           baseServings: recipe.servings,
                           targetServings: activeServings,
+                          scaleMultiplier: _scaleMultiplier,
                         );
 
                         return InkWell(
@@ -1190,6 +1230,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         pantryItems: pantryItems,
                         activeUnit: activeUnit,
                         activeServings: activeServings,
+                        scaleMultiplier: _scaleMultiplier,
                       ),
                       icon: const Icon(Icons.add_shopping_cart_rounded),
                       label: Text(
@@ -1253,7 +1294,10 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                     separatorBuilder: (context, index) =>
                         const SizedBox(height: 10),
                     itemBuilder: (context, index) {
-                      final stepText = recipe.instructions[index];
+                      final stepText = convertTemperaturesInText(
+                        recipe.instructions[index],
+                        targetUnit: activeUnit,
+                      );
                       final isDone = _completedSteps.contains(index);
                       return Card(
                         color: isDone
@@ -1365,6 +1409,10 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                   Text(
                     _nutritionBasis == _NutritionBasis.per100g
                         ? l10n.detailNutritionSub100g
+                        : isScaled
+                        ? l10n.detailNutritionSubScaled(
+                            formatScaleMultiplier(_scaleMultiplier),
+                          )
                         : l10n.detailNutritionSubServing,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
@@ -1430,6 +1478,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         displayedNutrition: displayedNutrition,
                         isPer100g: _nutritionBasis == _NutritionBasis.per100g,
                         activeServings: activeServings,
+                        scaleMultiplier: _scaleMultiplier,
                       ),
                       icon: const Icon(Icons.open_in_new_rounded, size: 18),
                       label: Text(l10n.detailLogInMacroLab),
@@ -1661,19 +1710,25 @@ class _InfeasibleAdaptationCard extends StatelessWidget {
 
 class _ServingsScalerCard extends StatelessWidget {
   const _ServingsScalerCard({
-    required this.activeServings,
+    required this.effectiveServings,
     required this.originalServings,
-    required this.minServings,
-    required this.maxServings,
+    required this.scaleMultiplier,
+    required this.presetMultipliers,
+    required this.canDecrement,
+    required this.canIncrement,
+    required this.onSelectMultiplier,
     required this.onDecrement,
     required this.onIncrement,
     required this.onReset,
   });
 
-  final int activeServings;
+  final double effectiveServings;
   final int originalServings;
-  final int minServings;
-  final int maxServings;
+  final double scaleMultiplier;
+  final List<double> presetMultipliers;
+  final bool canDecrement;
+  final bool canIncrement;
+  final ValueChanged<double> onSelectMultiplier;
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
   final VoidCallback onReset;
@@ -1682,69 +1737,94 @@ class _ServingsScalerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isScaled = activeServings != originalServings;
+    final isScaled = (scaleMultiplier - 1.0).abs() > 0.01;
+    final formattedServings = formatServingsValue(effectiveServings);
 
     return Card(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.people_outline_rounded, color: colorScheme.primary),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.l10n.detailServingsLabel,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
+            Row(
+              children: [
+                Icon(Icons.people_outline_rounded, color: colorScheme.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.l10n.detailServingsLabel,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (isScaled)
+                        GestureDetector(
+                          onTap: onReset,
+                          child: Text(
+                            context.l10n.detailServingsOriginalReset(
+                              originalServings,
+                            ),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          context.l10n.detailServingsAdjustHint,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: context.l10n.detailDecreaseServingsTooltip,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: canDecrement ? onDecrement : null,
+                  icon: const Icon(Icons.remove_rounded),
+                ),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    formattedServings,
+                    key: const Key('detail_servings_value'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  if (isScaled)
-                    GestureDetector(
-                      onTap: onReset,
-                      child: Text(
-                        context.l10n.detailServingsOriginalReset(
-                          originalServings,
-                        ),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    )
-                  else
-                    Text(
-                      context.l10n.detailServingsAdjustHint,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            IconButton.filledTonal(
-              tooltip: context.l10n.detailDecreaseServingsTooltip,
-              visualDensity: VisualDensity.compact,
-              onPressed: activeServings > minServings ? onDecrement : null,
-              icon: const Icon(Icons.remove_rounded),
-            ),
-            SizedBox(
-              width: 40,
-              child: Text(
-                '$activeServings',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
                 ),
-              ),
+                IconButton.filledTonal(
+                  tooltip: context.l10n.detailIncreaseServingsTooltip,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: canIncrement ? onIncrement : null,
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ],
             ),
-            IconButton.filledTonal(
-              tooltip: context.l10n.detailIncreaseServingsTooltip,
-              visualDensity: VisualDensity.compact,
-              onPressed: activeServings < maxServings ? onIncrement : null,
-              icon: const Icon(Icons.add_rounded),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final preset in presetMultipliers)
+                  ChoiceChip(
+                    key: Key('scale_chip_${formatScaleMultiplier(preset)}'),
+                    label: Text(
+                      formatScaleMultiplier(preset),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    selected: (scaleMultiplier - preset).abs() < 0.01,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => onSelectMultiplier(preset),
+                  ),
+              ],
             ),
           ],
         ),
