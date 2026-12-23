@@ -462,6 +462,15 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
           targetServings: activeServings,
           activeUnit: activeUnit,
           initialCompletedSteps: _completedSteps,
+          initialCheckedIngredients: _checkedIngredients,
+          onCheckedIngredientsChanged: (updatedIngredients) {
+            if (!mounted) return;
+            setState(() {
+              _checkedIngredients
+                ..clear()
+                ..addAll(updatedIngredients);
+            });
+          },
           converter: converter,
         ),
       ),

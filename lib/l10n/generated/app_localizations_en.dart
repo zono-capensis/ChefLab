@@ -771,7 +771,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get detailCookingMode => 'Cooking Mode';
+  String get detailCookingMode => 'Cook Mode';
 
   @override
   String get detailAddToShoppingList => 'Add to shopping list';
@@ -871,10 +871,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get detailTotalTime => 'Total';
 
   @override
-  String get cookingModeTitle => 'Cooking Mode';
+  String get cookingModeTitle => 'Cook Mode';
 
   @override
-  String get cookingModeExitTooltip => 'Exit Cooking Mode';
+  String get cookingModeExitTooltip => 'Exit Cook Mode';
 
   @override
   String get cookingModeViewIngredients => 'View ingredients';
@@ -925,6 +925,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cookingModeFinish => 'Finish';
+
+  @override
+  String cookingModeIngredientsChip(int done, int total) {
+    return 'Ingredients ($done/$total)';
+  }
+
+  @override
+  String cookingModeIngredientsProgress(int done, int total) {
+    return '$done of $total ready';
+  }
+
+  @override
+  String get cookingModeIngredientsReset => 'Clear';
+
+  @override
+  String get cookingModeDetectedTimers => 'Detected timers';
+
+  @override
+  String cookingModeStartTimer(String duration) {
+    return 'Start $duration';
+  }
+
+  @override
+  String cookingModeTimerRunningForStep(int step) {
+    return 'Timer · Step $step';
+  }
+
+  @override
+  String get cookingModeTimerPaused => 'Paused';
+
+  @override
+  String get cookingModeTimerPause => 'Pause';
+
+  @override
+  String get cookingModeTimerResume => 'Resume';
+
+  @override
+  String get cookingModeTimerReset => 'Reset';
+
+  @override
+  String get cookingModeTimerDismiss => 'Dismiss';
+
+  @override
+  String get cookingModeTimerDoneTitle => 'Time\'s up!';
+
+  @override
+  String cookingModeTimerDoneBody(int step, String duration) {
+    return 'The timer for step $step ($duration) has finished.';
+  }
 
   @override
   String get shoppingListTitle => 'Shopping List';

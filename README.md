@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v1.1.0-C85A28?style=flat-square" alt="Release v1.1.0" />
+  <img src="https://img.shields.io/badge/Release-v1.2.0-C85A28?style=flat-square" alt="Release v1.2.0" />
 </p>
 
 <p align="center">
@@ -38,10 +38,15 @@ ChefLab is part of the **Lab** personal health ecosystem alongside **FormLab** (
 
 ## Key Features
 
+- **Cook Mode (`v1.2.0`)**
+  - Hands-busy, distraction-free step-by-step view with large typography, live `Step X of Y` progress, and oversized **Previous / Next** controls.
+  - Keeps the screen awake automatically via **`wakelock_plus`** (`WakelockPlus.enable()` on enter, `WakelockPlus.disable()` on exit, plus an inline keep-screen-on toggle).
+  - Quick **Checkable Ingredients** sheet with scaled quantities and checkboxes to cross off ingredients as you cook (synced with recipe detail).
+  - **Auto-Detected Step Timers**: Automatically parses durations in Spanish (`minutos`, `min`, `segundos`, `seg`, `horas`, `h`) and English (`minutes`, `mins`, `seconds`, `secs`, `hours`, `hr`)—including ranges and compound times—and surfaces 1-tap countdown buttons with pause, reset, and visual/audio/haptic completion alerts.
 - **Local Recipe Management**
   - Bundled offline-ready Colombian and Latin American seed catalog (`assets/recipes/latam_recipes.json`) plus persistent local saved recipes (**My Recipes**).
   - Combinable **Explore** filters by meal type (`Breakfast`, `Lunch`, `Dinner`, `Sweet`) and diet tags (`Keto`, `Sugar-free`, `Vegetarian`, `Vegan`, `High protein`).
-  - **My Pantry** ingredient tracker (ranking *"With your ingredients"* ahead of *"More recipes to discover"*), step-by-step **Cooking Mode**, **Shopping List**, real-time **Per serving / Per 100 g** nutrition table, live **Cups/tbsp ↔ g/ml** unit conversion, and plain-text recipe sharing.
+  - **My Pantry** ingredient tracker (ranking *"With your ingredients"* ahead of *"More recipes to discover"*), **Shopping List**, real-time **Per serving / Per 100 g** nutrition table, live **Cups/tbsp ↔ g/ml** unit conversion, and plain-text recipe sharing.
 - **Multimodal Recipe Import**
   - Extract structured recipes from **YouTube, Instagram, TikTok, and Facebook** links—or directly from Android's **Share Intent**—through the FastAPI + `yt-dlp` backend (`POST /extract`).
   - Editable recipe preview before saving and real food photography via the **Unsplash API** with clickable photographer attribution and warm category emoji fallbacks.
@@ -163,7 +168,32 @@ Android release signing reads credentials from `android/key.properties` (exclude
 
 ---
 
-## Testing Ecosystem Deep Links (`adb`)
+## Ecosystem Integration
+
+ChefLab integrates seamlessly with the **Lab** Android health suite using custom URI deep links—working even offline and without a Gemini API key:
+
+### MacroLab (`macrolab://add-food`)
+
+From the **Nutrition information** card in any recipe detail view, tapping **Log in MacroLab** sends the currently displayed macros (respecting scaled servings and the `Per serving` / `Per 100 g` toggle) directly to **MacroLab** (`com.zonocapensis.macrolab`):
+
+```text
+macrolab://add-food?name=<title>&calories=<cal>&protein=<prot>&carbs=<carbs>&fat=<fat>&serving=<label>&weight=<weight>
+```
+
+Meals sent from ChefLab are pre-assigned to the **`"Comidas completas"`** category in MacroLab. If MacroLab is not installed on the device, ChefLab shows a brief snackbar notice.
+
+### FormLab (`cheflab://recipes`)
+
+ChefLab listens for incoming deep links from **FormLab** (`com.zonocapensis.formlab`) on both cold start and warm launch (`singleTop`) via `app_links`:
+
+```text
+cheflab://recipes?filter=high_protein&post_workout=true&kcal_burned=350
+```
+
+- `filter=high_protein` *(also supports `keto`, `sugar_free`, `vegetarian`, `vegan`)*: navigates directly to **Explore** with the matching diet filter active.
+- `post_workout=true` & `kcal_burned=<n>`: displays a dismissible post-workout recovery banner (e.g. *"Post-workout: ~350 kcal burned"*).
+
+#### Testing Deep Links with `adb`
 
 With ChefLab installed on a connected Android emulator or device:
 

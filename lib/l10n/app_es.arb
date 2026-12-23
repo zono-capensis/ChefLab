@@ -446,6 +446,47 @@
   "cookingModePrevious": "Anterior",
   "cookingModeNext": "Siguiente",
   "cookingModeFinish": "Finalizar",
+  "cookingModeIngredientsChip": "Ingredientes ({done}/{total})",
+  "@cookingModeIngredientsChip": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "cookingModeIngredientsProgress": "{done} de {total} listos",
+  "@cookingModeIngredientsProgress": {
+    "placeholders": {
+      "done": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "cookingModeIngredientsReset": "Desmarcar",
+  "cookingModeDetectedTimers": "Temporizadores detectados",
+  "cookingModeStartTimer": "Iniciar {duration}",
+  "@cookingModeStartTimer": {
+    "placeholders": {
+      "duration": { "type": "String" }
+    }
+  },
+  "cookingModeTimerRunningForStep": "Temporizador · Paso {step}",
+  "@cookingModeTimerRunningForStep": {
+    "placeholders": {
+      "step": { "type": "int" }
+    }
+  },
+  "cookingModeTimerPaused": "En pausa",
+  "cookingModeTimerPause": "Pausar",
+  "cookingModeTimerResume": "Reanudar",
+  "cookingModeTimerReset": "Reiniciar",
+  "cookingModeTimerDismiss": "Cerrar",
+  "cookingModeTimerDoneTitle": "¡Tiempo terminado!",
+  "cookingModeTimerDoneBody": "El temporizador del paso {step} ({duration}) ha finalizado.",
+  "@cookingModeTimerDoneBody": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "duration": { "type": "String" }
+    }
+  },
 
   "shoppingListTitle": "Lista de Compras",
   "shoppingListClearPurchased": "Limpiar comprados",

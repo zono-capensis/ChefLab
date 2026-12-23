@@ -689,11 +689,11 @@ void main() {
       expect(await secureStorage.readGeminiApiKey(), isNull);
 
       await tester.scrollUntilVisible(
-        find.text('v1.1.0'),
+        find.text('v1.2.0'),
         150,
         scrollable: settingsScrollable,
       );
-      expect(find.text('v1.1.0'), findsOneWidget);
+      expect(find.text('v1.2.0'), findsOneWidget);
     },
   );
 }

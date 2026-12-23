@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -5,9 +7,17 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
 import '../../core/services/unit_converter_service.dart';
+import '../../core/utils/step_timer_parser.dart';
 
-/// Distraction-free Cooking Mode with large step typography, step completion toggles,
-/// quick scaled ingredients sheet, and a keep-screen-on toggle powered by `wakelock_plus`.
+/// Alias matching the v1.2 Cook Mode screen name while preserving existing references.
+typedef CookModeScreen = CookingModeScreen;
+
+/// Distraction-free Cook Mode designed for busy hands in the kitchen:
+/// - Keeps the screen awake via `wakelock_plus` (`enable` on enter, `disable` on dispose).
+/// - Large step-by-step typography with `Step X of Y` progress and big Previous / Next controls.
+/// - Quick checkable Ingredients panel to cross off used items.
+/// - Auto-detected regex timers in step text with 1-tap countdown, pause/resume/reset,
+///   and visual, audio, and haptic alerts on completion.
 class CookingModeScreen extends StatefulWidget {
   const CookingModeScreen({
     super.key,
@@ -15,6 +25,8 @@ class CookingModeScreen extends StatefulWidget {
     required this.targetServings,
     required this.activeUnit,
     required this.initialCompletedSteps,
+    this.initialCheckedIngredients = const {},
+    this.onCheckedIngredientsChanged,
     this.converter = const UnitConverterService(),
   });
 
@@ -22,6 +34,8 @@ class CookingModeScreen extends StatefulWidget {
   final int targetServings;
   final MeasurementUnit activeUnit;
   final Set<int> initialCompletedSteps;
+  final Set<int> initialCheckedIngredients;
+  final ValueChanged<Set<int>>? onCheckedIngredientsChanged;
   final UnitConverterService converter;
 
   @override
@@ -31,13 +45,24 @@ class CookingModeScreen extends StatefulWidget {
 class _CookingModeScreenState extends State<CookingModeScreen> {
   late final PageController _pageController;
   late Set<int> _completedSteps;
+  late Set<int> _checkedIngredients;
   int _currentStep = 0;
   bool _keepScreenOn = true;
+
+  // Integrated countdown timer state (persists while swiping between steps).
+  Timer? _countdownTimer;
+  Duration? _activeTimerTotal;
+  Duration _remainingDuration = Duration.zero;
+  int? _activeTimerStepNumber;
+  String? _activeTimerLabel;
+  bool _isTimerRunning = false;
+  bool _isTimerFinished = false;
 
   @override
   void initState() {
     super.initState();
     _completedSteps = Set<int>.from(widget.initialCompletedSteps);
+    _checkedIngredients = Set<int>.from(widget.initialCheckedIngredients);
     // Start at the first uncompleted step if possible.
     final firstPending = List<int>.generate(
       widget.recipe.instructions.length,
@@ -50,6 +75,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
 
   @override
   void dispose() {
+    _countdownTimer?.cancel();
     _applyWakelock(false);
     _pageController.dispose();
     super.dispose();
@@ -67,6 +93,124 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
     } on PlatformException {
       // Ignore platform wakelock restrictions gracefully.
     }
+  }
+
+  Future<void> _playTimerFinishedFeedback() async {
+    try {
+      await SystemSound.play(SystemSoundType.alert);
+    } on MissingPluginException {
+      // Ignore in headless test environments.
+    } on PlatformException {
+      // Ignore platform sound restrictions.
+    }
+    try {
+      await HapticFeedback.heavyImpact();
+      await HapticFeedback.vibrate();
+    } on MissingPluginException {
+      // Ignore in headless test environments.
+    } on PlatformException {
+      // Ignore platform haptic restrictions.
+    }
+  }
+
+  void _startDetectedTimer({
+    required DetectedStepTimer detected,
+    required int stepNumber,
+  }) {
+    _countdownTimer?.cancel();
+    setState(() {
+      _activeTimerTotal = detected.duration;
+      _remainingDuration = detected.duration;
+      _activeTimerStepNumber = stepNumber;
+      _activeTimerLabel = detected.compactLabel;
+      _isTimerRunning = true;
+      _isTimerFinished = false;
+    });
+    _startPeriodicTicker();
+  }
+
+  void _startPeriodicTicker() {
+    _countdownTimer?.cancel();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final nextSeconds = _remainingDuration.inSeconds - 1;
+      if (nextSeconds <= 0) {
+        timer.cancel();
+        setState(() {
+          _remainingDuration = Duration.zero;
+          _isTimerRunning = false;
+          _isTimerFinished = true;
+        });
+        _onTimerCompleted();
+      } else {
+        setState(() {
+          _remainingDuration = Duration(seconds: nextSeconds);
+        });
+      }
+    });
+  }
+
+  void _onTimerCompleted() {
+    _playTimerFinishedFeedback();
+    if (!mounted) return;
+    final l10n = context.l10n;
+    final stepNum = _activeTimerStepNumber ?? (_currentStep + 1);
+    final label = _activeTimerLabel ?? '';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 5),
+          content: Text(
+            '${l10n.cookingModeTimerDoneTitle} '
+            '${l10n.cookingModeTimerDoneBody(stepNum, label)}',
+          ),
+        ),
+      );
+  }
+
+  void _toggleTimerPause() {
+    if (_activeTimerTotal == null) return;
+    if (_isTimerFinished) {
+      _resetActiveTimer(autoStart: true);
+      return;
+    }
+    if (_isTimerRunning) {
+      _countdownTimer?.cancel();
+      setState(() => _isTimerRunning = false);
+    } else {
+      setState(() => _isTimerRunning = true);
+      _startPeriodicTicker();
+    }
+  }
+
+  void _resetActiveTimer({bool autoStart = false}) {
+    final total = _activeTimerTotal;
+    if (total == null) return;
+    _countdownTimer?.cancel();
+    setState(() {
+      _remainingDuration = total;
+      _isTimerFinished = false;
+      _isTimerRunning = autoStart;
+    });
+    if (autoStart) {
+      _startPeriodicTicker();
+    }
+  }
+
+  void _dismissActiveTimer() {
+    _countdownTimer?.cancel();
+    setState(() {
+      _activeTimerTotal = null;
+      _remainingDuration = Duration.zero;
+      _activeTimerStepNumber = null;
+      _activeTimerLabel = null;
+      _isTimerRunning = false;
+      _isTimerFinished = false;
+    });
   }
 
   void _toggleScreenOn() {
@@ -97,6 +241,24 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
     });
   }
 
+  void _toggleIngredientChecked(int index) {
+    setState(() {
+      if (_checkedIngredients.contains(index)) {
+        _checkedIngredients.remove(index);
+      } else {
+        _checkedIngredients.add(index);
+      }
+    });
+    widget.onCheckedIngredientsChanged?.call(
+      Set<int>.from(_checkedIngredients),
+    );
+  }
+
+  void _clearCheckedIngredients() {
+    setState(() => _checkedIngredients.clear());
+    widget.onCheckedIngredientsChanged?.call(const <int>{});
+  }
+
   void _goToStep(int index) {
     if (index < 0 || index >= widget.recipe.instructions.length) return;
     _pageController.animateToPage(
@@ -114,59 +276,119 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (sheetContext) {
-        return DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.6,
-          maxChildSize: 0.85,
-          builder: (context, scrollController) {
-            return ListView.separated(
-              controller: scrollController,
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-              itemCount: widget.recipe.ingredients.length + 1,
-              separatorBuilder: (context, index) =>
-                  index == 0 ? const SizedBox(height: 12) : const Divider(),
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  final sheetL10n = context.l10n;
-                  final servingsText = widget.targetServings == 1
-                      ? sheetL10n.recipeCardServingsOne
-                      : sheetL10n.recipeCardServingsMany(widget.targetServings);
-                  return Text(
-                    '${sheetL10n.detailIngredientsTitle} ($servingsText)',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  );
-                }
-                final ingredient = widget.recipe.ingredients[index - 1];
-                final qty = widget.converter.formatIngredient(
-                  ingredient,
-                  preferredUnit: widget.activeUnit,
-                  baseServings: widget.recipe.servings,
-                  targetServings: widget.targetServings,
-                );
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          ingredient.name,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final sheetL10n = context.l10n;
+            final totalIngredients = widget.recipe.ingredients.length;
+            final doneIngredients = _checkedIngredients.length;
+            final servingsText = widget.targetServings == 1
+                ? sheetL10n.recipeCardServingsOne
+                : sheetL10n.recipeCardServingsMany(widget.targetServings);
+
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.65,
+              maxChildSize: 0.88,
+              builder: (context, scrollController) {
+                return ListView.separated(
+                  controller: scrollController,
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                  itemCount: totalIngredients + 1,
+                  separatorBuilder: (context, index) =>
+                      index == 0 ? const SizedBox(height: 8) : const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${sheetL10n.detailIngredientsTitle} ($servingsText)',
+                                    style: theme.textTheme.titleLarge?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    sheetL10n.cookingModeIngredientsProgress(
+                                      doneIngredients,
+                                      totalIngredients,
+                                    ),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: colorScheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (doneIngredients > 0)
+                              TextButton(
+                                onPressed: () {
+                                  _clearCheckedIngredients();
+                                  setSheetState(() {});
+                                },
+                                child: Text(sheetL10n.cookingModeIngredientsReset),
+                              ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    final ingredientIndex = index - 1;
+                    final ingredient = widget.recipe.ingredients[ingredientIndex];
+                    final isChecked = _checkedIngredients.contains(
+                      ingredientIndex,
+                    );
+                    final qty = widget.converter.formatIngredient(
+                      ingredient,
+                      preferredUnit: widget.activeUnit,
+                      baseServings: widget.recipe.servings,
+                      targetServings: widget.targetServings,
+                    );
+
+                    return CheckboxListTile(
+                      value: isChecked,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      onChanged: (_) {
+                        _toggleIngredientChecked(ingredientIndex);
+                        setSheetState(() {});
+                      },
+                      title: Text(
+                        ingredient.name,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          decoration: isChecked
+                              ? TextDecoration.lineThrough
+                              : null,
+                          color: isChecked
+                              ? colorScheme.onSurfaceVariant
+                              : colorScheme.onSurface,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Text(
+                      secondary: Text(
                         qty,
                         style: theme.textTheme.titleSmall?.copyWith(
-                          color: colorScheme.primary,
+                          color: isChecked
+                              ? colorScheme.onSurfaceVariant
+                              : colorScheme.primary,
                           fontWeight: FontWeight.w800,
+                          decoration: isChecked
+                              ? TextDecoration.lineThrough
+                              : null,
                         ),
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 );
               },
             );
@@ -223,7 +445,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
             IconButton(
               tooltip: l10n.cookingModeViewIngredients,
               onPressed: _showIngredientsSheet,
-              icon: const Icon(Icons.list_alt_rounded),
+              icon: const Icon(Icons.checklist_rounded),
             ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
@@ -252,37 +474,65 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 4),
               child: Row(
                 children: [
-                  Text(
-                    l10n.cookingModeStepOf(_currentStep + 1, total),
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.cookingModeStepOf(_currentStep + 1, total),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: colorScheme.primary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _keepScreenOn
+                                  ? Icons.visibility_rounded
+                                  : Icons.visibility_off_outlined,
+                              size: 14,
+                              color: _keepScreenOn
+                                  ? colorScheme.secondary
+                                  : colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _keepScreenOn
+                                  ? l10n.cookingModeScreenOnLabel
+                                  : l10n.cookingModeScreenNormalLabel,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: _keepScreenOn
+                                    ? colorScheme.secondary
+                                    : colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  ActionChip(
+                    key: const Key('cook_mode_ingredients_chip'),
+                    avatar: Icon(
+                      Icons.checklist_rounded,
+                      size: 18,
                       color: colorScheme.primary,
                     ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    _keepScreenOn
-                        ? Icons.visibility_rounded
-                        : Icons.visibility_off_outlined,
-                    size: 16,
-                    color: _keepScreenOn
-                        ? colorScheme.secondary
-                        : colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    _keepScreenOn
-                        ? l10n.cookingModeScreenOnLabel
-                        : l10n.cookingModeScreenNormalLabel,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: _keepScreenOn
-                          ? colorScheme.secondary
-                          : colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
+                    label: Text(
+                      l10n.cookingModeIngredientsChip(
+                        _checkedIngredients.length,
+                        widget.recipe.ingredients.length,
+                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
+                    onPressed: _showIngredientsSheet,
                   ),
                 ],
               ),
@@ -309,8 +559,10 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                 itemBuilder: (context, index) {
                   final stepText = steps[index];
                   final stepDone = _completedSteps.contains(index);
+                  final detectedTimers = detectStepTimers(stepText);
+
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
                     child: Card(
                       color: stepDone
                           ? colorScheme.secondaryContainer.withValues(
@@ -358,11 +610,69 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                             Text(
                               stepText,
                               style: theme.textTheme.headlineSmall?.copyWith(
-                                fontSize: 22,
+                                fontSize: 23,
                                 height: 1.5,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
+                            if (detectedTimers.isNotEmpty) ...[
+                              const SizedBox(height: 22),
+                              const Divider(),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.timer_outlined,
+                                    size: 18,
+                                    color: colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    l10n.cookingModeDetectedTimers,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: colorScheme.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: [
+                                  for (final detected in detectedTimers)
+                                    FilledButton.tonalIcon(
+                                      key: Key(
+                                        'cook_mode_timer_btn_${index}_${detected.duration.inSeconds}',
+                                      ),
+                                      onPressed: () => _startDetectedTimer(
+                                        detected: detected,
+                                        stepNumber: index + 1,
+                                      ),
+                                      style: FilledButton.styleFrom(
+                                        minimumSize: const Size(0, 46),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 10,
+                                        ),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.play_arrow_rounded,
+                                        size: 20,
+                                      ),
+                                      label: Text(
+                                        l10n.cookingModeStartTimer(
+                                          detected.compactLabel,
+                                        ),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -371,6 +681,21 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                 },
               ),
             ),
+            if (_activeTimerTotal != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: _ActiveCookTimerCard(
+                  totalDuration: _activeTimerTotal!,
+                  remainingDuration: _remainingDuration,
+                  stepNumber: _activeTimerStepNumber ?? (_currentStep + 1),
+                  timerLabel: _activeTimerLabel ?? '',
+                  isRunning: _isTimerRunning,
+                  isFinished: _isTimerFinished,
+                  onTogglePause: _toggleTimerPause,
+                  onReset: () => _resetActiveTimer(autoStart: false),
+                  onDismiss: _dismissActiveTimer,
+                ),
+              ),
             SafeArea(
               top: false,
               child: Padding(
@@ -383,6 +708,9 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                           ? FilledButton.tonalIcon(
                               onPressed: () =>
                                   _toggleStepCompleted(_currentStep),
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 52),
+                              ),
                               icon: const Icon(Icons.check_circle_rounded),
                               label: Text(l10n.cookingModeStepDone),
                             )
@@ -393,6 +721,9 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                   _goToStep(_currentStep + 1);
                                 }
                               },
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 52),
+                              ),
                               icon: const Icon(
                                 Icons.check_circle_outline_rounded,
                               ),
@@ -411,6 +742,9 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                             onPressed: _currentStep > 0
                                 ? () => _goToStep(_currentStep - 1)
                                 : null,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 50),
+                            ),
                             icon: const Icon(Icons.arrow_back_rounded),
                             label: Text(l10n.cookingModePrevious),
                           ),
@@ -422,6 +756,9 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                                 ? () =>
                                       Navigator.of(context).pop(_completedSteps)
                                 : () => _goToStep(_currentStep + 1),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 50),
+                            ),
                             icon: Icon(
                               isLast
                                   ? Icons.celebration_outlined
@@ -439,6 +776,171 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                   ],
                 ),
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveCookTimerCard extends StatelessWidget {
+  const _ActiveCookTimerCard({
+    required this.totalDuration,
+    required this.remainingDuration,
+    required this.stepNumber,
+    required this.timerLabel,
+    required this.isRunning,
+    required this.isFinished,
+    required this.onTogglePause,
+    required this.onReset,
+    required this.onDismiss,
+  });
+
+  final Duration totalDuration;
+  final Duration remainingDuration;
+  final int stepNumber;
+  final String timerLabel;
+  final bool isRunning;
+  final bool isFinished;
+  final VoidCallback onTogglePause;
+  final VoidCallback onReset;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    final progress = totalDuration.inSeconds <= 0
+        ? 0.0
+        : (remainingDuration.inSeconds / totalDuration.inSeconds).clamp(
+            0.0,
+            1.0,
+          );
+
+    final containerColor = isFinished
+        ? colorScheme.errorContainer
+        : colorScheme.primaryContainer.withValues(alpha: 0.72);
+    final foregroundColor = isFinished
+        ? colorScheme.onErrorContainer
+        : colorScheme.onPrimaryContainer;
+
+    return Card(
+      key: const Key('cook_mode_active_timer_card'),
+      color: containerColor,
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  isFinished
+                      ? Icons.notifications_active_rounded
+                      : Icons.timer_rounded,
+                  color: foregroundColor,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isFinished
+                            ? l10n.cookingModeTimerDoneTitle
+                            : l10n.cookingModeTimerRunningForStep(stepNumber),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: foregroundColor,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (isFinished)
+                        Text(
+                          l10n.cookingModeTimerDoneBody(stepNumber, timerLabel),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: foregroundColor.withValues(alpha: 0.9),
+                          ),
+                        )
+                      else if (!isRunning)
+                        Text(
+                          l10n.cookingModeTimerPaused,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: foregroundColor.withValues(alpha: 0.85),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Text(
+                  formatCountdownClock(remainingDuration),
+                  key: const Key('cook_mode_timer_clock'),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    color: foregroundColor,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: isFinished ? 1.0 : progress,
+                minHeight: 5,
+                backgroundColor: foregroundColor.withValues(alpha: 0.16),
+                color: foregroundColor,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  key: const Key('cook_mode_timer_pause_resume_btn'),
+                  onPressed: onTogglePause,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                  ),
+                  icon: Icon(
+                    isFinished
+                        ? Icons.replay_rounded
+                        : isRunning
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    isFinished
+                        ? l10n.cookingModeTimerReset
+                        : isRunning
+                        ? l10n.cookingModeTimerPause
+                        : l10n.cookingModeTimerResume,
+                  ),
+                ),
+                if (!isFinished)
+                  OutlinedButton.icon(
+                    key: const Key('cook_mode_timer_reset_btn'),
+                    onPressed: onReset,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                    ),
+                    icon: const Icon(Icons.replay_rounded, size: 18),
+                    label: Text(l10n.cookingModeTimerReset),
+                  ),
+                TextButton.icon(
+                  key: const Key('cook_mode_timer_dismiss_btn'),
+                  onPressed: onDismiss,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  label: Text(l10n.cookingModeTimerDismiss),
+                ),
+              ],
             ),
           ],
         ),

@@ -1715,6 +1715,84 @@ abstract class AppLocalizations {
   /// **'Finalizar'**
   String get cookingModeFinish;
 
+  /// No description provided for @cookingModeIngredientsChip.
+  ///
+  /// In es, this message translates to:
+  /// **'Ingredientes ({done}/{total})'**
+  String cookingModeIngredientsChip(int done, int total);
+
+  /// No description provided for @cookingModeIngredientsProgress.
+  ///
+  /// In es, this message translates to:
+  /// **'{done} de {total} listos'**
+  String cookingModeIngredientsProgress(int done, int total);
+
+  /// No description provided for @cookingModeIngredientsReset.
+  ///
+  /// In es, this message translates to:
+  /// **'Desmarcar'**
+  String get cookingModeIngredientsReset;
+
+  /// No description provided for @cookingModeDetectedTimers.
+  ///
+  /// In es, this message translates to:
+  /// **'Temporizadores detectados'**
+  String get cookingModeDetectedTimers;
+
+  /// No description provided for @cookingModeStartTimer.
+  ///
+  /// In es, this message translates to:
+  /// **'Iniciar {duration}'**
+  String cookingModeStartTimer(String duration);
+
+  /// No description provided for @cookingModeTimerRunningForStep.
+  ///
+  /// In es, this message translates to:
+  /// **'Temporizador · Paso {step}'**
+  String cookingModeTimerRunningForStep(int step);
+
+  /// No description provided for @cookingModeTimerPaused.
+  ///
+  /// In es, this message translates to:
+  /// **'En pausa'**
+  String get cookingModeTimerPaused;
+
+  /// No description provided for @cookingModeTimerPause.
+  ///
+  /// In es, this message translates to:
+  /// **'Pausar'**
+  String get cookingModeTimerPause;
+
+  /// No description provided for @cookingModeTimerResume.
+  ///
+  /// In es, this message translates to:
+  /// **'Reanudar'**
+  String get cookingModeTimerResume;
+
+  /// No description provided for @cookingModeTimerReset.
+  ///
+  /// In es, this message translates to:
+  /// **'Reiniciar'**
+  String get cookingModeTimerReset;
+
+  /// No description provided for @cookingModeTimerDismiss.
+  ///
+  /// In es, this message translates to:
+  /// **'Cerrar'**
+  String get cookingModeTimerDismiss;
+
+  /// No description provided for @cookingModeTimerDoneTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¡Tiempo terminado!'**
+  String get cookingModeTimerDoneTitle;
+
+  /// No description provided for @cookingModeTimerDoneBody.
+  ///
+  /// In es, this message translates to:
+  /// **'El temporizador del paso {step} ({duration}) ha finalizado.'**
+  String cookingModeTimerDoneBody(int step, String duration);
+
   /// No description provided for @shoppingListTitle.
   ///
   /// In es, this message translates to:

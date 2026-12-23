@@ -935,6 +935,55 @@ class AppLocalizationsEs extends AppLocalizations {
   String get cookingModeFinish => 'Finalizar';
 
   @override
+  String cookingModeIngredientsChip(int done, int total) {
+    return 'Ingredientes ($done/$total)';
+  }
+
+  @override
+  String cookingModeIngredientsProgress(int done, int total) {
+    return '$done de $total listos';
+  }
+
+  @override
+  String get cookingModeIngredientsReset => 'Desmarcar';
+
+  @override
+  String get cookingModeDetectedTimers => 'Temporizadores detectados';
+
+  @override
+  String cookingModeStartTimer(String duration) {
+    return 'Iniciar $duration';
+  }
+
+  @override
+  String cookingModeTimerRunningForStep(int step) {
+    return 'Temporizador · Paso $step';
+  }
+
+  @override
+  String get cookingModeTimerPaused => 'En pausa';
+
+  @override
+  String get cookingModeTimerPause => 'Pausar';
+
+  @override
+  String get cookingModeTimerResume => 'Reanudar';
+
+  @override
+  String get cookingModeTimerReset => 'Reiniciar';
+
+  @override
+  String get cookingModeTimerDismiss => 'Cerrar';
+
+  @override
+  String get cookingModeTimerDoneTitle => '¡Tiempo terminado!';
+
+  @override
+  String cookingModeTimerDoneBody(int step, String duration) {
+    return 'El temporizador del paso $step ($duration) ha finalizado.';
+  }
+
+  @override
   String get shoppingListTitle => 'Lista de Compras';
 
   @override
