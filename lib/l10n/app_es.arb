@@ -311,6 +311,45 @@
   "settingsGeminiDeletedSnack": "API key de Gemini eliminada de este dispositivo.",
   "settingsGeminiEmptyTestSnack": "Escribe tu API key de Gemini antes de probarla.",
   "settingsSectionAbout": "Acerca de ChefLab",
+  "settingsSectionDataBackup": "Datos y respaldo",
+  "settingsDataBackupTitle": "Respaldo local en JSON",
+  "settingsDataBackupSummary": "{recipes} recetas guardadas · {meals} comidas en plan · {pantry} en despensa",
+  "@settingsDataBackupSummary": {
+    "placeholders": {
+      "recipes": { "type": "int" },
+      "meals": { "type": "int" },
+      "pantry": { "type": "int" }
+    }
+  },
+  "settingsDataBackupHelp": "Exporta o restaura tus recetas guardadas, plan semanal y Mi despensa en formato JSON versionado. Tu API key de Gemini nunca se exporta.",
+  "settingsExportBackupBtn": "Exportar biblioteca (JSON)",
+  "settingsImportBackupBtn": "Importar respaldo (JSON)",
+  "settingsExportBackupSuccessSnack": "Respaldo JSON listo para guardar o compartir.",
+  "settingsExportBackupCopiedSnack": "Respaldo JSON copiado al portapapeles.",
+  "settingsImportDialogTitle": "Restaurar respaldo de ChefLab",
+  "settingsImportDialogSummary": "El archivo contiene {recipes} recetas, {meals} comidas en el plan semanal y {pantry} ingredientes en despensa. ¿Cómo deseas restaurarlo?",
+  "@settingsImportDialogSummary": {
+    "placeholders": {
+      "recipes": { "type": "int" },
+      "meals": { "type": "int" },
+      "pantry": { "type": "int" }
+    }
+  },
+  "settingsImportMergeBtn": "Combinar",
+  "settingsImportReplaceBtn": "Reemplazar",
+  "settingsImportSuccessSnack": "Respaldo restaurado ({recipes} recetas, {meals} comidas, {pantry} en despensa).",
+  "@settingsImportSuccessSnack": {
+    "placeholders": {
+      "recipes": { "type": "int" },
+      "meals": { "type": "int" },
+      "pantry": { "type": "int" }
+    }
+  },
+  "settingsImportErrorInvalidJson": "El archivo seleccionado no es un JSON válido.",
+  "settingsImportErrorWrongApp": "Este archivo no corresponde a un respaldo de ChefLab.",
+  "settingsImportErrorUnsupportedSchema": "Versión de esquema de respaldo no soportada.",
+  "settingsImportErrorEmpty": "El respaldo está vacío y no contiene datos para restaurar.",
+  "settingsImportErrorGeneric": "No se pudo leer el archivo de respaldo.",
   "settingsAboutSubtitle": "Tu asistente de cocina inteligente",
   "settingsOfflineTitle": "Almacenamiento local activo",
   "settingsOfflineSubtitle": "Tus recetas guardadas, Mi Despensa y ajustes se conservan en el dispositivo.",
@@ -344,6 +383,7 @@
   "detailNotFoundBody": "Esta receta ya no está disponible.",
   "detailBack": "Volver",
   "detailShareTooltip": "Compartir receta",
+  "detailShareBtn": "Compartir",
   "detailSaveTooltip": "Guardar en Mis Recetas",
   "detailRemoveTooltip": "Quitar de Mis Recetas",
   "detailTranslateBtn": "Traducir al español",

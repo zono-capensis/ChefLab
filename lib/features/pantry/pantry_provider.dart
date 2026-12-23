@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/models.dart';
+import '../../core/services/export_service.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../core/utils/text_normalizer.dart';
 import '../explore/data/recipe_api_mapper.dart';
@@ -143,6 +144,25 @@ class PantryNotifier extends Notifier<List<String>> {
   void clearAll() {
     if (state.isEmpty) return;
     _persist(const []);
+  }
+
+  /// Restores pantry items from a backup using merge or replace semantics.
+  void restoreFromBackup(
+    Iterable<String> rawItems, {
+    required BackupImportMode mode,
+  }) {
+    if (mode == BackupImportMode.merge) {
+      addAll(rawItems);
+      return;
+    }
+    final normalized = <String>[];
+    for (final raw in rawItems) {
+      final clean = TextNormalizer.normalize(raw);
+      if (clean.isNotEmpty && !normalized.contains(clean)) {
+        normalized.add(clean);
+      }
+    }
+    _persist(normalized);
   }
 
   void _persist(List<String> next) {

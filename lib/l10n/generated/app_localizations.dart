@@ -1145,6 +1145,114 @@ abstract class AppLocalizations {
   /// **'Acerca de ChefLab'**
   String get settingsSectionAbout;
 
+  /// No description provided for @settingsSectionDataBackup.
+  ///
+  /// In es, this message translates to:
+  /// **'Datos y respaldo'**
+  String get settingsSectionDataBackup;
+
+  /// No description provided for @settingsDataBackupTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldo local en JSON'**
+  String get settingsDataBackupTitle;
+
+  /// No description provided for @settingsDataBackupSummary.
+  ///
+  /// In es, this message translates to:
+  /// **'{recipes} recetas guardadas · {meals} comidas en plan · {pantry} en despensa'**
+  String settingsDataBackupSummary(int recipes, int meals, int pantry);
+
+  /// No description provided for @settingsDataBackupHelp.
+  ///
+  /// In es, this message translates to:
+  /// **'Exporta o restaura tus recetas guardadas, plan semanal y Mi despensa en formato JSON versionado. Tu API key de Gemini nunca se exporta.'**
+  String get settingsDataBackupHelp;
+
+  /// No description provided for @settingsExportBackupBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Exportar biblioteca (JSON)'**
+  String get settingsExportBackupBtn;
+
+  /// No description provided for @settingsImportBackupBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Importar respaldo (JSON)'**
+  String get settingsImportBackupBtn;
+
+  /// No description provided for @settingsExportBackupSuccessSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldo JSON listo para guardar o compartir.'**
+  String get settingsExportBackupSuccessSnack;
+
+  /// No description provided for @settingsExportBackupCopiedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldo JSON copiado al portapapeles.'**
+  String get settingsExportBackupCopiedSnack;
+
+  /// No description provided for @settingsImportDialogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Restaurar respaldo de ChefLab'**
+  String get settingsImportDialogTitle;
+
+  /// No description provided for @settingsImportDialogSummary.
+  ///
+  /// In es, this message translates to:
+  /// **'El archivo contiene {recipes} recetas, {meals} comidas en el plan semanal y {pantry} ingredientes en despensa. ¿Cómo deseas restaurarlo?'**
+  String settingsImportDialogSummary(int recipes, int meals, int pantry);
+
+  /// No description provided for @settingsImportMergeBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Combinar'**
+  String get settingsImportMergeBtn;
+
+  /// No description provided for @settingsImportReplaceBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Reemplazar'**
+  String get settingsImportReplaceBtn;
+
+  /// No description provided for @settingsImportSuccessSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Respaldo restaurado ({recipes} recetas, {meals} comidas, {pantry} en despensa).'**
+  String settingsImportSuccessSnack(int recipes, int meals, int pantry);
+
+  /// No description provided for @settingsImportErrorInvalidJson.
+  ///
+  /// In es, this message translates to:
+  /// **'El archivo seleccionado no es un JSON válido.'**
+  String get settingsImportErrorInvalidJson;
+
+  /// No description provided for @settingsImportErrorWrongApp.
+  ///
+  /// In es, this message translates to:
+  /// **'Este archivo no corresponde a un respaldo de ChefLab.'**
+  String get settingsImportErrorWrongApp;
+
+  /// No description provided for @settingsImportErrorUnsupportedSchema.
+  ///
+  /// In es, this message translates to:
+  /// **'Versión de esquema de respaldo no soportada.'**
+  String get settingsImportErrorUnsupportedSchema;
+
+  /// No description provided for @settingsImportErrorEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'El respaldo está vacío y no contiene datos para restaurar.'**
+  String get settingsImportErrorEmpty;
+
+  /// No description provided for @settingsImportErrorGeneric.
+  ///
+  /// In es, this message translates to:
+  /// **'No se pudo leer el archivo de respaldo.'**
+  String get settingsImportErrorGeneric;
+
   /// No description provided for @settingsAboutSubtitle.
   ///
   /// In es, this message translates to:
@@ -1330,6 +1438,12 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Compartir receta'**
   String get detailShareTooltip;
+
+  /// No description provided for @detailShareBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Compartir'**
+  String get detailShareBtn;
 
   /// No description provided for @detailSaveTooltip.
   ///

@@ -607,6 +607,73 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSectionAbout => 'About ChefLab';
 
   @override
+  String get settingsSectionDataBackup => 'Data & Backup';
+
+  @override
+  String get settingsDataBackupTitle => 'Local JSON backup';
+
+  @override
+  String settingsDataBackupSummary(int recipes, int meals, int pantry) {
+    return '$recipes saved recipes · $meals planned meals · $pantry in pantry';
+  }
+
+  @override
+  String get settingsDataBackupHelp =>
+      'Export or restore your saved recipes, weekly meal plan, and My Pantry as a versioned JSON file. Your Gemini API key is never exported.';
+
+  @override
+  String get settingsExportBackupBtn => 'Export library (JSON)';
+
+  @override
+  String get settingsImportBackupBtn => 'Import backup (JSON)';
+
+  @override
+  String get settingsExportBackupSuccessSnack =>
+      'JSON backup ready to save or share.';
+
+  @override
+  String get settingsExportBackupCopiedSnack =>
+      'JSON backup copied to clipboard.';
+
+  @override
+  String get settingsImportDialogTitle => 'Restore ChefLab backup';
+
+  @override
+  String settingsImportDialogSummary(int recipes, int meals, int pantry) {
+    return 'This file contains $recipes recipes, $meals planned meals, and $pantry pantry items. How would you like to restore it?';
+  }
+
+  @override
+  String get settingsImportMergeBtn => 'Merge';
+
+  @override
+  String get settingsImportReplaceBtn => 'Replace';
+
+  @override
+  String settingsImportSuccessSnack(int recipes, int meals, int pantry) {
+    return 'Backup restored ($recipes recipes, $meals meals, $pantry pantry items).';
+  }
+
+  @override
+  String get settingsImportErrorInvalidJson =>
+      'The selected file is not valid JSON.';
+
+  @override
+  String get settingsImportErrorWrongApp =>
+      'This file is not a ChefLab backup.';
+
+  @override
+  String get settingsImportErrorUnsupportedSchema =>
+      'Unsupported backup schema version.';
+
+  @override
+  String get settingsImportErrorEmpty =>
+      'This backup is empty and has nothing to restore.';
+
+  @override
+  String get settingsImportErrorGeneric => 'Could not read the backup file.';
+
+  @override
   String get settingsAboutSubtitle => 'Your smart cooking assistant';
 
   @override
@@ -711,6 +778,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get detailShareTooltip => 'Share recipe';
+
+  @override
+  String get detailShareBtn => 'Share';
 
   @override
   String get detailSaveTooltip => 'Save to My Recipes';

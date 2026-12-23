@@ -424,11 +424,13 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     required MeasurementUnit activeUnit,
   }) async {
     final converter = ref.read(unitConverterProvider);
-    final shareText = formatRecipeForSharing(
+    final lang = ref.read(settingsProvider).effectiveLanguageCode;
+    final shareText = formatRecipeAsMarkdown(
       recipe: recipe,
       servings: activeServings,
       scaleMultiplier: scaleMultiplier,
       unit: activeUnit,
+      lang: lang,
       converter: converter,
     );
 
@@ -1070,6 +1072,20 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                           size: 18,
                         ),
                         label: Text(l10n.detailAddToMealPlanBtn),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('detail_share_markdown_btn'),
+                        onPressed: () => _shareRecipe(
+                          recipe: recipe,
+                          activeServings: activeServings,
+                          scaleMultiplier: _scaleMultiplier,
+                          activeUnit: activeUnit,
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                        ),
+                        icon: const Icon(Icons.share_outlined, size: 18),
+                        label: Text(l10n.detailShareBtn),
                       ),
                     ],
                   ),

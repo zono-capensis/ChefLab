@@ -612,6 +612,74 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsSectionAbout => 'Acerca de ChefLab';
 
   @override
+  String get settingsSectionDataBackup => 'Datos y respaldo';
+
+  @override
+  String get settingsDataBackupTitle => 'Respaldo local en JSON';
+
+  @override
+  String settingsDataBackupSummary(int recipes, int meals, int pantry) {
+    return '$recipes recetas guardadas · $meals comidas en plan · $pantry en despensa';
+  }
+
+  @override
+  String get settingsDataBackupHelp =>
+      'Exporta o restaura tus recetas guardadas, plan semanal y Mi despensa en formato JSON versionado. Tu API key de Gemini nunca se exporta.';
+
+  @override
+  String get settingsExportBackupBtn => 'Exportar biblioteca (JSON)';
+
+  @override
+  String get settingsImportBackupBtn => 'Importar respaldo (JSON)';
+
+  @override
+  String get settingsExportBackupSuccessSnack =>
+      'Respaldo JSON listo para guardar o compartir.';
+
+  @override
+  String get settingsExportBackupCopiedSnack =>
+      'Respaldo JSON copiado al portapapeles.';
+
+  @override
+  String get settingsImportDialogTitle => 'Restaurar respaldo de ChefLab';
+
+  @override
+  String settingsImportDialogSummary(int recipes, int meals, int pantry) {
+    return 'El archivo contiene $recipes recetas, $meals comidas en el plan semanal y $pantry ingredientes en despensa. ¿Cómo deseas restaurarlo?';
+  }
+
+  @override
+  String get settingsImportMergeBtn => 'Combinar';
+
+  @override
+  String get settingsImportReplaceBtn => 'Reemplazar';
+
+  @override
+  String settingsImportSuccessSnack(int recipes, int meals, int pantry) {
+    return 'Respaldo restaurado ($recipes recetas, $meals comidas, $pantry en despensa).';
+  }
+
+  @override
+  String get settingsImportErrorInvalidJson =>
+      'El archivo seleccionado no es un JSON válido.';
+
+  @override
+  String get settingsImportErrorWrongApp =>
+      'Este archivo no corresponde a un respaldo de ChefLab.';
+
+  @override
+  String get settingsImportErrorUnsupportedSchema =>
+      'Versión de esquema de respaldo no soportada.';
+
+  @override
+  String get settingsImportErrorEmpty =>
+      'El respaldo está vacío y no contiene datos para restaurar.';
+
+  @override
+  String get settingsImportErrorGeneric =>
+      'No se pudo leer el archivo de respaldo.';
+
+  @override
   String get settingsAboutSubtitle => 'Tu asistente de cocina inteligente';
 
   @override
@@ -716,6 +784,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get detailShareTooltip => 'Compartir receta';
+
+  @override
+  String get detailShareBtn => 'Compartir';
 
   @override
   String get detailSaveTooltip => 'Guardar en Mis Recetas';

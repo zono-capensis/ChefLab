@@ -6,8 +6,12 @@ import '../../core/constants/api_config.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/measurement_unit.dart';
 import '../../core/providers/gemini_key_provider.dart';
+import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/services/export_service.dart';
 import '../importer/importer_providers.dart';
+import '../meal_planner/meal_planner_provider.dart';
+import '../pantry/pantry_provider.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -23,6 +27,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final TextEditingController _geminiKeyController;
   bool _testingConnection = false;
   bool _testingGeminiKey = false;
+  bool _exportingBackup = false;
+  bool _importingBackup = false;
   bool _obscureGeminiKey = true;
   bool _hasEditedGeminiKey = false;
 
@@ -198,6 +204,174 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
   }
 
+  Future<void> _exportBackupJson() async {
+    if (_exportingBackup) return;
+    final l10n = context.l10n;
+    setState(() => _exportingBackup = true);
+
+    try {
+      final exportService = ref.read(exportServiceProvider);
+      final savedRecipes = ref.read(savedRecipesProvider);
+      final savedIds = ref.read(savedRecipeIdsProvider);
+      final planner = ref.read(mealPlannerProvider);
+      final pantryItems = ref.read(pantryProvider);
+
+      final backup = exportService.createBackup(
+        savedRecipes: savedRecipes,
+        savedRecipeIds: savedIds,
+        mealPlanEntries: planner.entries,
+        savedWeeklyPlans: planner.savedPlans,
+        pantryItems: pantryItems,
+      );
+
+      final sharedViaSheet = await exportService.shareBackupJson(backup);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 3),
+            content: Text(
+              sharedViaSheet
+                  ? l10n.settingsExportBackupSuccessSnack
+                  : l10n.settingsExportBackupCopiedSnack,
+            ),
+          ),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(l10n.settingsImportErrorGeneric)),
+        );
+    } finally {
+      if (mounted) {
+        setState(() => _exportingBackup = false);
+      }
+    }
+  }
+
+  Future<void> _importBackupJson() async {
+    if (_importingBackup) return;
+    final l10n = context.l10n;
+    setState(() => _importingBackup = true);
+
+    String? rawJson;
+    try {
+      rawJson = await ref.read(exportServiceProvider).pickBackupJsonFile();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _importingBackup = false);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(l10n.settingsImportErrorGeneric)),
+          );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() => _importingBackup = false);
+    if (rawJson == null || rawJson.trim().isEmpty) return;
+
+    final ChefLabBackupData parsed;
+    try {
+      parsed = ref.read(exportServiceProvider).parseBackup(rawJson);
+    } on BackupValidationException catch (error) {
+      final errorMessage = switch (error.kind) {
+        BackupValidationErrorKind.invalidJson =>
+          l10n.settingsImportErrorInvalidJson,
+        BackupValidationErrorKind.wrongApp => l10n.settingsImportErrorWrongApp,
+        BackupValidationErrorKind.unsupportedSchema =>
+          l10n.settingsImportErrorUnsupportedSchema,
+        BackupValidationErrorKind.emptyBackup =>
+          l10n.settingsImportErrorEmpty,
+      };
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(errorMessage)));
+      return;
+    } catch (_) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(l10n.settingsImportErrorGeneric)));
+      return;
+    }
+
+    final mode = await showDialog<BackupImportMode>(
+      context: context,
+      builder: (dialogContext) {
+        final dialogL10n = dialogContext.l10n;
+        return AlertDialog(
+          key: const Key('settings_import_confirm_dialog'),
+          icon: const Icon(Icons.restore_rounded),
+          title: Text(dialogL10n.settingsImportDialogTitle),
+          content: Text(
+            dialogL10n.settingsImportDialogSummary(
+              parsed.savedRecipes.length,
+              parsed.mealPlanEntries.length,
+              parsed.pantryItems.length,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(dialogL10n.commonCancel),
+            ),
+            OutlinedButton(
+              key: const Key('settings_import_replace_btn'),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(BackupImportMode.replace),
+              child: Text(dialogL10n.settingsImportReplaceBtn),
+            ),
+            FilledButton(
+              key: const Key('settings_import_merge_btn'),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(BackupImportMode.merge),
+              child: Text(dialogL10n.settingsImportMergeBtn),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (mode == null || !mounted) return;
+
+    ref
+        .read(recipesProvider.notifier)
+        .restoreFromBackup(parsed.savedRecipes, mode: mode);
+    ref
+        .read(savedRecipeIdsProvider.notifier)
+        .restoreFromBackup(parsed.savedRecipeIds, mode: mode);
+    ref
+        .read(mealPlannerProvider.notifier)
+        .restoreFromBackup(
+          entries: parsed.mealPlanEntries,
+          savedPlans: parsed.savedWeeklyPlans,
+          mode: mode,
+        );
+    ref
+        .read(pantryProvider.notifier)
+        .restoreFromBackup(parsed.pantryItems, mode: mode);
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 3),
+          content: Text(
+            l10n.settingsImportSuccessSnack(
+              parsed.savedRecipes.length,
+              parsed.mealPlanEntries.length,
+              parsed.pantryItems.length,
+            ),
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -205,6 +379,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final colorScheme = theme.colorScheme;
     final settings = ref.watch(settingsProvider);
     final geminiKeyState = ref.watch(geminiApiKeyProvider);
+    final savedRecipesCount = ref.watch(
+      savedRecipesProvider.select((list) => list.length),
+    );
+    final mealPlanCount = ref.watch(mealPlanCountProvider);
+    final pantryCount = ref.watch(pantryProvider.select((list) => list.length));
 
     ref.listen<GeminiApiKeyState>(geminiApiKeyProvider, (previous, next) {
       if (!_hasEditedGeminiKey &&
@@ -667,6 +846,103 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 20),
+          _SectionHeader(title: l10n.settingsSectionDataBackup),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.backup_outlined,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.settingsDataBackupTitle,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              l10n.settingsDataBackupSummary(
+                                savedRecipesCount,
+                                mealPlanCount,
+                                pantryCount,
+                              ),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    l10n.settingsDataBackupHelp,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        key: const Key('settings_export_backup_btn'),
+                        onPressed: _exportingBackup ? null : _exportBackupJson,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                        ),
+                        icon: _exportingBackup
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.file_upload_outlined, size: 18),
+                        label: Text(l10n.settingsExportBackupBtn),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('settings_import_backup_btn'),
+                        onPressed: _importingBackup ? null : _importBackupJson,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                        ),
+                        icon: _importingBackup
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.file_download_outlined,
+                                size: 18,
+                              ),
+                        label: Text(l10n.settingsImportBackupBtn),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
           _SectionHeader(title: l10n.settingsSectionAbout),
           Card(
             child: Column(
@@ -679,7 +955,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: Text(l10n.appTitle),
                   subtitle: Text(l10n.settingsAboutSubtitle),
                   trailing: Text(
-                    'v1.5.0',
+                    'v1.6.0',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

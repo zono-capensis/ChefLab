@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/services/export_service.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../core/utils/shopping_list_consolidator.dart';
 import '../pantry/pantry_provider.dart';
@@ -164,6 +165,39 @@ class MealPlannerNotifier extends Notifier<MealPlannerState> {
       savedPlans: List<SavedWeeklyPlan>.unmodifiable(nextPlans),
     );
     ref.read(localStorageServiceProvider).saveSavedMealPlans(nextPlans);
+  }
+
+  /// Restores meal plan entries and saved weekly templates from a backup.
+  void restoreFromBackup({
+    required List<MealPlanEntry> entries,
+    required List<SavedWeeklyPlan> savedPlans,
+    required BackupImportMode mode,
+  }) {
+    final List<MealPlanEntry> nextEntries;
+    final List<SavedWeeklyPlan> nextPlans;
+
+    if (mode == BackupImportMode.replace) {
+      nextEntries = List<MealPlanEntry>.unmodifiable(entries);
+      nextPlans = List<SavedWeeklyPlan>.unmodifiable(savedPlans);
+    } else {
+      final existingEntryIds = state.entries.map((e) => e.id).toSet();
+      final mergedEntries = [
+        ...state.entries,
+        ...entries.where((e) => !existingEntryIds.contains(e.id)),
+      ];
+      final existingPlanIds = state.savedPlans.map((p) => p.id).toSet();
+      final mergedPlans = [
+        ...state.savedPlans,
+        ...savedPlans.where((p) => !existingPlanIds.contains(p.id)),
+      ];
+      nextEntries = List<MealPlanEntry>.unmodifiable(mergedEntries);
+      nextPlans = List<SavedWeeklyPlan>.unmodifiable(mergedPlans);
+    }
+
+    state = state.copyWith(entries: nextEntries, savedPlans: nextPlans);
+    final storage = ref.read(localStorageServiceProvider);
+    storage.saveMealPlanEntries(nextEntries);
+    storage.saveSavedMealPlans(nextPlans);
   }
 
   /// Resolves and consolidates all ingredients for entries matching [selectedDays]

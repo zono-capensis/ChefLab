@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/mock_recipes.dart';
 import '../models/models.dart';
+import '../services/export_service.dart';
 import '../services/local_storage_service.dart';
 import '../services/unit_converter_service.dart';
 
@@ -58,6 +59,47 @@ class RecipesNotifier extends Notifier<List<Recipe>> {
         .toList();
     ref.read(localStorageServiceProvider).saveCustomRecipes(customOnly);
   }
+
+  /// Restores recipes from a backup using [BackupImportMode.merge] (deduplicating by ID)
+  /// or [BackupImportMode.replace] (replacing custom recipes while keeping built-in catalog).
+  void restoreFromBackup(
+    List<Recipe> incoming, {
+    required BackupImportMode mode,
+  }) {
+    final incomingById = <String, Recipe>{
+      for (final r in incoming)
+        if (r.id.isNotEmpty) r.id: r,
+    };
+
+    if (mode == BackupImportMode.replace) {
+      final customOnly = incomingById.values
+          .where((r) => !_builtInIds.contains(r.id))
+          .toList();
+      final builtInRemaining = mockRecipes
+          .where((r) => !incomingById.containsKey(r.id))
+          .toList();
+      state = List<Recipe>.unmodifiable([
+        ...incomingById.values,
+        ...builtInRemaining,
+      ]);
+      ref.read(localStorageServiceProvider).saveCustomRecipes(customOnly);
+      return;
+    }
+
+    // Merge mode: preserve existing items and prepend any missing recipes by ID.
+    final existingIds = state.map((r) => r.id).toSet();
+    final newOnes = incomingById.values
+        .where((r) => !existingIds.contains(r.id))
+        .toList();
+    if (newOnes.isEmpty) return;
+
+    final merged = [...newOnes, ...state];
+    state = List<Recipe>.unmodifiable(merged);
+    final customOnly = merged
+        .where((item) => !_builtInIds.contains(item.id))
+        .toList();
+    ref.read(localStorageServiceProvider).saveCustomRecipes(customOnly);
+  }
 }
 
 final recipesProvider = NotifierProvider<RecipesNotifier, List<Recipe>>(
@@ -105,6 +147,21 @@ class SavedRecipeIdsNotifier extends Notifier<Set<String>> {
   void save(String recipeId) {
     if (state.contains(recipeId)) return;
     final next = {...state, recipeId};
+    state = next;
+    ref.read(localStorageServiceProvider).saveSavedRecipeIds(next);
+  }
+
+  void restoreFromBackup(
+    Iterable<String> incomingIds, {
+    required BackupImportMode mode,
+  }) {
+    final cleaned = incomingIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final next = mode == BackupImportMode.replace
+        ? cleaned
+        : {...state, ...cleaned};
     state = next;
     ref.read(localStorageServiceProvider).saveSavedRecipeIds(next);
   }
