@@ -1051,6 +1051,43 @@ class AppLocalizationsEs extends AppLocalizations {
   String get importerTasteUnit => 'al gusto';
 
   @override
+  String get importerScanTitle => 'Escanear foto o captura';
+
+  @override
+  String get importerScanSubtitle =>
+      'Extrae recetas de libros, notas o capturas directamente con tu clave de Gemini Vision (sin subir la imagen a Render).';
+
+  @override
+  String get importerScanCameraBtn => 'Cámara';
+
+  @override
+  String get importerScanGalleryBtn => 'Galería';
+
+  @override
+  String get importerOcrAnalyzingTitle =>
+      'Analizando imagen con Gemini Vision...';
+
+  @override
+  String get importerOcrAnalyzingSubtitle =>
+      'Leyendo ingredientes, cantidades, pasos y estimación nutricional directamente desde tu dispositivo.';
+
+  @override
+  String get importerOcrPickError =>
+      'No pudimos abrir la cámara o galería. Verifica los permisos e inténtalo de nuevo.';
+
+  @override
+  String get importerOcrNoRecipe =>
+      'No detectamos una receta clara en esta imagen. Prueba con una foto más nítida.';
+
+  @override
+  String get importerOcrMalformed =>
+      'La respuesta de Gemini llegó incompleta o con formato inválido. Inténtalo de nuevo.';
+
+  @override
+  String get importerOcrNetworkError =>
+      'No pudimos conectar con Gemini Vision. Verifica tu conexión a internet e inténtalo de nuevo.';
+
+  @override
   String get detailSaveShort => 'Guardar';
 
   @override

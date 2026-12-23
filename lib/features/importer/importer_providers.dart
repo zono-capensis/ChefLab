@@ -7,6 +7,8 @@ import '../../core/models/models.dart';
 import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import 'data/gemini_vision_service.dart';
+import 'data/recipe_image_picker.dart';
 import 'data/recipe_import_service.dart';
 
 /// Provider for the FastAPI recipe extractor client (easily overridable in tests).
@@ -16,7 +18,19 @@ final recipeImportServiceProvider = Provider<RecipeImportService>(
   ),
 );
 
+/// Provider for direct client-side Gemini Vision OCR (100% BYOK, bypasses Render).
+final geminiVisionServiceProvider = Provider<GeminiVisionService>(
+  (ref) => GeminiVisionService(),
+);
+
+/// Provider for Camera / Gallery image picking (overridable in widget tests).
+final recipeImagePickerProvider = Provider<RecipeImagePicker>(
+  (ref) => DeviceRecipeImagePicker(),
+);
+
 enum ImportStatus { idle, loading, review, error }
+
+enum ImportSourceMode { videoLink, imageOcr }
 
 enum ImportProgressStep {
   analyzingLink,
@@ -35,9 +49,11 @@ class ImporterState {
   const ImporterState({
     this.url = '',
     this.status = ImportStatus.idle,
+    this.sourceMode = ImportSourceMode.videoLink,
     this.progressStep = ImportProgressStep.analyzingLink,
     this.detectedPlatform,
     this.draftRecipe,
+    this.lastPickedImage,
     this.errorMessage,
     this.errorKind,
     this.isConnectionError = false,
@@ -49,9 +65,11 @@ class ImporterState {
 
   final String url;
   final ImportStatus status;
+  final ImportSourceMode sourceMode;
   final ImportProgressStep progressStep;
   final SourcePlatform? detectedPlatform;
   final Recipe? draftRecipe;
+  final PickedRecipeImage? lastPickedImage;
   final String? errorMessage;
   final RecipeImportErrorKind? errorKind;
   final bool isConnectionError;
@@ -63,11 +81,14 @@ class ImporterState {
   ImporterState copyWith({
     String? url,
     ImportStatus? status,
+    ImportSourceMode? sourceMode,
     ImportProgressStep? progressStep,
     SourcePlatform? detectedPlatform,
     bool clearPlatform = false,
     Recipe? draftRecipe,
     bool clearDraft = false,
+    PickedRecipeImage? lastPickedImage,
+    bool clearPickedImage = false,
     String? errorMessage,
     RecipeImportErrorKind? errorKind,
     bool clearError = false,
@@ -80,11 +101,15 @@ class ImporterState {
     return ImporterState(
       url: url ?? this.url,
       status: status ?? this.status,
+      sourceMode: sourceMode ?? this.sourceMode,
       progressStep: progressStep ?? this.progressStep,
       detectedPlatform: clearPlatform
           ? null
           : (detectedPlatform ?? this.detectedPlatform),
       draftRecipe: clearDraft ? null : (draftRecipe ?? this.draftRecipe),
+      lastPickedImage: clearPickedImage
+          ? null
+          : (lastPickedImage ?? this.lastPickedImage),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       errorKind: clearError ? null : (errorKind ?? this.errorKind),
       isConnectionError: isConnectionError ?? this.isConnectionError,
@@ -196,6 +221,7 @@ class ImporterNotifier extends Notifier<ImporterState> {
 
     state = state.copyWith(
       status: ImportStatus.loading,
+      sourceMode: ImportSourceMode.videoLink,
       progressStep: ImportProgressStep.analyzingLink,
       detectedPlatform: platform,
       clearError: true,
@@ -277,6 +303,101 @@ class ImporterNotifier extends Notifier<ImporterState> {
         isSlowBackendWait: false,
       );
     }
+  }
+
+  /// Extracts a recipe directly from a picked photo or screenshot via client-side
+  /// Gemini Vision REST API (100% BYOK, never sent through Render).
+  Future<void> importFromImage(PickedRecipeImage image) async {
+    final userApiKey = await ref
+        .read(geminiApiKeyProvider.notifier)
+        .ensureLoaded();
+    if (_disposed) return;
+    if (userApiKey == null || userApiKey.isEmpty) {
+      state = state.copyWith(
+        status: ImportStatus.error,
+        sourceMode: ImportSourceMode.imageOcr,
+        lastPickedImage: image,
+        errorMessage: RecipeImportService.missingApiKeyMessage,
+        errorKind: RecipeImportErrorKind.missingApiKey,
+        isConnectionError: false,
+        isAuthError: true,
+        isSlowBackendWait: false,
+      );
+      return;
+    }
+
+    _cancelProgressTimers();
+    final requestId = ++_activeRequestId;
+
+    state = state.copyWith(
+      status: ImportStatus.loading,
+      sourceMode: ImportSourceMode.imageOcr,
+      lastPickedImage: image,
+      clearError: true,
+      clearDraft: true,
+      isConnectionError: false,
+      isAuthError: false,
+      isSlowBackendWait: false,
+      savedNotice: false,
+    );
+
+    final lang = ref.read(settingsProvider).effectiveLanguageCode;
+    final visionService = ref.read(geminiVisionServiceProvider);
+
+    try {
+      final extracted = await visionService.extractRecipeFromImage(
+        apiKey: userApiKey,
+        imageBytes: image.bytes,
+        mimeType: image.mimeType,
+        lang: lang,
+      );
+
+      if (_disposed || requestId != _activeRequestId) return;
+      ref.read(remoteRecipesCacheProvider.notifier).putAll([extracted]);
+
+      state = state.copyWith(
+        status: ImportStatus.review,
+        sourceMode: ImportSourceMode.imageOcr,
+        draftRecipe: extracted,
+        clearError: true,
+        isConnectionError: false,
+        isAuthError: false,
+        isSlowBackendWait: false,
+      );
+    } on RecipeImportException catch (error) {
+      if (_disposed || requestId != _activeRequestId) return;
+      state = state.copyWith(
+        status: ImportStatus.error,
+        sourceMode: ImportSourceMode.imageOcr,
+        errorMessage: error.message,
+        errorKind: error.kind,
+        isConnectionError: error.isConnectionError,
+        isAuthError: error.isAuthError,
+        isSlowBackendWait: false,
+      );
+    } catch (_) {
+      if (_disposed || requestId != _activeRequestId) return;
+      state = state.copyWith(
+        status: ImportStatus.error,
+        sourceMode: ImportSourceMode.imageOcr,
+        errorMessage:
+            'La respuesta de Gemini llegó incompleta o con formato inválido. Inténtalo de nuevo.',
+        errorKind: RecipeImportErrorKind.malformedResponse,
+        isConnectionError: false,
+        isAuthError: false,
+        isSlowBackendWait: false,
+      );
+    }
+  }
+
+  /// Retries whichever import flow failed last (video link or photo OCR).
+  Future<void> retryLastImport() async {
+    if (state.sourceMode == ImportSourceMode.imageOcr &&
+        state.lastPickedImage != null) {
+      await importFromImage(state.lastPickedImage!);
+      return;
+    }
+    await importRecipe();
   }
 
   /// Updates the editable draft recipe (title, servings, ingredients).

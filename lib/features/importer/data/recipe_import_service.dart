@@ -9,6 +9,8 @@ enum RecipeImportErrorKind {
   missingApiKey,
   invalidApiKey,
   serviceUnavailable,
+  ocrNetworkError,
+  malformedResponse,
   unsupportedUrl,
   noRecipeFound,
   rateLimited,

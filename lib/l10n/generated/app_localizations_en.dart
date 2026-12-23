@@ -1043,6 +1043,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importerTasteUnit => 'to taste';
 
   @override
+  String get importerScanTitle => 'Scan photo or screenshot';
+
+  @override
+  String get importerScanSubtitle =>
+      'Extract recipes from cookbooks, notes, or screenshots directly with your Gemini Vision key (never uploaded to Render).';
+
+  @override
+  String get importerScanCameraBtn => 'Camera';
+
+  @override
+  String get importerScanGalleryBtn => 'Gallery';
+
+  @override
+  String get importerOcrAnalyzingTitle =>
+      'Analyzing image with Gemini Vision...';
+
+  @override
+  String get importerOcrAnalyzingSubtitle =>
+      'Reading ingredients, quantities, steps, and estimated nutrition directly from your device.';
+
+  @override
+  String get importerOcrPickError =>
+      'Could not open camera or gallery. Check permissions and try again.';
+
+  @override
+  String get importerOcrNoRecipe =>
+      'We couldn\'t detect a clear recipe in this image. Try a sharper photo.';
+
+  @override
+  String get importerOcrMalformed =>
+      'Gemini returned an incomplete or malformed response. Please try again.';
+
+  @override
+  String get importerOcrNetworkError =>
+      'Could not reach Gemini Vision. Check your internet connection and try again.';
+
+  @override
   String get detailSaveShort => 'Save';
 
   @override

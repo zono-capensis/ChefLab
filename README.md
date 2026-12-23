@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v1.3.0-C85A28?style=flat-square" alt="Release v1.3.0" />
+  <img src="https://img.shields.io/badge/Release-v1.4.0-C85A28?style=flat-square" alt="Release v1.4.0" />
 </p>
 
 <p align="center">
@@ -38,6 +38,10 @@ ChefLab is part of the **Lab** personal health ecosystem alongside **FormLab** (
 
 ## Key Features
 
+- **Photo / Screenshot Recipe OCR (`v1.4.0` — Client-Side Gemini Vision via BYOK)**
+  - Capture a cookbook page, handwritten note, or recipe screenshot using **Camera** or **Gallery** (`image_picker`) right from the **Import** tab.
+  - **100% client-side BYOK:** Images are base64-encoded (`inline_data`) and sent directly from the Flutter app to the **Gemini Vision REST API** using your personal Google AI Studio key—**never uploaded through Render**, saving server RAM, latency, and bandwidth.
+  - Respects the app's active language (`es` or `en`) and opens directly into the editable recipe preview so you can tweak ingredients, servings, and nutrition before saving locally.
 - **Dynamic Portion Scaling & Unit Conversion (`v1.3.0`)**
   - Compact multiplier chips (**`0.5x`**, **`1x`**, **`2x`**, **`3x`**) alongside custom **`-` / `+`** serving controls recalculate ingredient quantities in real time with readable fraction formatting (`1/4`, `1/2`, `3/4`, `1 1/2`).
   - Instant **Cups ↔ Metric (`g`, `ml`, `°C`) ↔ Imperial (`oz`/`lb`, `cups`/`fl oz`, `°F`)** toggle in recipe detail (plus default preference in **Settings**), including automatic oven/cooking temperature conversion inside preparation steps (e.g. `180°C` ↔ `350°F`).

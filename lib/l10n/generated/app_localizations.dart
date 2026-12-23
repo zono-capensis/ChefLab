@@ -1913,6 +1913,66 @@ abstract class AppLocalizations {
   /// **'al gusto'**
   String get importerTasteUnit;
 
+  /// No description provided for @importerScanTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Escanear foto o captura'**
+  String get importerScanTitle;
+
+  /// No description provided for @importerScanSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Extrae recetas de libros, notas o capturas directamente con tu clave de Gemini Vision (sin subir la imagen a Render).'**
+  String get importerScanSubtitle;
+
+  /// No description provided for @importerScanCameraBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Cámara'**
+  String get importerScanCameraBtn;
+
+  /// No description provided for @importerScanGalleryBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Galería'**
+  String get importerScanGalleryBtn;
+
+  /// No description provided for @importerOcrAnalyzingTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Analizando imagen con Gemini Vision...'**
+  String get importerOcrAnalyzingTitle;
+
+  /// No description provided for @importerOcrAnalyzingSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Leyendo ingredientes, cantidades, pasos y estimación nutricional directamente desde tu dispositivo.'**
+  String get importerOcrAnalyzingSubtitle;
+
+  /// No description provided for @importerOcrPickError.
+  ///
+  /// In es, this message translates to:
+  /// **'No pudimos abrir la cámara o galería. Verifica los permisos e inténtalo de nuevo.'**
+  String get importerOcrPickError;
+
+  /// No description provided for @importerOcrNoRecipe.
+  ///
+  /// In es, this message translates to:
+  /// **'No detectamos una receta clara en esta imagen. Prueba con una foto más nítida.'**
+  String get importerOcrNoRecipe;
+
+  /// No description provided for @importerOcrMalformed.
+  ///
+  /// In es, this message translates to:
+  /// **'La respuesta de Gemini llegó incompleta o con formato inválido. Inténtalo de nuevo.'**
+  String get importerOcrMalformed;
+
+  /// No description provided for @importerOcrNetworkError.
+  ///
+  /// In es, this message translates to:
+  /// **'No pudimos conectar con Gemini Vision. Verifica tu conexión a internet e inténtalo de nuevo.'**
+  String get importerOcrNetworkError;
+
   /// No description provided for @detailSaveShort.
   ///
   /// In es, this message translates to:

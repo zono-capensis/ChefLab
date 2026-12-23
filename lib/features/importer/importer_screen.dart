@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n_extension.dart';
@@ -67,9 +68,42 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
       return;
     }
 
-    final keyReady = await ensureGeminiApiKeyConfigured(context, ref);
+    final keyReady = await ensureGeminiApiKeyConfigured(
+      context,
+      ref,
+      onOpenSettings: () => context.go('/settings'),
+    );
     if (!mounted || !keyReady) return;
     await notifier.importRecipe();
+  }
+
+  Future<void> _scanRecipeFromSource(ImageSource source) async {
+    final keyReady = await ensureGeminiApiKeyConfigured(
+      context,
+      ref,
+      onOpenSettings: () => context.go('/settings'),
+    );
+    if (!mounted || !keyReady) return;
+
+    try {
+      final picked = await ref.read(recipeImagePickerProvider).pickImage(source);
+      if (!mounted || picked == null) return;
+      await ref.read(importerProvider.notifier).importFromImage(picked);
+    } on PlatformException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(context.l10n.importerOcrPickError)),
+        );
+    } on MissingPluginException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(context.l10n.importerOcrPickError)),
+        );
+    }
   }
 
   Future<void> _openKeyOnboarding({
@@ -79,10 +113,11 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
     final saved = await showGeminiKeyOnboardingDialog(
       context,
       isInvalidKey: isInvalidKey,
+      onOpenSettings: () => context.go('/settings'),
     );
     if (!mounted || !saved) return;
     if (retryImportOnSave) {
-      await ref.read(importerProvider.notifier).importRecipe();
+      await ref.read(importerProvider.notifier).retryLastImport();
     }
   }
 
@@ -342,15 +377,28 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 12),
+          _ScanPhotoOcrCard(
+            isLoading: isLoading,
+            onPickCamera: () => _scanRecipeFromSource(ImageSource.camera),
+            onPickGallery: () => _scanRecipeFromSource(ImageSource.gallery),
+          ),
           if (state.status == ImportStatus.error &&
               state.errorMessage != null) ...[
             const SizedBox(height: 12),
             _ImportErrorCard(
               message: state.errorMessage!,
               errorKind: state.errorKind,
+              sourceMode: state.sourceMode,
               isConnectionError: state.isConnectionError,
               isAuthError: state.isAuthError,
-              onRetry: _startImportWithKeyGuard,
+              onRetry: () {
+                if (state.sourceMode == ImportSourceMode.imageOcr) {
+                  ref.read(importerProvider.notifier).retryLastImport();
+                } else {
+                  _startImportWithKeyGuard();
+                }
+              },
               onConfigureKey: () => _openKeyOnboarding(
                 isInvalidKey:
                     state.errorKind == RecipeImportErrorKind.invalidApiKey,
@@ -361,11 +409,14 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
           ],
           if (isLoading) ...[
             const SizedBox(height: 18),
-            _ExtractionProgressCard(
-              activeStep: state.progressStep,
-              platform: state.detectedPlatform,
-              isSlowBackendWait: state.isSlowBackendWait,
-            ),
+            if (state.sourceMode == ImportSourceMode.imageOcr)
+              const _OcrProgressCard()
+            else
+              _ExtractionProgressCard(
+                activeStep: state.progressStep,
+                platform: state.detectedPlatform,
+                isSlowBackendWait: state.isSlowBackendWait,
+              ),
           ],
           if (state.status == ImportStatus.review &&
               state.draftRecipe != null) ...[
@@ -411,6 +462,150 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _ScanPhotoOcrCard extends StatelessWidget {
+  const _ScanPhotoOcrCard({
+    required this.isLoading,
+    required this.onPickCamera,
+    required this.onPickGallery,
+  });
+
+  final bool isLoading;
+  final VoidCallback onPickCamera;
+  final VoidCallback onPickGallery;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Card(
+      key: const Key('importer_scan_photo_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: colorScheme.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.document_scanner_outlined,
+                    size: 20,
+                    color: colorScheme.onTertiaryContainer,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.importerScanTitle,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        l10n.importerScanSubtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    key: const Key('importer_scan_camera_btn'),
+                    onPressed: isLoading ? null : onPickCamera,
+                    icon: const Icon(Icons.photo_camera_outlined, size: 19),
+                    label: Text(l10n.importerScanCameraBtn),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    key: const Key('importer_scan_gallery_btn'),
+                    onPressed: isLoading ? null : onPickGallery,
+                    icon: const Icon(Icons.photo_library_outlined, size: 19),
+                    label: Text(l10n.importerScanGalleryBtn),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OcrProgressCard extends StatelessWidget {
+  const _OcrProgressCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return Card(
+      key: const Key('importer_ocr_progress_card'),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.6,
+                color: colorScheme.primary,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.importerOcrAnalyzingTitle,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.importerOcrAnalyzingSubtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -621,6 +816,7 @@ class _ImportErrorCard extends StatelessWidget {
   const _ImportErrorCard({
     required this.message,
     this.errorKind,
+    this.sourceMode = ImportSourceMode.videoLink,
     required this.isConnectionError,
     required this.isAuthError,
     required this.onRetry,
@@ -630,6 +826,7 @@ class _ImportErrorCard extends StatelessWidget {
 
   final String message;
   final RecipeImportErrorKind? errorKind;
+  final ImportSourceMode sourceMode;
   final bool isConnectionError;
   final bool isAuthError;
   final VoidCallback onRetry;
@@ -641,10 +838,15 @@ class _ImportErrorCard extends StatelessWidget {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final displayMessage = errorKind?.localizedMessage(l10n) ?? message;
+    final displayMessage =
+        (sourceMode == ImportSourceMode.imageOcr &&
+            errorKind == RecipeImportErrorKind.noRecipeFound)
+        ? (message.isNotEmpty ? message : l10n.importerOcrNoRecipe)
+        : (errorKind?.localizedMessage(l10n) ?? message);
     final isBackendDown =
         isConnectionError ||
-        errorKind == RecipeImportErrorKind.serviceUnavailable;
+        errorKind == RecipeImportErrorKind.serviceUnavailable ||
+        errorKind == RecipeImportErrorKind.ocrNetworkError;
 
     return Card(
       color: colorScheme.errorContainer.withValues(alpha: 0.6),
@@ -725,7 +927,9 @@ class _ImportErrorCard extends StatelessWidget {
                   icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: Text(l10n.exploreRetry),
                 ),
-                if (isBackendDown && !isAuthError)
+                if (isBackendDown &&
+                    !isAuthError &&
+                    sourceMode != ImportSourceMode.imageOcr)
                   OutlinedButton.icon(
                     onPressed: onOpenSettings,
                     style: OutlinedButton.styleFrom(

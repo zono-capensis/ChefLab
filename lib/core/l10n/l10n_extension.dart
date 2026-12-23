@@ -71,6 +71,8 @@ extension LocalizedImportErrorKind on RecipeImportErrorKind {
     RecipeImportErrorKind.missingApiKey => l10n.byokMissingKeyMessage,
     RecipeImportErrorKind.invalidApiKey => l10n.byokInvalidKeyMessage,
     RecipeImportErrorKind.serviceUnavailable => l10n.backendWakingOrUnavailable,
+    RecipeImportErrorKind.ocrNetworkError => l10n.importerOcrNetworkError,
+    RecipeImportErrorKind.malformedResponse => l10n.importerOcrMalformed,
     RecipeImportErrorKind.rateLimited => l10n.backendRateLimited,
     _ => null,
   };

@@ -20,6 +20,7 @@ Future<bool> ensureGeminiApiKeyConfigured(
   BuildContext context,
   WidgetRef ref, {
   ExternalUrlLauncher? urlLauncher,
+  VoidCallback? onOpenSettings,
 }) async {
   final existing = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
   if (existing != null && existing.isNotEmpty) {
@@ -29,6 +30,7 @@ Future<bool> ensureGeminiApiKeyConfigured(
   return showGeminiKeyOnboardingDialog(
     context,
     urlLauncher: urlLauncher,
+    onOpenSettings: onOpenSettings,
   );
 }
 
@@ -40,12 +42,14 @@ Future<bool> showGeminiKeyOnboardingDialog(
   BuildContext context, {
   bool isInvalidKey = false,
   ExternalUrlLauncher? urlLauncher,
+  VoidCallback? onOpenSettings,
 }) async {
   final saved = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => GeminiKeyOnboardingDialog(
       isInvalidKey: isInvalidKey,
       urlLauncher: urlLauncher,
+      onOpenSettings: onOpenSettings,
     ),
   );
   return saved == true;
@@ -56,10 +60,12 @@ class GeminiKeyOnboardingDialog extends ConsumerStatefulWidget {
     super.key,
     this.isInvalidKey = false,
     this.urlLauncher,
+    this.onOpenSettings,
   });
 
   final bool isInvalidKey;
   final ExternalUrlLauncher? urlLauncher;
+  final VoidCallback? onOpenSettings;
 
   @override
   ConsumerState<GeminiKeyOnboardingDialog> createState() =>
@@ -309,6 +315,18 @@ class _GeminiKeyOnboardingDialogState
         ),
       ),
       actions: [
+        if (widget.onOpenSettings != null)
+          TextButton.icon(
+            key: const Key('byok_open_settings_btn'),
+            onPressed: _isSaving
+                ? null
+                : () {
+                    Navigator.of(context).pop(false);
+                    widget.onOpenSettings!();
+                  },
+            icon: const Icon(Icons.settings_outlined, size: 18),
+            label: Text(l10n.commonGoToSettings),
+          ),
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.of(context).pop(false),
           child: Text(l10n.byokNotNowBtn),
