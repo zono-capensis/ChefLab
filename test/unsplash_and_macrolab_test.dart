@@ -165,6 +165,8 @@ void main() {
         150,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(titleFinder.first);
+      await tester.pump();
       await tester.tap(titleFinder.first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));

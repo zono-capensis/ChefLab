@@ -24,6 +24,7 @@ from ai_parser import (  # noqa: E402
     adapt_recipe_with_gemini,
     generate_recipe_with_gemini,
     parse_recipe_with_gemini,
+    suggest_recipes_with_gemini,
     translate_recipe_with_gemini,
     validate_gemini_api_key,
 )
@@ -41,6 +42,8 @@ from schemas import (  # noqa: E402
     GenerateRequest,
     HealthResponse,
     RecipeSchema,
+    SuggestRequest,
+    SuggestResponse,
 )
 
 # Variables de entorno del servidor (Unsplash). La API key de Gemini es estrictamente BYOK por usuario.
@@ -62,8 +65,8 @@ def _require_gemini_api_key(x_gemini_api_key: str | None) -> str:
 
 app = FastAPI(
     title="ChefLab API",
-    description="Microservicio de ChefLab para extraer, generar, adaptar y traducir recetas estructuradas desde YouTube, Instagram, TikTok, Facebook y APIs externas.",
-    version="1.1.0",
+    description="Microservicio de ChefLab para extraer, generar, sugerir, adaptar y traducir recetas estructuradas desde YouTube, Instagram, TikTok, Facebook y APIs externas.",
+    version="1.7.0",
 )
 
 app.add_middleware(
@@ -273,6 +276,50 @@ async def generate_recipe(
 
     generated_recipe_cache.put(payload.query, generated, lang=payload.lang)
     return generated
+
+
+@app.post(
+    "/suggest",
+    response_model=SuggestResponse,
+    tags=["Recetas"],
+    summary="Sugerir hasta 5 recetas distintas con IA en una sola llamada (BYOK)",
+)
+async def suggest_recipes(
+    payload: SuggestRequest,
+    x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
+) -> SuggestResponse:
+    """Devuelve 5 recetas distintas según filtros activos, evitando títulos ya mostrados en sesión."""
+    user_api_key = _require_gemini_api_key(x_gemini_api_key)
+
+    try:
+        recipes = await asyncio.to_thread(
+            suggest_recipes_with_gemini,
+            query=payload.query,
+            category=payload.category,
+            diet_tags=payload.dietTags,
+            pantry_ingredients=payload.pantryIngredients,
+            exclude_titles=payload.excludeTitles,
+            count=payload.count,
+            lang=payload.lang,
+            api_key=user_api_key,
+        )
+    except (MissingApiKeyError, InvalidApiKeyError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+        ) from exc
+    except AIServiceBusyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except AIParserError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+
+    return SuggestResponse(recipes=recipes)
 
 
 @app.post(

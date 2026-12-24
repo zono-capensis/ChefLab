@@ -81,87 +81,109 @@ class SavedRecipesScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: savedRecipes.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 76,
-                      height: 76,
-                      decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer.withValues(
-                          alpha: 0.7,
-                        ),
-                        shape: BoxShape.circle,
+      body: RefreshIndicator(
+        key: const Key('saved_refresh_indicator'),
+        onRefresh: () async {
+          ref.invalidate(recipesProvider);
+          ref.invalidate(savedRecipeIdsProvider);
+        },
+        child: savedRecipes.isEmpty
+            ? LayoutBuilder(
+                builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
                       ),
-                      child: Icon(
-                        Icons.bookmark_border_rounded,
-                        size: 38,
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      l10n.savedEmptyTitle,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.savedEmptyBody,
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: () => context.go('/explore'),
-                      icon: const Icon(Icons.explore_outlined),
-                      label: Text(l10n.savedExploreButton),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              itemCount: savedRecipes.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 16),
-              itemBuilder: (context, index) {
-                final recipe = savedRecipes[index];
-                final heroTag = 'saved-${recipe.id}';
-                return RecipeCard(
-                  recipe: recipe,
-                  isSaved: true,
-                  heroTag: heroTag,
-                  onTap: () => context.push(
-                    '/recipe/${recipe.id}',
-                    extra: heroTag,
-                  ),
-                  onToggleSave: () {
-                    ref.read(savedRecipeIdsProvider.notifier).toggle(recipe.id);
-                    ScaffoldMessenger.of(context)
-                      ..clearSnackBars()
-                      ..showSnackBar(
-                        SnackBar(
-                          behavior: SnackBarBehavior.fixed,
-                          duration: const Duration(seconds: 2),
-                          content: Text(
-                            l10n.snackRemovedFromSaved(recipe.title),
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 76,
+                                height: 76,
+                                decoration: BoxDecoration(
+                                  color: colorScheme.primaryContainer
+                                      .withValues(alpha: 0.7),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.bookmark_border_rounded,
+                                  size: 38,
+                                  color: colorScheme.onPrimaryContainer,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                l10n.savedEmptyTitle,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                l10n.savedEmptyBody,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: colorScheme.onSurfaceVariant,
+                                  height: 1.4,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              FilledButton.icon(
+                                onPressed: () => context.go('/explore'),
+                                icon: const Icon(Icons.explore_outlined),
+                                label: Text(l10n.savedExploreButton),
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                  },
-                );
-              },
-            ),
+                      ),
+                    ),
+                  );
+                },
+              )
+            : ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                itemCount: savedRecipes.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 16),
+                itemBuilder: (context, index) {
+                  final recipe = savedRecipes[index];
+                  final heroTag = 'saved-${recipe.id}';
+                  return RecipeCard(
+                    recipe: recipe,
+                    isSaved: true,
+                    heroTag: heroTag,
+                    onTap: () => context.push(
+                      '/recipe/${recipe.id}',
+                      extra: heroTag,
+                    ),
+                    onToggleSave: () {
+                      ref
+                          .read(savedRecipeIdsProvider.notifier)
+                          .toggle(recipe.id);
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(
+                            behavior: SnackBarBehavior.fixed,
+                            duration: const Duration(seconds: 2),
+                            content: Text(
+                              l10n.snackRemovedFromSaved(recipe.title),
+                            ),
+                          ),
+                        );
+                    },
+                  );
+                },
+              ),
+      ),
     );
   }
 }

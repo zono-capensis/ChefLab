@@ -784,5 +784,13 @@
   "detailDecreaseServingsTooltip": "Reducir porciones",
   "detailIncreaseServingsTooltip": "Aumentar porciones",
   "detailCarbsShort": "Carbos",
-  "detailAdaptedSavedBadge": "Guardada en Mis recetas"
+  "detailAdaptedSavedBadge": "Guardada en Mis recetas",
+
+  "exploreAiSuggestionsTitle": "Sugerencias con IA",
+  "exploreAiSuggestionsSubtitle": "5 ideas distintas según tus filtros",
+  "exploreAiRefreshFiveBtn": "Nuevas 5",
+  "exploreAiLoadingFive": "Generando 5 sugerencias nuevas con IA...",
+  "exploreAiNoKeyTitle": "Activa 5 sugerencias con IA",
+  "exploreAiNoKeyBody": "Configura tu API key gratuita en Ajustes → API Key de Gemini para descubrir 5 recetas nuevas en cada recarga.",
+  "exploreAiEmptyPrompt": "Desliza hacia abajo o toca \"Nuevas 5\" para descubrir 5 recetas con IA."
 }

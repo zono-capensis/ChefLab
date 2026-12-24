@@ -1487,4 +1487,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get detailAdaptedSavedBadge => 'Saved in My Recipes';
+
+  @override
+  String get exploreAiSuggestionsTitle => 'AI Suggestions';
+
+  @override
+  String get exploreAiSuggestionsSubtitle =>
+      '5 distinct ideas for your active filters';
+
+  @override
+  String get exploreAiRefreshFiveBtn => 'Refresh 5';
+
+  @override
+  String get exploreAiLoadingFive => 'Generating 5 fresh AI suggestions...';
+
+  @override
+  String get exploreAiNoKeyTitle => 'Unlock 5 AI suggestions';
+
+  @override
+  String get exploreAiNoKeyBody =>
+      'Configure your free API key in Settings → Gemini API Key to discover 5 fresh recipes on every refresh.';
+
+  @override
+  String get exploreAiEmptyPrompt =>
+      'Pull down or tap \"Refresh 5\" to discover 5 AI recipes.';
 }

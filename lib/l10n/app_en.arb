@@ -441,5 +441,13 @@
   "detailDecreaseServingsTooltip": "Decrease servings",
   "detailIncreaseServingsTooltip": "Increase servings",
   "detailCarbsShort": "Carbs",
-  "detailAdaptedSavedBadge": "Saved in My Recipes"
+  "detailAdaptedSavedBadge": "Saved in My Recipes",
+
+  "exploreAiSuggestionsTitle": "AI Suggestions",
+  "exploreAiSuggestionsSubtitle": "5 distinct ideas for your active filters",
+  "exploreAiRefreshFiveBtn": "Refresh 5",
+  "exploreAiLoadingFive": "Generating 5 fresh AI suggestions...",
+  "exploreAiNoKeyTitle": "Unlock 5 AI suggestions",
+  "exploreAiNoKeyBody": "Configure your free API key in Settings → Gemini API Key to discover 5 fresh recipes on every refresh.",
+  "exploreAiEmptyPrompt": "Pull down or tap \"Refresh 5\" to discover 5 AI recipes."
 }

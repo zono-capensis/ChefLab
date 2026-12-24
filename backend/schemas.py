@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 
 
 class SourcePlatform(str, Enum):
@@ -88,6 +88,89 @@ class GenerateRequest(BaseModel):
         if len(cleaned) < 2:
             raise ValueError("Escribe al menos 2 caracteres para generar una receta.")
         return cleaned
+
+
+class SuggestRequest(BaseModel):
+    """Request payload for `POST /suggest` returning up to 5 distinct AI recipes in one call."""
+
+    query: str = Field(
+        default="",
+        max_length=120,
+        description="Texto opcional de búsqueda o ingrediente principal.",
+    )
+    category: str | None = Field(
+        default=None,
+        max_length=40,
+        description="Categoría opcional (Desayuno, Almuerzo, Cena, Dulce).",
+    )
+    dietTags: list[str] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("dietTags", "diet_tags"),
+        description="Filtros de dieta activos (keto, sin_azucar, vegetariana, vegana, alta_proteina).",
+    )
+    pantryIngredients: list[str] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("pantryIngredients", "pantry_ingredients"),
+        description="Ingredientes opcionales de Mi despensa.",
+    )
+    count: int = Field(
+        default=5,
+        ge=1,
+        le=5,
+        description="Cantidad de recetas distintas a sugerir en una sola llamada (por defecto 5).",
+    )
+    excludeTitles: list[str] = Field(
+        default_factory=list,
+        validation_alias=AliasChoices("excludeTitles", "exclude_titles"),
+        description="Títulos ya sugeridos en la sesión que la IA debe evitar repetir.",
+    )
+    lang: SupportedLanguage = Field(
+        default="es",
+        description="Idioma de respuesta ('es' o 'en').",
+    )
+
+    @field_validator("lang", mode="before")
+    @classmethod
+    def normalize_lang_field(cls, value: object) -> str:
+        return _normalize_lang(value)
+
+    @field_validator("query", mode="before")
+    @classmethod
+    def clean_query(cls, value: object) -> str:
+        if not isinstance(value, str):
+            return ""
+        return value.strip()
+
+    @field_validator("excludeTitles", mode="before")
+    @classmethod
+    def clean_exclude_titles(cls, value: object) -> list[str]:
+        if not isinstance(value, list):
+            return []
+        cleaned = [str(item).strip() for item in value if str(item).strip()]
+        return cleaned[-25:]
+
+
+class GeminiSuggestedRecipeItem(BaseModel):
+    title: str = Field(..., min_length=2)
+    description: str = Field(..., min_length=6)
+    imageQuery: str | None = Field(default=None)
+    servings: int = Field(default=2, ge=1, le=24)
+    prepTimeMinutes: int = Field(default=10, ge=0)
+    cookTimeMinutes: int = Field(default=15, ge=0)
+    category: RecipeCategory = Field(default="Almuerzo")
+    region: str | None = Field(default=None)
+    dietTags: list[DietTagLiteral] = Field(default_factory=list)
+    ingredients: list[IngredientSchema] = Field(..., min_length=1)
+    instructions: list[str] = Field(..., min_length=1)
+    nutrition: NutritionInfoSchema
+
+
+class GeminiRecipeSuggestionsBatch(BaseModel):
+    recipes: list[GeminiSuggestedRecipeItem] = Field(default_factory=list)
+
+
+class SuggestResponse(BaseModel):
+    recipes: list[RecipeSchema] = Field(default_factory=list)
 
 
 class IngredientSchema(BaseModel):

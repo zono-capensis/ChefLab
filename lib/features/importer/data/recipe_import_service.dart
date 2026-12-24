@@ -255,6 +255,91 @@ class RecipeImportService {
     }
   }
 
+  /// Generates a batch of distinct [Recipe] suggestions via `POST {baseUrl}/suggest`
+  /// in a single Gemini call (100% BYOK), excluding titles already shown in the session.
+  Future<List<Recipe>> suggestRecipes({
+    required String baseUrl,
+    String? query,
+    String? category,
+    Set<String> dietTags = const {},
+    List<String> pantryIngredients = const [],
+    List<String> excludeTitles = const [],
+    int count = 5,
+    String lang = 'es',
+  }) async {
+    final normalizedBaseUrl = ApiConfig.normalizeBaseUrl(baseUrl);
+    final endpoint = '$normalizedBaseUrl/suggest';
+    final normalizedLang = lang.toLowerCase() == 'en' ? 'en' : 'es';
+    final safeCount = count.clamp(1, 5);
+    final cleanedExclude = excludeTitles
+        .map((title) => title.trim())
+        .where((title) => title.isNotEmpty)
+        .take(20)
+        .toList();
+
+    try {
+      final response = await _dio.post<dynamic>(
+        endpoint,
+        data: {
+          if (query != null && query.trim().isNotEmpty) 'query': query.trim(),
+          if (category != null && category.trim().isNotEmpty)
+            'category': category.trim(),
+          'dietTags': dietTags.toList(),
+          'pantryIngredients': pantryIngredients,
+          'excludeTitles': cleanedExclude,
+          'count': safeCount,
+          'lang': normalizedLang,
+        },
+        options: Options(
+          sendTimeout: ApiConfig.sendTimeout,
+          receiveTimeout: ApiConfig.aiReceiveTimeout,
+          headers: _buildAuthHeaders(),
+        ),
+      );
+
+      final data = response.data;
+      final List<dynamic> rawList;
+      if (data is Map<String, dynamic> && data['recipes'] is List) {
+        rawList = data['recipes'] as List<dynamic>;
+      } else if (data is List) {
+        rawList = data;
+      } else {
+        throw const RecipeImportException(
+          'El servidor respondió sin sugerencias de recetas. Inténtalo nuevamente.',
+          kind: RecipeImportErrorKind.malformedResponse,
+        );
+      }
+
+      final seenTitles = <String>{};
+      final suggestions = <Recipe>[];
+      for (final item in rawList) {
+        if (item is! Map<String, dynamic>) continue;
+        final recipe = Recipe.fromJson(item);
+        final titleKey = recipe.title.trim().toLowerCase();
+        if (recipe.id.isEmpty || titleKey.isEmpty) continue;
+        if (!seenTitles.add(titleKey)) continue;
+        suggestions.add(recipe);
+        if (suggestions.length >= safeCount) break;
+      }
+
+      if (suggestions.isEmpty) {
+        throw const RecipeImportException(
+          'No pudimos leer las sugerencias de recetas recibidas del servidor.',
+          kind: RecipeImportErrorKind.malformedResponse,
+        );
+      }
+      return suggestions;
+    } on RecipeImportException {
+      rethrow;
+    } on DioException catch (error) {
+      throw _mapDioError(error, normalizedBaseUrl);
+    } catch (_) {
+      throw const RecipeImportException(
+        'Ocurrió un error inesperado al cargar sugerencias con IA. Inténtalo nuevamente.',
+      );
+    }
+  }
+
   /// Evaluates culinary feasibility and adapts [recipe] to [targetDiet] via `POST {baseUrl}/adapt`.
   Future<RecipeAdaptationResult> adaptRecipe({
     required String baseUrl,

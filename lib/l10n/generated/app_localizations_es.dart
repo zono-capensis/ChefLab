@@ -1496,4 +1496,28 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get detailAdaptedSavedBadge => 'Guardada en Mis recetas';
+
+  @override
+  String get exploreAiSuggestionsTitle => 'Sugerencias con IA';
+
+  @override
+  String get exploreAiSuggestionsSubtitle =>
+      '5 ideas distintas según tus filtros';
+
+  @override
+  String get exploreAiRefreshFiveBtn => 'Nuevas 5';
+
+  @override
+  String get exploreAiLoadingFive => 'Generando 5 sugerencias nuevas con IA...';
+
+  @override
+  String get exploreAiNoKeyTitle => 'Activa 5 sugerencias con IA';
+
+  @override
+  String get exploreAiNoKeyBody =>
+      'Configura tu API key gratuita en Ajustes → API Key de Gemini para descubrir 5 recetas nuevas en cada recarga.';
+
+  @override
+  String get exploreAiEmptyPrompt =>
+      'Desliza hacia abajo o toca \"Nuevas 5\" para descubrir 5 recetas con IA.';
 }

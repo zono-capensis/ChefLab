@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v1.6.0-C85A28?style=flat-square" alt="Release v1.6.0" />
+  <img src="https://img.shields.io/badge/Release-v1.7.0-C85A28?style=flat-square" alt="Release v1.7.0" />
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@
 
 ## Overview
 
-**ChefLab** (`v1.6.0`) is an open-source mobile recipe management, weekly meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both client-side Vision OCR and a lightweight **FastAPI** backend) and **Unsplash**.
+**ChefLab** (`v1.7.0`) is an open-source mobile recipe management, weekly meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both client-side Vision OCR and a lightweight **FastAPI** backend) and **Unsplash**.
 
 Designed around two core principles:
 
@@ -36,8 +36,13 @@ ChefLab is part of the **Lab** Android personal health suite alongside **FormLab
 
 ---
 
-## Key Features (`v1.6.0`)
+## Key Features (`v1.7.0`)
 
+- **Pull-to-Refresh & 5 Rotating AI Suggestions (`v1.7.0`)**
+  - Pull down to refresh (`RefreshIndicator` with `AlwaysScrollableScrollPhysics`) on both **Explore** and **My Recipes**, even when few or no recipes are currently shown.
+  - **Always-Visible AI Suggestions Carousel**: Displays **5 distinct AI-generated recipes** tailored to your active search query, meal category, diet filters, pantry, and app language (`ES` / `EN`)—even when local/catalog matches already exist.
+  - **Session Title Deduplication**: Tracks recently suggested titles in memory (`excludeTitles`, rolling window of up to 20 titles) so every pull-to-refresh or **"Refresh 5" / "Nuevas 5"** tap explicitly requests 5 completely new recipes in a **single batch request** (`POST /suggest`) without wasting free-tier quota.
+  - **100% BYOK**: Powered by your personal `X-Gemini-Api-Key`. If no key is configured, shows a compact setup card linking to **Settings → Gemini API Key** (and the onboarding dialog) without interrupting offline browsing.
 - **Cook Mode (`v1.2.0`)**
   - Hands-busy, distraction-free step-by-step view with large typography, live `Step X of Y` progress, and oversized **Previous / Next** controls.
   - Automatic screen wake lock via **`wakelock_plus`** (`enable()` on enter, `disable()` on exit, plus an inline toggle).
@@ -138,6 +143,7 @@ See [`backend/README.md`](backend/README.md) for backend details. Every push to 
 | `GET` | `/health` | Service health check (`{"status": "ok"}`). |
 | `POST` | `/extract` | Extracts video metadata/subtitles (`yt-dlp`) and structures a recipe via Gemini. |
 | `POST` | `/generate` | Generates a complete recipe (`lang`: `"es"` / `"en"`) with Unsplash photo and cache. |
+| `POST` | `/suggest` | Generates 5 distinct AI recipe suggestions in a single BYOK Gemini call, excluding session `excludeTitles`. |
 | `POST` | `/adapt` | Checks culinary feasibility and adapts a recipe to a target diet. |
 | `POST` | `/translate` | Translates English recipes into Spanish while preserving macros and units. |
 | `POST` | `/validate-key` | Validates a user-supplied `X-Gemini-Api-Key` header without storing it. |

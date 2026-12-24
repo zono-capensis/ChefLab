@@ -325,6 +325,8 @@ void main() {
       );
       expect(generateBtn, findsOneWidget);
 
+      await tester.ensureVisible(generateBtn);
+      await tester.pump();
       await tester.tap(generateBtn);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));

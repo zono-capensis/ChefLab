@@ -216,7 +216,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump(const Duration(milliseconds: 200));
 
-      await tester.tap(find.text('Teriyaki Chicken Casserole').first);
+      final teriyakiTitle = find.text('Teriyaki Chicken Casserole').first;
+      await tester.ensureVisible(teriyakiTitle);
+      await tester.pump();
+      await tester.tap(teriyakiTitle);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));

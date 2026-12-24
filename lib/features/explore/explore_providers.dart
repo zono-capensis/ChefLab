@@ -405,6 +405,221 @@ final exploreRemoteProvider =
       ExploreRemoteNotifier.new,
     );
 
+/// State for the always-visible block of 5 rotating AI recipe suggestions in Explore.
+class AiSuggestionsState {
+  const AiSuggestionsState({
+    this.recipes = const [],
+    this.excludeTitles = const [],
+    this.isLoading = false,
+    this.isSlowWait = false,
+    this.errorMessage,
+    this.errorKind,
+    this.isAuthError = false,
+    this.hasLoadedOnce = false,
+  });
+
+  final List<Recipe> recipes;
+  final List<String> excludeTitles;
+  final bool isLoading;
+  final bool isSlowWait;
+  final String? errorMessage;
+  final RecipeImportErrorKind? errorKind;
+  final bool isAuthError;
+  final bool hasLoadedOnce;
+
+  AiSuggestionsState copyWith({
+    List<Recipe>? recipes,
+    List<String>? excludeTitles,
+    bool? isLoading,
+    bool? isSlowWait,
+    String? errorMessage,
+    RecipeImportErrorKind? errorKind,
+    bool clearError = false,
+    bool? isAuthError,
+    bool? hasLoadedOnce,
+  }) {
+    return AiSuggestionsState(
+      recipes: recipes ?? this.recipes,
+      excludeTitles: excludeTitles ?? this.excludeTitles,
+      isLoading: isLoading ?? this.isLoading,
+      isSlowWait: isSlowWait ?? this.isSlowWait,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      errorKind: clearError ? null : (errorKind ?? this.errorKind),
+      isAuthError: clearError ? false : (isAuthError ?? this.isAuthError),
+      hasLoadedOnce: hasLoadedOnce ?? this.hasLoadedOnce,
+    );
+  }
+}
+
+/// Manages the permanent 5-recipe AI suggestions carousel on Explore with
+/// in-memory session title deduplication (`excludeTitles`, capped at 20).
+class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
+  static const int batchSize = 5;
+  static const int maxExcludedTitles = 20;
+
+  Timer? _coldStartTimer;
+  int _activeRequestId = 0;
+  bool _disposed = false;
+
+  @override
+  AiSuggestionsState build() {
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+      _coldStartTimer?.cancel();
+    });
+    return const AiSuggestionsState();
+  }
+
+  /// Appends [incoming] titles to [existing], deduplicating case-insensitively
+  /// and keeping only the most recent [maxItems] titles.
+  static List<String> mergeExcludedTitles(
+    List<String> existing,
+    Iterable<String> incoming, {
+    int maxItems = maxExcludedTitles,
+  }) {
+    final ordered = <String>[];
+    final seen = <String>{};
+
+    void addTitle(String raw) {
+      final cleaned = raw.trim();
+      if (cleaned.isEmpty) return;
+      final key = TextNormalizer.normalize(cleaned);
+      if (key.isEmpty || !seen.add(key)) return;
+      ordered.add(cleaned);
+    }
+
+    for (final title in existing) {
+      addTitle(title);
+    }
+    for (final title in incoming) {
+      addTitle(title);
+    }
+
+    if (ordered.length <= maxItems) {
+      return List<String>.unmodifiable(ordered);
+    }
+    return List<String>.unmodifiable(
+      ordered.sublist(ordered.length - maxItems),
+    );
+  }
+
+  /// Automatically fetches the initial 5 AI suggestions once when a BYOK key exists.
+  Future<void> loadInitialIfNeeded() async {
+    if (state.hasLoadedOnce || state.isLoading || _disposed) return;
+    final apiKey = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
+    if (_disposed ||
+        state.hasLoadedOnce ||
+        state.isLoading ||
+        apiKey == null ||
+        apiKey.trim().isEmpty) {
+      return;
+    }
+    await refreshSuggestions();
+  }
+
+  /// Fetches 5 brand-new AI recipe suggestions matching the active Explore filters,
+  /// sending the rolling session [excludeTitles] so the model avoids repeats.
+  Future<void> refreshSuggestions() async {
+    if (_disposed) return;
+
+    final apiKey = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
+    if (_disposed) return;
+    if (apiKey == null || apiKey.trim().isEmpty) {
+      _coldStartTimer?.cancel();
+      state = state.copyWith(
+        isLoading: false,
+        isSlowWait: false,
+        clearError: true,
+      );
+      return;
+    }
+
+    final requestId = ++_activeRequestId;
+    _coldStartTimer?.cancel();
+
+    final filter = ref.read(exploreFilterProvider);
+    final pantryItems = ref.read(pantryProvider);
+    final settings = ref.read(settingsProvider);
+    final importService = ref.read(recipeImportServiceProvider);
+    final excludedForRequest = List<String>.unmodifiable(state.excludeTitles);
+
+    state = state.copyWith(
+      isLoading: true,
+      isSlowWait: false,
+      clearError: true,
+    );
+
+    _coldStartTimer = Timer(ApiConfig.coldStartNoticeDelay, () {
+      if (_disposed || requestId != _activeRequestId || !state.isLoading) {
+        return;
+      }
+      state = state.copyWith(isSlowWait: true);
+    });
+
+    try {
+      final fetched = await importService.suggestRecipes(
+        baseUrl: settings.importApiBaseUrl,
+        query: filter.query.trim().isEmpty ? null : filter.query.trim(),
+        category: filter.selectedCategory == 'Todas'
+            ? null
+            : filter.selectedCategory,
+        dietTags: filter.selectedDiets,
+        pantryIngredients: pantryItems,
+        excludeTitles: excludedForRequest,
+        count: batchSize,
+        lang: settings.effectiveLanguageCode,
+      );
+
+      if (_disposed || requestId != _activeRequestId) return;
+
+      ref.read(remoteRecipesCacheProvider.notifier).putAll(fetched);
+      final updatedExcluded = mergeExcludedTitles(
+        state.excludeTitles,
+        fetched.map((recipe) => recipe.title),
+      );
+
+      state = state.copyWith(
+        recipes: List<Recipe>.unmodifiable(fetched),
+        excludeTitles: updatedExcluded,
+        isLoading: false,
+        isSlowWait: false,
+        clearError: true,
+        hasLoadedOnce: true,
+      );
+    } on RecipeImportException catch (error) {
+      if (_disposed || requestId != _activeRequestId) return;
+      state = state.copyWith(
+        isLoading: false,
+        isSlowWait: false,
+        errorMessage: error.message,
+        errorKind: error.kind,
+        isAuthError: error.isAuthError,
+        hasLoadedOnce: true,
+      );
+    } catch (_) {
+      if (_disposed || requestId != _activeRequestId) return;
+      state = state.copyWith(
+        isLoading: false,
+        isSlowWait: false,
+        errorMessage: RecipeImportService.serviceUnavailableMessage,
+        errorKind: RecipeImportErrorKind.serviceUnavailable,
+        isAuthError: false,
+        hasLoadedOnce: true,
+      );
+    } finally {
+      if (requestId == _activeRequestId) {
+        _coldStartTimer?.cancel();
+      }
+    }
+  }
+}
+
+final aiSuggestionsProvider =
+    NotifierProvider<AiSuggestionsNotifier, AiSuggestionsState>(
+      AiSuggestionsNotifier.new,
+    );
+
 /// Pairing of a recipe with how many of its ingredients match Mi Despensa.
 class ExploreRecipeSuggestion {
   const ExploreRecipeSuggestion({

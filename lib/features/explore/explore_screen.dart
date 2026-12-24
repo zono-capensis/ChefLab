@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/data/mock_recipes.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
+import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/widgets/gemini_key_onboarding_dialog.dart';
 import '../../core/widgets/recipe_card.dart';
+import '../../core/widgets/recipe_image.dart';
 import '../importer/data/recipe_import_service.dart';
 import '../pantry/pantry_provider.dart';
 import 'explore_providers.dart';
@@ -31,6 +33,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(exploreRemoteProvider.notifier).loadInitialIfNeeded();
+      ref.read(aiSuggestionsProvider.notifier).loadInitialIfNeeded();
     });
   }
 
@@ -38,6 +41,42 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handlePullToRefresh() async {
+    ref.read(exploreShuffleSeedProvider.notifier).reshuffle();
+    final tasks = <Future<void>>[
+      ref.read(exploreRemoteProvider.notifier).fetchNow(),
+    ];
+    final key = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
+    if (!mounted) return;
+    if (key != null && key.trim().isNotEmpty) {
+      tasks.add(ref.read(aiSuggestionsProvider.notifier).refreshSuggestions());
+    }
+    await Future.wait(tasks);
+  }
+
+  Future<void> _configureKeyAndLoadSuggestions() async {
+    final isInvalid =
+        ref.read(aiSuggestionsProvider).errorKind ==
+        RecipeImportErrorKind.invalidApiKey;
+    final saved = await showGeminiKeyOnboardingDialog(
+      context,
+      isInvalidKey: isInvalid,
+    );
+    if (!mounted || !saved) return;
+    if (!ref.read(aiSuggestionsProvider).isLoading) {
+      await ref.read(aiSuggestionsProvider.notifier).refreshSuggestions();
+    }
+  }
+
+  Future<void> _refreshFiveAiSuggestions() async {
+    final hasKey = ref.read(geminiApiKeyProvider).hasKey;
+    if (!hasKey) {
+      await _configureKeyAndLoadSuggestions();
+      return;
+    }
+    await ref.read(aiSuggestionsProvider.notifier).refreshSuggestions();
   }
 
   void _clearFilters() {
@@ -196,6 +235,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final colorScheme = theme.colorScheme;
     final filter = ref.watch(exploreFilterProvider);
     final remoteState = ref.watch(exploreRemoteProvider);
+    final aiSuggestionsState = ref.watch(aiSuggestionsProvider);
+    final geminiKeyState = ref.watch(geminiApiKeyProvider);
     final sections = ref.watch(exploreSectionsProvider);
     final savedIds = ref.watch(savedRecipeIdsProvider);
     final pantryItems = ref.watch(pantryProvider);
@@ -205,6 +246,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     ref.listen<List<String>>(pantryProvider, (previous, next) {
       if (previous != null && previous != next) {
         ref.read(exploreRemoteProvider.notifier).scheduleDebouncedSearch();
+      }
+    });
+
+    // Automatically fetch 5 AI suggestions as soon as the user configures a BYOK key
+    // (ignoring initial async hydration from secure storage, handled by loadInitialIfNeeded).
+    ref.listen<GeminiApiKeyState>(geminiApiKeyProvider, (previous, next) {
+      if (previous != null &&
+          previous.isLoaded &&
+          !previous.hasKey &&
+          next.hasKey) {
+        ref.read(aiSuggestionsProvider.notifier).refreshSuggestions();
       }
     });
 
@@ -219,8 +271,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     });
 
     return Scaffold(
-      body: CustomScrollView(
-        slivers: [
+      body: RefreshIndicator(
+        key: const Key('explore_refresh_indicator'),
+        onRefresh: _handlePullToRefresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
           SliverAppBar(
             floating: true,
             snap: true,
@@ -404,6 +460,24 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
               ),
             ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: _AiSuggestionsSection(
+                state: aiSuggestionsState,
+                hasApiKey: geminiKeyState.hasKey,
+                savedIds: savedIds,
+                onRefreshFive: _refreshFiveAiSuggestions,
+                onConfigureKey: _configureKeyAndLoadSuggestions,
+                onOpenSettings: () => context.go('/settings'),
+                onOpenRecipe: (recipe, heroTag) => context.push(
+                  '/recipe/${recipe.id}',
+                  extra: heroTag,
+                ),
+                onToggleSave: _toggleSaveWithFeedback,
+              ),
+            ),
+          ),
           if (remoteState.isLoading)
             SliverToBoxAdapter(
               child: Padding(
@@ -705,7 +779,513 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
               ),
             ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AiSuggestionsSection extends StatelessWidget {
+  const _AiSuggestionsSection({
+    required this.state,
+    required this.hasApiKey,
+    required this.savedIds,
+    required this.onRefreshFive,
+    required this.onConfigureKey,
+    required this.onOpenSettings,
+    required this.onOpenRecipe,
+    required this.onToggleSave,
+  });
+
+  final AiSuggestionsState state;
+  final bool hasApiKey;
+  final Set<String> savedIds;
+  final VoidCallback onRefreshFive;
+  final VoidCallback onConfigureKey;
+  final VoidCallback onOpenSettings;
+  final void Function(Recipe recipe, String heroTag) onOpenRecipe;
+  final void Function(Recipe recipe, bool wasSaved) onToggleSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final displayError =
+        state.errorKind?.localizedMessage(l10n) ?? state.errorMessage;
+
+    return Column(
+      key: const Key('explore_ai_suggestions_section'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.auto_awesome_rounded,
+                size: 18,
+                color: colorScheme.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.exploreAiSuggestionsTitle,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    l10n.exploreAiSuggestionsSubtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (hasApiKey)
+              FilledButton.tonalIcon(
+                key: const Key('explore_ai_refresh_5_btn'),
+                onPressed: state.isLoading ? null : onRefreshFive,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  visualDensity: VisualDensity.compact,
+                ),
+                icon: state.isLoading
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh_rounded, size: 17),
+                label: Text(l10n.exploreAiRefreshFiveBtn),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        if (!hasApiKey)
+          Card(
+            key: const Key('explore_ai_suggestions_no_key_card'),
+            color: colorScheme.surfaceContainerLow,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(
+                color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.vpn_key_outlined,
+                        size: 18,
+                        color: colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.exploreAiNoKeyTitle,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.exploreAiNoKeyBody,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      FilledButton.tonalIcon(
+                        key: const Key('explore_ai_configure_key_btn'),
+                        onPressed: onConfigureKey,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        icon: const Icon(Icons.key_rounded, size: 16),
+                        label: Text(l10n.byokConfigureKeyBtn),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('explore_ai_go_settings_btn'),
+                        onPressed: onOpenSettings,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        icon: const Icon(Icons.settings_outlined, size: 16),
+                        label: Text(l10n.importerGoToSettings),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          )
+        else if (state.isLoading && state.recipes.isEmpty)
+          Card(
+            color: colorScheme.primaryContainer.withValues(alpha: 0.35),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2.2),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          l10n.exploreAiLoadingFive,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (state.isSlowWait) ...[
+                    const SizedBox(height: 10),
+                    _BackendWakingHintPill(text: l10n.backendWakingHint),
+                  ],
+                ],
+              ),
+            ),
+          )
+        else if (displayError != null && state.recipes.isEmpty)
+          Card(
+            color: colorScheme.errorContainer.withValues(alpha: 0.45),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    displayError,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onErrorContainer,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (state.errorKind ==
+                      RecipeImportErrorKind.serviceUnavailable) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.backendOfflineLocalFallbackNote,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colorScheme.onErrorContainer.withValues(
+                          alpha: 0.85,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (state.isAuthError)
+                        FilledButton.tonalIcon(
+                          onPressed: onConfigureKey,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          icon: const Icon(Icons.key_rounded, size: 16),
+                          label: Text(l10n.byokConfigureKeyBtn),
+                        )
+                      else
+                        FilledButton.tonalIcon(
+                          onPressed: onRefreshFive,
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                          ),
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: Text(l10n.exploreRetry),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          )
+        else if (state.recipes.isNotEmpty) ...[
+          if (state.isLoading) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                minHeight: 3,
+                backgroundColor: colorScheme.surfaceContainerHigh,
+              ),
+            ),
+            if (state.isSlowWait) ...[
+              const SizedBox(height: 8),
+              _BackendWakingHintPill(text: l10n.backendWakingHint),
+            ],
+            const SizedBox(height: 8),
+          ] else if (displayError != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                displayError,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colorScheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          SizedBox(
+            height: 214,
+            child: ListView.separated(
+              key: const Key('explore_ai_suggestions_list'),
+              scrollDirection: Axis.horizontal,
+              itemCount: state.recipes.length,
+              separatorBuilder: (context, index) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final recipe = state.recipes[index];
+                final isSaved = savedIds.contains(recipe.id);
+                final heroTag = 'explore-ai-${recipe.id}';
+                return _AiSuggestionCard(
+                  recipe: recipe,
+                  isSaved: isSaved,
+                  heroTag: heroTag,
+                  onTap: () => onOpenRecipe(recipe, heroTag),
+                  onToggleSave: () => onToggleSave(recipe, isSaved),
+                );
+              },
+            ),
+          ),
+        ] else
+          Card(
+            color: colorScheme.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.exploreAiEmptyPrompt,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  FilledButton.tonal(
+                    onPressed: onRefreshFive,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    child: Text(l10n.exploreAiRefreshFiveBtn),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _AiSuggestionCard extends StatelessWidget {
+  const _AiSuggestionCard({
+    required this.recipe,
+    required this.isSaved,
+    required this.heroTag,
+    required this.onTap,
+    required this.onToggleSave,
+  });
+
+  final Recipe recipe;
+  final bool isSaved;
+  final String heroTag;
+  final VoidCallback onTap;
+  final VoidCallback onToggleSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return SizedBox(
+      width: 210,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 112,
+                width: double.infinity,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Hero(
+                      tag: heroTag,
+                      child: RecipeImage(
+                        imageUrl: recipe.imageUrl,
+                        category: recipe.category,
+                      ),
+                    ),
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.primaryContainer.withValues(
+                            alpha: 0.92,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 12,
+                              color: colorScheme.onPrimaryContainer,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              l10n.localeName == 'en' ? 'AI' : 'IA',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: colorScheme.onPrimaryContainer,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Material(
+                        color: colorScheme.surface.withValues(alpha: 0.9),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: isSaved
+                              ? l10n.recipeCardRemoveTooltip
+                              : l10n.recipeCardSaveTooltip,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 32,
+                            height: 32,
+                          ),
+                          onPressed: onToggleSave,
+                          icon: Icon(
+                            isSaved
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_border_rounded,
+                            size: 18,
+                            color: isSaved
+                                ? colorScheme.primary
+                                : colorScheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        recipe.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          height: 1.2,
+                        ),
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.schedule_rounded,
+                            size: 13,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${recipe.totalTimeMinutes} min',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Icon(
+                            Icons.local_fire_department_outlined,
+                            size: 13,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 2),
+                          Expanded(
+                            child: Text(
+                              '${recipe.nutrition.calories} kcal',
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

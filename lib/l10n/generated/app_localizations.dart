@@ -2632,6 +2632,48 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Guardada en Mis recetas'**
   String get detailAdaptedSavedBadge;
+
+  /// No description provided for @exploreAiSuggestionsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Sugerencias con IA'**
+  String get exploreAiSuggestionsTitle;
+
+  /// No description provided for @exploreAiSuggestionsSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'5 ideas distintas según tus filtros'**
+  String get exploreAiSuggestionsSubtitle;
+
+  /// No description provided for @exploreAiRefreshFiveBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Nuevas 5'**
+  String get exploreAiRefreshFiveBtn;
+
+  /// No description provided for @exploreAiLoadingFive.
+  ///
+  /// In es, this message translates to:
+  /// **'Generando 5 sugerencias nuevas con IA...'**
+  String get exploreAiLoadingFive;
+
+  /// No description provided for @exploreAiNoKeyTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Activa 5 sugerencias con IA'**
+  String get exploreAiNoKeyTitle;
+
+  /// No description provided for @exploreAiNoKeyBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Configura tu API key gratuita en Ajustes → API Key de Gemini para descubrir 5 recetas nuevas en cada recarga.'**
+  String get exploreAiNoKeyBody;
+
+  /// No description provided for @exploreAiEmptyPrompt.
+  ///
+  /// In es, this message translates to:
+  /// **'Desliza hacia abajo o toca \"Nuevas 5\" para descubrir 5 recetas con IA.'**
+  String get exploreAiEmptyPrompt;
 }
 
 class _AppLocalizationsDelegate

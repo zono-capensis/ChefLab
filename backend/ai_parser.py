@@ -17,6 +17,7 @@ from schemas import (
     DietTagLiteral,
     GeminiRecipeAdaptation,
     GeminiRecipeExtraction,
+    GeminiRecipeSuggestionsBatch,
     GeminiRecipeTranslation,
     IngredientSchema,
     RecipeSchema,
@@ -511,6 +512,175 @@ def generate_recipe_with_gemini(
         instructions=[step.strip() for step in extraction.instructions if step.strip()],
         nutrition=extraction.nutrition,
     )
+
+
+def _normalize_title_key(title: str) -> str:
+    return re.sub(r"\s+", " ", title.strip().lower())
+
+
+def suggest_recipes_with_gemini(
+    *,
+    query: str = "",
+    category: str | None = None,
+    diet_tags: list[str] | None = None,
+    pantry_ingredients: list[str] | None = None,
+    exclude_titles: list[str] | None = None,
+    count: int = 5,
+    lang: str = "es",
+    api_key: str | None = None,
+) -> list[RecipeSchema]:
+    """Generates up to `count` (default 5) distinct recipes in a SINGLE Gemini call (100% BYOK)."""
+    resolved_key, model_name, using_user_key = _get_api_key_and_model(
+        api_key=api_key,
+        model_env_var="GEMINI_GENERATE_MODEL",
+        default_model=DEFAULT_GENERATE_MODEL,
+    )
+    client = genai.Client(api_key=resolved_key)
+    is_english = (lang or "es").strip().lower().startswith("en")
+    target_count = max(1, min(int(count or 5), 5))
+
+    clean_query = (query or "").strip()
+    clean_category = (category or "").strip()
+    if clean_category.lower() in {"", "todas", "all"}:
+        clean_category = ""
+    clean_diets = [d.strip() for d in (diet_tags or []) if d and d.strip()]
+    clean_pantry = [p.strip() for p in (pantry_ingredients or []) if p and p.strip()]
+    clean_excludes = [t.strip() for t in (exclude_titles or []) if t and t.strip()][-20:]
+
+    filters_parts: list[str] = []
+    if clean_query:
+        filters_parts.append(
+            f'Search focus: "{clean_query}"'
+            if is_english
+            else f'Enfoque de búsqueda: "{clean_query}"'
+        )
+    if clean_category:
+        filters_parts.append(
+            f"Meal type: {clean_category}"
+            if is_english
+            else f"Tipo de comida: {clean_category}"
+        )
+    if clean_diets:
+        filters_parts.append(
+            f"Required diet tags: {', '.join(clean_diets)}"
+            if is_english
+            else f"Dietas requeridas: {', '.join(clean_diets)}"
+        )
+    if clean_pantry:
+        filters_parts.append(
+            f"Pantry ingredients to leverage when fitting: {', '.join(clean_pantry[:12])}"
+            if is_english
+            else f"Ingredientes en Mi despensa para aprovechar si encajan: {', '.join(clean_pantry[:12])}"
+        )
+
+    filters_block = "\n".join(filters_parts) if filters_parts else (
+        "No strict filters: suggest a vibrant mix of Colombian, Latin American, and everyday dishes."
+        if is_english
+        else "Sin filtros estrictos: sugiere una mezcla variada de platos colombianos, latinoamericanos y cotidianos."
+    )
+
+    exclude_block = ""
+    if clean_excludes:
+        excluded_list = ", ".join(f'"{title}"' for title in clean_excludes)
+        exclude_block = (
+            f"\nIMPORTANT — DO NOT repeat or suggest close variations of any of these already-shown titles: [{excluded_list}]. "
+            f"All {target_count} recipes MUST be completely distinct dishes."
+            if is_english
+            else f"\nIMPORTANTE — NO repitas ni sugieras variaciones triviales de ninguno de estos títulos ya mostrados: [{excluded_list}]. "
+            f"Las {target_count} recetas DEBEN ser platos completamente distintos."
+        )
+
+    if is_english:
+        prompt = (
+            f"Suggest exactly {target_count} completely distinct, practical, and delicious recipes in natural English.\n"
+            f"{filters_block}{exclude_block}\n"
+            "Return strictly JSON matching the `recipes` array schema: each recipe needs a clear title, "
+            "short description, servings (1-24), realistic prep/cook minutes, category, ingredients with BOTH "
+            "household (cups/tbsp/units) and metric (g/ml) amounts, concise ordered steps (3-5 steps), "
+            "estimated per-serving nutrition, applicable dietTags, and a short English imageQuery (2-4 words)."
+        )
+        system_instruction = _GENERATE_SYSTEM_INSTRUCTION_EN
+    else:
+        prompt = (
+            f"Sugiere exactamente {target_count} recetas completamente distintas, prácticas y deliciosas en español natural.\n"
+            f"{filters_block}{exclude_block}\n"
+            "Devuelve estrictamente JSON con el arreglo `recipes`: cada receta debe incluir título claro, "
+            "descripción breve, porciones (1-24), tiempos de preparación y cocción realistas, categoría, "
+            "ingredientes con medidas caseras (tazas/cdas/unidades) Y métricas (g/ml), pasos claros (3-5 pasos), "
+            "nutrición estimada por porción, dietTags aplicables y una frase corta en inglés en imageQuery (2-4 palabras)."
+        )
+        system_instruction = _GENERATE_SYSTEM_INSTRUCTION
+
+    response = _generate_with_retries(
+        client=client,
+        model_name=model_name,
+        contents=prompt,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            response_mime_type="application/json",
+            response_schema=GeminiRecipeSuggestionsBatch,
+            temperature=0.75,
+        ),
+        using_user_key=using_user_key,
+    )
+
+    batch = _parse_structured_response(response, GeminiRecipeSuggestionsBatch)
+    excluded_keys = {_normalize_title_key(t) for t in clean_excludes}
+    seen_keys: set[str] = set()
+    results: list[RecipeSchema] = []
+
+    for item in batch.recipes:
+        title = item.title.strip()
+        if not title or not item.ingredients or not item.instructions:
+            continue
+        title_key = _normalize_title_key(title)
+        if title_key in excluded_keys or title_key in seen_keys:
+            continue
+        seen_keys.add(title_key)
+
+        slug = re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_")[:24] or "sug"
+        recipe_id = f"ai_sug_{slug}_{uuid.uuid4().hex[:6]}"
+
+        image_query = (item.imageQuery or "").strip() or f"{title} food"
+        unsplash_photo = None
+        try:
+            unsplash_photo = fetch_unsplash_photo(image_query)
+        except Exception:
+            unsplash_photo = None
+
+        merged_diets = list(dict.fromkeys([*item.dietTags, *clean_diets]))
+        results.append(
+            RecipeSchema(
+                id=recipe_id,
+                title=title,
+                description=item.description.strip(),
+                imageUrl=unsplash_photo.imageUrl if unsplash_photo else "",
+                imageAuthor=unsplash_photo.imageAuthor if unsplash_photo else None,
+                imageAuthorUrl=unsplash_photo.imageAuthorUrl if unsplash_photo else None,
+                sourceUrl="",
+                sourcePlatform=SourcePlatform.api,
+                servings=item.servings,
+                prepTimeMinutes=item.prepTimeMinutes,
+                cookTimeMinutes=item.cookTimeMinutes,
+                category=item.category,
+                region=(item.region or "").strip() or None,
+                dietTags=merged_diets,
+                ingredients=item.ingredients,
+                instructions=[s.strip() for s in item.instructions if s.strip()],
+                nutrition=item.nutrition,
+            )
+        )
+        if len(results) >= target_count:
+            break
+
+    if not results:
+        raise AIParserError(
+            "Could not generate distinct recipe suggestions right now. Please try again."
+            if is_english
+            else "No pudimos generar sugerencias distintas en este momento. Intenta de nuevo."
+        )
+
+    return results
 
 
 _DIET_LABELS: dict[str, str] = {
