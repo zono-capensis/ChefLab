@@ -62,7 +62,7 @@ Recipe _makeRecipe(String id, String title) {
   return Recipe(
     id: id,
     title: title,
-    description: 'Receta de prueba para $title.',
+    description: 'Variación de prueba para $title.',
     imageUrl: '',
     sourceUrl: 'https://cheflab.app/ai',
     sourcePlatform: SourcePlatform.manual,
@@ -72,7 +72,7 @@ Recipe _makeRecipe(String id, String title) {
     category: 'Almuerzos',
     ingredients: const [
       Ingredient(
-        name: 'Pechuga de pollo',
+        name: 'Chicharrón crocante',
         amount: 1,
         unit: 'taza',
         metricAmount: 200,
@@ -96,6 +96,7 @@ class _BatchSuggestImportService extends RecipeImportService {
   _BatchSuggestImportService();
 
   int callCount = 0;
+  final List<String?> recordedQueries = [];
   final List<List<String>> recordedExcludeTitles = [];
   final List<String> recordedLangs = [];
 
@@ -111,14 +112,18 @@ class _BatchSuggestImportService extends RecipeImportService {
     String lang = 'es',
   }) async {
     callCount++;
+    recordedQueries.add(query);
     recordedExcludeTitles.add(List<String>.from(excludeTitles));
     recordedLangs.add(lang);
     final batchIndex = callCount;
+    final label = (query != null && query.trim().isNotEmpty)
+        ? query.trim()
+        : 'Sugerencia';
     return List<Recipe>.generate(
       count,
       (i) => _makeRecipe(
         'ai_batch_${batchIndex}_${i + 1}',
-        'Sugerencia IA Lote $batchIndex #${i + 1}',
+        '$label Estilo Lote $batchIndex #${i + 1}',
       ),
     );
   }
@@ -127,7 +132,7 @@ class _BatchSuggestImportService extends RecipeImportService {
 void main() {
   group('RecipeImportService.suggestRecipes (unit)', () {
     test(
-      'sends POST /suggest with BYOK header, count=5, excludeTitles, and parses 5 distinct recipes',
+      'sends POST /suggest with BYOK header, exact query, count=5, excludeTitles, and parses 5 distinct recipes',
       () async {
         RequestOptions? capturedOptions;
         final dio = Dio();
@@ -137,10 +142,16 @@ void main() {
             'recipes': [
               ...List.generate(
                 5,
-                (i) => _makeRecipe('ai_$i', 'Plato Sugerido ${i + 1}').toJson(),
+                (i) => _makeRecipe(
+                  'ai_$i',
+                  'Ceviche de Chicharrón Estilo ${i + 1}',
+                ).toJson(),
               ),
               // Duplicate title that must be filtered out locally.
-              _makeRecipe('ai_dup', 'plato sugerido 1').toJson(),
+              _makeRecipe(
+                'ai_dup',
+                'ceviche de chicharrón estilo 1',
+              ).toJson(),
             ],
           };
           return ResponseBody.fromString(
@@ -159,18 +170,18 @@ void main() {
 
         final results = await service.suggestRecipes(
           baseUrl: 'https://chefia-iodb.onrender.com/',
-          query: 'pollo',
+          query: 'ceviche de chicharrón',
           category: 'Almuerzos',
           dietTags: {'alta_proteina'},
-          pantryIngredients: ['pollo', 'arroz'],
-          excludeTitles: ['Ajiaco Santafereño', 'Bandeja Paisa'],
+          pantryIngredients: ['chicharrón', 'limón'],
+          excludeTitles: ['Ceviche de Chicharrón Clásico'],
           count: 5,
           lang: 'en',
         );
 
         expect(results, hasLength(5));
-        expect(results.first.title, 'Plato Sugerido 1');
-        expect(results.last.title, 'Plato Sugerido 5');
+        expect(results.first.title, 'Ceviche de Chicharrón Estilo 1');
+        expect(results.last.title, 'Ceviche de Chicharrón Estilo 5');
         expect(
           capturedOptions?.uri.toString(),
           'https://chefia-iodb.onrender.com/suggest',
@@ -182,10 +193,10 @@ void main() {
         final body = capturedOptions?.data as Map<String, dynamic>;
         expect(body['count'], 5);
         expect(body['lang'], 'en');
-        expect(body['query'], 'pollo');
+        expect(body['query'], 'ceviche de chicharrón');
         expect(body['category'], 'Almuerzos');
         expect(body['dietTags'], ['alta_proteina']);
-        expect(body['excludeTitles'], ['Ajiaco Santafereño', 'Bandeja Paisa']);
+        expect(body['excludeTitles'], ['Ceviche de Chicharrón Clásico']);
       },
     );
 
@@ -207,6 +218,7 @@ void main() {
         await expectLater(
           () => service.suggestRecipes(
             baseUrl: 'https://chefia-iodb.onrender.com',
+            query: 'ceviche de chicharrón',
           ),
           throwsA(
             isA<RecipeImportException>()
@@ -219,9 +231,9 @@ void main() {
     );
   });
 
-  group('AiSuggestionsNotifier session deduplication (unit)', () {
+  group('AiSuggestionsNotifier query-scoped session deduplication (unit)', () {
     test(
-      'passes previous titles in excludeTitles on subsequent refreshes and caps history at 20',
+      'tracks excludeTitles per active query (capped at 20) and resets cleanly when query changes',
       () async {
         SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
         final prefs = await SharedPreferences.getInstance();
@@ -239,10 +251,12 @@ void main() {
 
         final notifier = container.read(aiSuggestionsProvider.notifier);
 
-        // Batch 1
-        await notifier.refreshSuggestions();
+        // Batch 1 for "ceviche de chicharrón"
+        await notifier.generateFiveForQuery('ceviche de chicharrón');
         var state = container.read(aiSuggestionsProvider);
+        expect(state.activeQuery, 'ceviche de chicharrón');
         expect(state.recipes, hasLength(5));
+        expect(fakeService.recordedQueries.last, 'ceviche de chicharrón');
         expect(fakeService.recordedExcludeTitles.last, isEmpty);
         expect(state.excludeTitles, hasLength(5));
         expect(
@@ -250,35 +264,51 @@ void main() {
           isTrue,
         );
 
-        // Batch 2 -> must send Batch 1's 5 titles in excludeTitles
-        await notifier.refreshSuggestions();
+        // Batch 2 for SAME query -> sends Batch 1's 5 titles in excludeTitles
+        await notifier.generateFiveForQuery('ceviche de chicharrón');
         state = container.read(aiSuggestionsProvider);
+        expect(fakeService.recordedQueries.last, 'ceviche de chicharrón');
         expect(fakeService.recordedExcludeTitles.last, hasLength(5));
         expect(
           fakeService.recordedExcludeTitles.last,
-          contains('Sugerencia IA Lote 1 #1'),
+          contains('ceviche de chicharrón Estilo Lote 1 #1'),
         );
-        expect(state.recipes.first.title, 'Sugerencia IA Lote 2 #1');
+        expect(
+          state.recipes.first.title,
+          'ceviche de chicharrón Estilo Lote 2 #1',
+        );
         expect(state.excludeTitles, hasLength(10));
 
-        // Batches 3, 4, 5 -> 25 total titles generated, rolling cap must stay 20
-        await notifier.refreshSuggestions();
-        await notifier.refreshSuggestions();
-        await notifier.refreshSuggestions();
+        // Batches 3, 4, 5 for SAME query -> 25 total titles, rolling cap stays 20
+        await notifier.generateFiveForQuery('ceviche de chicharrón');
+        await notifier.generateFiveForQuery('ceviche de chicharrón');
+        await notifier.generateFiveForQuery('ceviche de chicharrón');
         state = container.read(aiSuggestionsProvider);
         expect(state.excludeTitles, hasLength(20));
         expect(
           state.excludeTitles,
-          isNot(contains('Sugerencia IA Lote 1 #1')),
+          isNot(contains('ceviche de chicharrón Estilo Lote 1 #1')),
         );
-        expect(state.excludeTitles, contains('Sugerencia IA Lote 5 #5'));
+        expect(
+          state.excludeTitles,
+          contains('ceviche de chicharrón Estilo Lote 5 #5'),
+        );
+
+        // Switching to a NEW query resets excludeTitles so prior dish does not leak!
+        await notifier.generateFiveForQuery('lomo saltado');
+        state = container.read(aiSuggestionsProvider);
+        expect(state.activeQuery, 'lomo saltado');
+        expect(fakeService.recordedQueries.last, 'lomo saltado');
+        expect(fakeService.recordedExcludeTitles.last, isEmpty);
+        expect(state.excludeTitles, hasLength(5));
+        expect(state.recipes.first.title, 'lomo saltado Estilo Lote 6 #1');
       },
     );
   });
 
-  group('Explore & Saved pull-to-refresh and 5 AI suggestions (widget)', () {
+  group('Explore & Saved pull-to-refresh and search-scoped 5 AI recipes (widget)', () {
     testWidgets(
-      'Explore shows compact BYOK card when no Gemini key is set while keeping local recipes and pull-to-refresh working',
+      'Explore hides random AI suggestions when search bar is empty and shows compact BYOK card when searching without API key',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
         final prefs = await SharedPreferences.getInstance();
@@ -301,18 +331,14 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
 
+        // Search bar is empty -> NO random AI suggestions section and ZERO AI calls.
         expect(
           find.byKey(const Key('explore_ai_suggestions_section')),
-          findsOneWidget,
+          findsNothing,
         );
-        expect(
-          find.byKey(const Key('explore_ai_suggestions_no_key_card')),
-          findsOneWidget,
-        );
-        expect(find.text('Activa 5 sugerencias con IA'), findsOneWidget);
         expect(fakeService.callCount, 0);
 
-        // Pull-to-refresh on Explore triggers remote search reload without calling AI when no key is set.
+        // Pull-to-refresh on Explore with empty search reloads catalog without calling AI.
         final initialFetches = searchRepo.randomFetchCount;
         await tester.fling(
           find.byType(CustomScrollView).first,
@@ -324,7 +350,23 @@ void main() {
         expect(searchRepo.randomFetchCount, greaterThan(initialFetches));
         expect(fakeService.callCount, 0);
 
-        // Navigate to My Recipes and verify RefreshIndicator + AlwaysScrollableScrollPhysics on empty state.
+        // Typing a query matching local recipes without API key shows compact BYOK card scoped to query.
+        await tester.enterText(find.byType(TextField).first, 'pollo');
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(
+          find.byKey(const Key('explore_ai_suggestions_section')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('explore_ai_suggestions_no_key_card')),
+          findsOneWidget,
+        );
+        expect(find.text('5 variaciones distintas para "pollo"'), findsOneWidget);
+        expect(fakeService.callCount, 0);
+
+        // Navigate to My Recipes and verify RefreshIndicator on empty state.
         await tester.tap(find.text('Mis recetas'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
@@ -336,7 +378,7 @@ void main() {
     );
 
     testWidgets(
-      'Explore always shows 5 AI suggestions alongside local recipes, and Refresh 5 + Pull-to-Refresh load 5 brand-new non-repeating recipes',
+      'Explore generates 5 query-focused AI variations (never random), supports Refresh 5 + Pull-to-Refresh with excludeTitles, and hides when cleared',
       (WidgetTester tester) async {
         SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
         final prefs = await SharedPreferences.getInstance();
@@ -359,41 +401,96 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 300));
 
-        // 5 AI suggestions loaded even though local mock recipes are already present!
+        // Empty search bar -> no random AI recipes loaded automatically on launch!
+        expect(fakeService.callCount, 0);
+        expect(
+          find.byKey(const Key('explore_ai_suggestions_section')),
+          findsNothing,
+        );
+
+        // Search for "ceviche de chicharrón" (0 local matches).
+        await tester.enterText(
+          find.byType(TextField).first,
+          'ceviche de chicharrón',
+        );
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final generateBtn = find.text(
+          'Generar 5 recetas con IA para "ceviche de chicharrón"',
+        );
+        expect(generateBtn, findsOneWidget);
+
+        // Tap generate -> sends exact query and displays 5 variations of ceviche de chicharrón.
+        await tester.ensureVisible(generateBtn);
+        await tester.pump();
+        await tester.tap(generateBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 200));
+
         expect(fakeService.callCount, 1);
+        expect(fakeService.recordedQueries.last, 'ceviche de chicharrón');
+        expect(fakeService.recordedExcludeTitles.last, isEmpty);
         expect(
           find.byKey(const Key('explore_ai_suggestions_list')),
           findsOneWidget,
         );
-        expect(find.text('Sugerencia IA Lote 1 #1'), findsOneWidget);
+        expect(
+          find.text('ceviche de chicharrón Estilo Lote 1 #1'),
+          findsOneWidget,
+        );
 
-        // Tap "Nuevas 5" button -> sends Batch 1 titles in excludeTitles and displays Batch 2.
-        await tester.tap(find.byKey(const Key('explore_ai_refresh_5_btn')));
+        // Tap "Nuevas 5" -> requests 5 MORE variations of same query excluding Batch 1 titles.
+        final refreshFiveBtn = find.byKey(const Key('explore_ai_refresh_5_btn'));
+        await tester.ensureVisible(refreshFiveBtn);
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(refreshFiveBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
 
         expect(fakeService.callCount, 2);
+        expect(fakeService.recordedQueries.last, 'ceviche de chicharrón');
         expect(
           fakeService.recordedExcludeTitles.last,
-          contains('Sugerencia IA Lote 1 #1'),
+          contains('ceviche de chicharrón Estilo Lote 1 #1'),
         );
-        expect(find.text('Sugerencia IA Lote 2 #1'), findsOneWidget);
-        expect(find.text('Sugerencia IA Lote 1 #1'), findsNothing);
+        expect(
+          find.text('ceviche de chicharrón Estilo Lote 2 #1'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('ceviche de chicharrón Estilo Lote 1 #1'),
+          findsNothing,
+        );
 
-        // Pull-to-refresh on Explore -> reloads both list and AI suggestions with Batch 3.
-        final beforePullFetches = searchRepo.randomFetchCount;
-        await tester.fling(
-          find.byType(CustomScrollView).first,
-          const Offset(0, 350),
-          1000,
+        // Pull-to-refresh while search is active -> reloads search + 5 more non-repeating variations!
+        final beforePullSearches = searchRepo.searchFetchCount;
+        await tester.drag(
+          find.text('Sugerencias con IA'),
+          const Offset(0, 320),
         );
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
 
-        expect(searchRepo.randomFetchCount, greaterThan(beforePullFetches));
+        expect(searchRepo.searchFetchCount, greaterThan(beforePullSearches));
         expect(fakeService.callCount, 3);
+        expect(fakeService.recordedQueries.last, 'ceviche de chicharrón');
         expect(fakeService.recordedExcludeTitles.last, hasLength(10));
-        expect(find.text('Sugerencia IA Lote 3 #1'), findsOneWidget);
+        expect(
+          find.text('ceviche de chicharrón Estilo Lote 3 #1'),
+          findsOneWidget,
+        );
+
+        // Clearing search bar immediately hides AI suggestions (never mixes stale results).
+        await tester.tap(find.byTooltip('Limpiar búsqueda'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.byKey(const Key('explore_ai_suggestions_section')),
+          findsNothing,
+        );
       },
     );
   });

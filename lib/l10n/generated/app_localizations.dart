@@ -254,7 +254,7 @@ abstract class AppLocalizations {
   /// No description provided for @exploreEmptyWithQuery.
   ///
   /// In es, this message translates to:
-  /// **'No encontramos resultados en línea para \"{query}\". Puedes crearla al instante con ChefLab.'**
+  /// **'No encontramos resultados en línea para \"{query}\". Puedes generar 5 recetas al instante con IA.'**
   String exploreEmptyWithQuery(String query);
 
   /// No description provided for @exploreEmptyDefault.
@@ -266,19 +266,19 @@ abstract class AppLocalizations {
   /// No description provided for @exploreGeneratingWithAi.
   ///
   /// In es, this message translates to:
-  /// **'Generando receta con ChefLab...'**
+  /// **'Generando 5 recetas con IA...'**
   String get exploreGeneratingWithAi;
 
   /// No description provided for @exploreGenerateForQuery.
   ///
   /// In es, this message translates to:
-  /// **'Generar receta con ChefLab para \"{query}\"'**
+  /// **'Generar 5 recetas con IA para \"{query}\"'**
   String exploreGenerateForQuery(String query);
 
   /// No description provided for @exploreNotWhatLookingFor.
   ///
   /// In es, this message translates to:
-  /// **'¿No es lo que buscas? Generar receta con ChefLab para \"{query}\"'**
+  /// **'¿No es lo que buscas? Genera 5 recetas con IA para \"{query}\"'**
   String exploreNotWhatLookingFor(String query);
 
   /// No description provided for @exploreMinCharsToGenerate.
@@ -2645,6 +2645,18 @@ abstract class AppLocalizations {
   /// **'5 ideas distintas según tus filtros'**
   String get exploreAiSuggestionsSubtitle;
 
+  /// No description provided for @exploreAiSuggestionsForQuery.
+  ///
+  /// In es, this message translates to:
+  /// **'5 variaciones distintas para \"{query}\"'**
+  String exploreAiSuggestionsForQuery(String query);
+
+  /// No description provided for @exploreAiGenerateFiveBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Generar 5'**
+  String get exploreAiGenerateFiveBtn;
+
   /// No description provided for @exploreAiRefreshFiveBtn.
   ///
   /// In es, this message translates to:
@@ -2654,7 +2666,7 @@ abstract class AppLocalizations {
   /// No description provided for @exploreAiLoadingFive.
   ///
   /// In es, this message translates to:
-  /// **'Generando 5 sugerencias nuevas con IA...'**
+  /// **'Generando 5 variaciones con IA...'**
   String get exploreAiLoadingFive;
 
   /// No description provided for @exploreAiNoKeyTitle.
@@ -2666,14 +2678,20 @@ abstract class AppLocalizations {
   /// No description provided for @exploreAiNoKeyBody.
   ///
   /// In es, this message translates to:
-  /// **'Configura tu API key gratuita en Ajustes → API Key de Gemini para descubrir 5 recetas nuevas en cada recarga.'**
+  /// **'Configura tu API key gratuita en Ajustes → API Key de Gemini para generar 5 variaciones de lo que busques.'**
   String get exploreAiNoKeyBody;
 
   /// No description provided for @exploreAiEmptyPrompt.
   ///
   /// In es, this message translates to:
-  /// **'Desliza hacia abajo o toca \"Nuevas 5\" para descubrir 5 recetas con IA.'**
+  /// **'Toca \"Generar 5\" o desliza hacia abajo para crear 5 variaciones con IA.'**
   String get exploreAiEmptyPrompt;
+
+  /// No description provided for @exploreAiEmptyPromptForQuery.
+  ///
+  /// In es, this message translates to:
+  /// **'Toca \"Generar 5\" o desliza hacia abajo para crear 5 variaciones de \"{query}\".'**
+  String exploreAiEmptyPromptForQuery(String query);
 }
 
 class _AppLocalizationsDelegate

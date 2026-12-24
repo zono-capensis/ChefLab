@@ -12,7 +12,6 @@ import 'package:cheflab/features/explore/explore_providers.dart';
 import 'package:cheflab/features/importer/data/recipe_import_service.dart';
 import 'package:cheflab/features/importer/importer_providers.dart';
 import 'package:cheflab/features/importer/importer_screen.dart';
-import 'package:cheflab/features/recipe_detail/recipe_detail_screen.dart';
 import 'package:cheflab/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -111,6 +110,40 @@ class _TrackingImportService extends RecipeImportService {
   }) async {
     generateCalls += 1;
     return generatedRecipe ?? _generatedDemoRecipe;
+  }
+
+  @override
+  Future<List<Recipe>> suggestRecipes({
+    required String baseUrl,
+    String? query,
+    String? category,
+    Set<String> dietTags = const {},
+    List<String> pantryIngredients = const [],
+    List<String> excludeTitles = const [],
+    int count = 5,
+    String lang = 'es',
+  }) async {
+    generateCalls += 1;
+    final primary = generatedRecipe ?? _generatedDemoRecipe;
+    return [
+      primary,
+      for (var i = 2; i <= count; i++)
+        Recipe(
+          id: '${primary.id}_v$i',
+          title: '${primary.title} Estilo $i',
+          description: primary.description,
+          imageUrl: primary.imageUrl,
+          sourceUrl: primary.sourceUrl,
+          sourcePlatform: primary.sourcePlatform,
+          servings: primary.servings,
+          prepTimeMinutes: primary.prepTimeMinutes,
+          cookTimeMinutes: primary.cookTimeMinutes,
+          category: primary.category,
+          ingredients: primary.ingredients,
+          instructions: primary.instructions,
+          nutrition: primary.nutrition,
+        ),
+    ];
   }
 }
 
@@ -321,7 +354,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       final generateBtn = find.text(
-        'Generar receta con ChefLab para "arepa rellena"',
+        'Generar 5 recetas con IA para "arepa rellena"',
       );
       expect(generateBtn, findsOneWidget);
 
@@ -347,7 +380,7 @@ void main() {
       );
       expect(trackingService.generateCalls, 0);
 
-      // Paste/enter key and save -> persists locally and immediately generates recipe.
+      // Paste/enter key and save -> persists locally and immediately generates 5 variations.
       await tester.enterText(
         find.byKey(const Key('byok_onboarding_key_field')),
         'AIzaSyOnboardedKey123',
@@ -359,7 +392,10 @@ void main() {
 
       expect(await secureStorage.readGeminiApiKey(), 'AIzaSyOnboardedKey123');
       expect(trackingService.generateCalls, 1);
-      expect(find.byType(RecipeDetailScreen), findsOneWidget);
+      expect(
+        find.byKey(const Key('explore_ai_suggestions_list')),
+        findsOneWidget,
+      );
       expect(find.text('Arepa Rellena de Pollo y Aguacate'), findsOneWidget);
     },
   );

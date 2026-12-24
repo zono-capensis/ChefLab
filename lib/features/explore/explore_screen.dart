@@ -23,6 +23,7 @@ class ExploreScreen extends ConsumerStatefulWidget {
 
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   late final TextEditingController _searchController;
+  late final ScrollController _scrollController;
 
   @override
   void initState() {
@@ -30,16 +31,17 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     _searchController = TextEditingController(
       text: ref.read(exploreFilterProvider).query,
     );
+    _scrollController = ScrollController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(exploreRemoteProvider.notifier).loadInitialIfNeeded();
-      ref.read(aiSuggestionsProvider.notifier).loadInitialIfNeeded();
     });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -48,44 +50,35 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final tasks = <Future<void>>[
       ref.read(exploreRemoteProvider.notifier).fetchNow(),
     ];
-    final key = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
-    if (!mounted) return;
-    if (key != null && key.trim().isNotEmpty) {
-      tasks.add(ref.read(aiSuggestionsProvider.notifier).refreshSuggestions());
+    final activeQuery = ref.read(exploreFilterProvider).query.trim();
+    if (activeQuery.length >= 2) {
+      final key = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
+      if (!mounted) return;
+      if (key != null && key.trim().isNotEmpty) {
+        tasks.add(
+          ref
+              .read(aiSuggestionsProvider.notifier)
+              .generateFiveForQuery(activeQuery),
+        );
+      }
     }
     await Future.wait(tasks);
   }
 
-  Future<void> _configureKeyAndLoadSuggestions() async {
-    final isInvalid =
-        ref.read(aiSuggestionsProvider).errorKind ==
-        RecipeImportErrorKind.invalidApiKey;
-    final saved = await showGeminiKeyOnboardingDialog(
-      context,
-      isInvalidKey: isInvalid,
-    );
-    if (!mounted || !saved) return;
-    if (!ref.read(aiSuggestionsProvider).isLoading) {
-      await ref.read(aiSuggestionsProvider.notifier).refreshSuggestions();
+  void _scrollToAiSuggestionsIfNeeded() {
+    if (_scrollController.hasClients && _scrollController.offset > 0) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
     }
   }
 
-  Future<void> _refreshFiveAiSuggestions() async {
-    final hasKey = ref.read(geminiApiKeyProvider).hasKey;
-    if (!hasKey) {
-      await _configureKeyAndLoadSuggestions();
-      return;
-    }
-    await ref.read(aiSuggestionsProvider.notifier).refreshSuggestions();
-  }
-
-  void _clearFilters() {
-    _searchController.clear();
-    ref.read(exploreFilterProvider.notifier).reset();
-    ref.read(exploreRemoteProvider.notifier).fetchNow();
-  }
-
-  Future<void> _generateWithAi(String query) async {
+  Future<void> _generateFiveWithAi(
+    String query, {
+    bool scrollToTop = false,
+  }) async {
     final l10n = context.l10n;
     final trimmed = query.trim();
     if (trimmed.length < 2) {
@@ -104,39 +97,53 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     if (!mounted || !keyReady) return;
 
     final generated = await ref
-        .read(exploreRemoteProvider.notifier)
-        .generateRecipeForQuery(trimmed);
+        .read(aiSuggestionsProvider.notifier)
+        .generateFiveForQuery(trimmed);
     if (!mounted) return;
-    if (generated != null) {
-      context.push('/recipe/${generated.id}');
+    if (generated.isNotEmpty) {
+      if (scrollToTop || (_scrollController.hasClients && _scrollController.offset > 0)) {
+        _scrollToAiSuggestionsIfNeeded();
+      }
       return;
     }
 
-    final latestRemote = ref.read(exploreRemoteProvider);
-    if (latestRemote.generateErrorKind == RecipeImportErrorKind.invalidApiKey) {
+    final latestAi = ref.read(aiSuggestionsProvider);
+    if (latestAi.errorKind == RecipeImportErrorKind.invalidApiKey) {
       final updatedKey = await showGeminiKeyOnboardingDialog(
         context,
         isInvalidKey: true,
       );
       if (!mounted || !updatedKey) return;
       final retried = await ref
-          .read(exploreRemoteProvider.notifier)
-          .generateRecipeForQuery(trimmed);
-      if (!mounted || retried == null) return;
-      context.push('/recipe/${retried.id}');
+          .read(aiSuggestionsProvider.notifier)
+          .generateFiveForQuery(trimmed);
+      if (!mounted || retried.isEmpty) return;
+      if (scrollToTop) {
+        _scrollToAiSuggestionsIfNeeded();
+      }
     }
   }
 
-  Future<void> _configureKeyAndGenerate(String query) async {
+  Future<void> _configureKeyAndGenerateFive(
+    String query, {
+    bool scrollToTop = false,
+  }) async {
     final isInvalid =
-        ref.read(exploreRemoteProvider).generateErrorKind ==
+        ref.read(aiSuggestionsProvider).errorKind ==
         RecipeImportErrorKind.invalidApiKey;
     final saved = await showGeminiKeyOnboardingDialog(
       context,
       isInvalidKey: isInvalid,
     );
     if (!mounted || !saved) return;
-    await _generateWithAi(query);
+    await _generateFiveWithAi(query, scrollToTop: scrollToTop);
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    ref.read(exploreFilterProvider.notifier).reset();
+    ref.read(aiSuggestionsProvider.notifier).clear();
+    ref.read(exploreRemoteProvider.notifier).fetchNow();
   }
 
   void _toggleSaveWithFeedback(Recipe recipe, bool wasSaved) {
@@ -241,22 +248,25 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final savedIds = ref.watch(savedRecipeIdsProvider);
     final pantryItems = ref.watch(pantryProvider);
     final hasPantryItems = sections.hasPantryItems;
+    final trimmedQuery = filter.query.trim();
+    final hasActiveSearchQuery = trimmedQuery.length >= 2;
+    final aiMatchesCurrentQuery =
+        hasActiveSearchQuery && aiSuggestionsState.matchesQuery(trimmedQuery);
+    final scopedAiState = aiMatchesCurrentQuery
+        ? aiSuggestionsState
+        : const AiSuggestionsState();
+    final hasAiResultsForQuery = scopedAiState.recipes.isNotEmpty;
+    final showAiSuggestionsSection =
+        hasActiveSearchQuery &&
+        (!sections.isEmpty ||
+            hasAiResultsForQuery ||
+            scopedAiState.isLoading ||
+            scopedAiState.errorMessage != null);
 
     // Refresh remote suggestions automatically when Mi despensa changes from its tab.
     ref.listen<List<String>>(pantryProvider, (previous, next) {
       if (previous != null && previous != next) {
         ref.read(exploreRemoteProvider.notifier).scheduleDebouncedSearch();
-      }
-    });
-
-    // Automatically fetch 5 AI suggestions as soon as the user configures a BYOK key
-    // (ignoring initial async hydration from secure storage, handled by loadInitialIfNeeded).
-    ref.listen<GeminiApiKeyState>(geminiApiKeyProvider, (previous, next) {
-      if (previous != null &&
-          previous.isLoaded &&
-          !previous.hasKey &&
-          next.hasKey) {
-        ref.read(aiSuggestionsProvider.notifier).refreshSuggestions();
       }
     });
 
@@ -275,6 +285,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
         key: const Key('explore_refresh_indicator'),
         onRefresh: _handlePullToRefresh,
         child: CustomScrollView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
           SliverAppBar(
@@ -381,6 +392,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                             ref
                                 .read(exploreFilterProvider.notifier)
                                 .setQuery('');
+                            ref.read(aiSuggestionsProvider.notifier).clear();
                             ref.read(exploreRemoteProvider.notifier).fetchNow();
                           },
                           icon: const Icon(Icons.close_rounded),
@@ -460,24 +472,27 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
               ),
             ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: _AiSuggestionsSection(
-                state: aiSuggestionsState,
-                hasApiKey: geminiKeyState.hasKey,
-                savedIds: savedIds,
-                onRefreshFive: _refreshFiveAiSuggestions,
-                onConfigureKey: _configureKeyAndLoadSuggestions,
-                onOpenSettings: () => context.go('/settings'),
-                onOpenRecipe: (recipe, heroTag) => context.push(
-                  '/recipe/${recipe.id}',
-                  extra: heroTag,
+          if (showAiSuggestionsSection)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: _AiSuggestionsSection(
+                  query: trimmedQuery,
+                  state: scopedAiState,
+                  hasApiKey: geminiKeyState.hasKey,
+                  savedIds: savedIds,
+                  onRefreshFive: () => _generateFiveWithAi(trimmedQuery),
+                  onConfigureKey: () =>
+                      _configureKeyAndGenerateFive(trimmedQuery),
+                  onOpenSettings: () => context.go('/settings'),
+                  onOpenRecipe: (recipe, heroTag) => context.push(
+                    '/recipe/${recipe.id}',
+                    extra: heroTag,
+                  ),
+                  onToggleSave: _toggleSaveWithFeedback,
                 ),
-                onToggleSave: _toggleSaveWithFeedback,
               ),
             ),
-          ),
           if (remoteState.isLoading)
             SliverToBoxAdapter(
               child: Padding(
@@ -526,6 +541,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 itemBuilder: (context, index) => const _RecipeCardSkeleton(),
               ),
             )
+          else if (sections.isEmpty &&
+              (hasAiResultsForQuery || scopedAiState.isLoading))
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    onPressed: _clearFilters,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: Text(l10n.exploreClearFilters),
+                  ),
+                ),
+              ),
+            )
           else if (sections.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
@@ -552,76 +582,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        filter.query.trim().length >= 2
-                            ? l10n.exploreEmptyWithQuery(filter.query.trim())
+                        hasActiveSearchQuery
+                            ? l10n.exploreEmptyWithQuery(trimmedQuery)
                             : l10n.exploreEmptyDefault,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      if (remoteState.isGeneratingAi &&
-                          remoteState.isGeneratingSlow) ...[
-                        const SizedBox(height: 12),
-                        _BackendWakingHintPill(text: l10n.backendWakingHint),
-                      ],
-                      if (remoteState.generateError != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          remoteState.generateErrorKind?.localizedMessage(
-                                l10n,
-                              ) ??
-                              remoteState.generateError!,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colorScheme.error,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        if (remoteState.generateErrorKind ==
-                            RecipeImportErrorKind.serviceUnavailable) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            l10n.backendOfflineLocalFallbackNote,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                        if (remoteState.isGenerateAuthError) ...[
-                          const SizedBox(height: 10),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              FilledButton.tonalIcon(
-                                onPressed: () => _configureKeyAndGenerate(
-                                  filter.query.trim(),
-                                ),
-                                icon: const Icon(Icons.key_rounded, size: 18),
-                                label: Text(l10n.byokConfigureKeyBtn),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => context.go('/settings'),
-                                icon: const Icon(
-                                  Icons.settings_outlined,
-                                  size: 18,
-                                ),
-                                label: Text(l10n.importerGoToSettings),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ],
                       const SizedBox(height: 16),
-                      if (filter.query.trim().length >= 2) ...[
+                      if (hasActiveSearchQuery) ...[
                         FilledButton.icon(
-                          onPressed: remoteState.isGeneratingAi
+                          onPressed: scopedAiState.isLoading
                               ? null
-                              : () => _generateWithAi(filter.query.trim()),
-                          icon: remoteState.isGeneratingAi
+                              : () => _generateFiveWithAi(trimmedQuery),
+                          icon: scopedAiState.isLoading
                               ? SizedBox(
                                   width: 18,
                                   height: 18,
@@ -632,11 +607,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                                 )
                               : const Icon(Icons.auto_awesome_rounded),
                           label: Text(
-                            remoteState.isGeneratingAi
+                            scopedAiState.isLoading
                                 ? l10n.exploreGeneratingWithAi
-                                : l10n.exploreGenerateForQuery(
-                                    filter.query.trim(),
-                                  ),
+                                : l10n.exploreGenerateForQuery(trimmedQuery),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -761,20 +734,23 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               sectionKey: 'discover',
             ),
           ],
-          if (!sections.isEmpty && filter.query.trim().isNotEmpty)
+          if (!sections.isEmpty && hasActiveSearchQuery)
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
                 child: _GenerateRecipeFooterCard(
-                  query: filter.query.trim(),
-                  isGenerating: remoteState.isGeneratingAi,
-                  isGeneratingSlow: remoteState.isGeneratingSlow,
-                  errorMessage: remoteState.generateError,
-                  errorKind: remoteState.generateErrorKind,
-                  isAuthError: remoteState.isGenerateAuthError,
-                  onGenerate: () => _generateWithAi(filter.query.trim()),
-                  onConfigureKey: () =>
-                      _configureKeyAndGenerate(filter.query.trim()),
+                  query: trimmedQuery,
+                  isGenerating: scopedAiState.isLoading,
+                  isGeneratingSlow: scopedAiState.isSlowWait,
+                  errorMessage: scopedAiState.errorMessage,
+                  errorKind: scopedAiState.errorKind,
+                  isAuthError: scopedAiState.isAuthError,
+                  onGenerate: () =>
+                      _generateFiveWithAi(trimmedQuery, scrollToTop: true),
+                  onConfigureKey: () => _configureKeyAndGenerateFive(
+                    trimmedQuery,
+                    scrollToTop: true,
+                  ),
                   onOpenSettings: () => context.go('/settings'),
                 ),
               ),
@@ -788,6 +764,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
 class _AiSuggestionsSection extends StatelessWidget {
   const _AiSuggestionsSection({
+    required this.query,
     required this.state,
     required this.hasApiKey,
     required this.savedIds,
@@ -798,6 +775,7 @@ class _AiSuggestionsSection extends StatelessWidget {
     required this.onToggleSave,
   });
 
+  final String query;
   final AiSuggestionsState state;
   final bool hasApiKey;
   final Set<String> savedIds;
@@ -814,6 +792,9 @@ class _AiSuggestionsSection extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final displayError =
         state.errorKind?.localizedMessage(l10n) ?? state.errorMessage;
+    final actionLabel = state.recipes.isNotEmpty
+        ? l10n.exploreAiRefreshFiveBtn
+        : l10n.exploreAiGenerateFiveBtn;
 
     return Column(
       key: const Key('explore_ai_suggestions_section'),
@@ -846,7 +827,7 @@ class _AiSuggestionsSection extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    l10n.exploreAiSuggestionsSubtitle,
+                    l10n.exploreAiSuggestionsForQuery(query),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
@@ -871,8 +852,13 @@ class _AiSuggestionsSection extends StatelessWidget {
                         height: 14,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.refresh_rounded, size: 17),
-                label: Text(l10n.exploreAiRefreshFiveBtn),
+                    : Icon(
+                        state.recipes.isNotEmpty
+                            ? Icons.refresh_rounded
+                            : Icons.auto_awesome_rounded,
+                        size: 17,
+                      ),
+                label: Text(actionLabel),
               ),
           ],
         ),
@@ -1097,7 +1083,7 @@ class _AiSuggestionsSection extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      l10n.exploreAiEmptyPrompt,
+                      l10n.exploreAiEmptyPromptForQuery(query),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -1110,7 +1096,7 @@ class _AiSuggestionsSection extends StatelessWidget {
                       minimumSize: const Size(0, 36),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
-                    child: Text(l10n.exploreAiRefreshFiveBtn),
+                    child: Text(actionLabel),
                   ),
                 ],
               ),

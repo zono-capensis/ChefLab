@@ -405,9 +405,10 @@ final exploreRemoteProvider =
       ExploreRemoteNotifier.new,
     );
 
-/// State for the always-visible block of 5 rotating AI recipe suggestions in Explore.
+/// State for the search-scoped 5 rotating AI recipe variations in Explore.
 class AiSuggestionsState {
   const AiSuggestionsState({
+    this.activeQuery,
     this.recipes = const [],
     this.excludeTitles = const [],
     this.isLoading = false,
@@ -418,6 +419,8 @@ class AiSuggestionsState {
     this.hasLoadedOnce = false,
   });
 
+  /// Exact search query for which [recipes] and [excludeTitles] were generated.
+  final String? activeQuery;
   final List<Recipe> recipes;
   final List<String> excludeTitles;
   final bool isLoading;
@@ -427,7 +430,16 @@ class AiSuggestionsState {
   final bool isAuthError;
   final bool hasLoadedOnce;
 
+  /// Returns `true` when this state belongs to [rawQuery] (normalized).
+  bool matchesQuery(String rawQuery) {
+    final normalizedRaw = TextNormalizer.normalize(rawQuery);
+    final normalizedStored = TextNormalizer.normalize(activeQuery ?? '');
+    return normalizedRaw.isNotEmpty && normalizedRaw == normalizedStored;
+  }
+
   AiSuggestionsState copyWith({
+    String? activeQuery,
+    bool clearActiveQuery = false,
     List<Recipe>? recipes,
     List<String>? excludeTitles,
     bool? isLoading,
@@ -439,6 +451,7 @@ class AiSuggestionsState {
     bool? hasLoadedOnce,
   }) {
     return AiSuggestionsState(
+      activeQuery: clearActiveQuery ? null : (activeQuery ?? this.activeQuery),
       recipes: recipes ?? this.recipes,
       excludeTitles: excludeTitles ?? this.excludeTitles,
       isLoading: isLoading ?? this.isLoading,
@@ -451,8 +464,8 @@ class AiSuggestionsState {
   }
 }
 
-/// Manages the permanent 5-recipe AI suggestions carousel on Explore with
-/// in-memory session title deduplication (`excludeTitles`, capped at 20).
+/// Manages the 5-recipe AI suggestions block on Explore strictly scoped to the
+/// user's active search query, with per-query session title deduplication (`excludeTitles`, capped at 20).
 class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
   static const int batchSize = 5;
   static const int maxExcludedTitles = 20;
@@ -504,47 +517,57 @@ class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
     );
   }
 
-  /// Automatically fetches the initial 5 AI suggestions once when a BYOK key exists.
-  Future<void> loadInitialIfNeeded() async {
-    if (state.hasLoadedOnce || state.isLoading || _disposed) return;
-    final apiKey = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
-    if (_disposed ||
-        state.hasLoadedOnce ||
-        state.isLoading ||
-        apiKey == null ||
-        apiKey.trim().isEmpty) {
-      return;
-    }
-    await refreshSuggestions();
+  /// Clears any previously generated AI suggestions and resets session history.
+  void clear() {
+    _activeRequestId++;
+    _coldStartTimer?.cancel();
+    state = const AiSuggestionsState();
   }
 
-  /// Fetches 5 brand-new AI recipe suggestions matching the active Explore filters,
-  /// sending the rolling session [excludeTitles] so the model avoids repeats.
-  Future<void> refreshSuggestions() async {
-    if (_disposed) return;
+  /// Fetches 5 distinct AI variations strictly matching [rawQuery] and active filters.
+  /// When called repeatedly for the same query, sends accumulated [excludeTitles]
+  /// so Gemini generates 5 brand-new variations without repeating prior titles.
+  Future<List<Recipe>> generateFiveForQuery(String rawQuery) async {
+    final trimmed = rawQuery.trim();
+    if (trimmed.length < 2 || _disposed) return const [];
 
     final apiKey = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
-    if (_disposed) return;
+    if (_disposed) return const [];
+    final isSameQuery = state.matchesQuery(trimmed);
+
     if (apiKey == null || apiKey.trim().isEmpty) {
       _coldStartTimer?.cancel();
       state = state.copyWith(
+        activeQuery: trimmed,
+        recipes: isSameQuery ? state.recipes : const [],
+        excludeTitles: isSameQuery ? state.excludeTitles : const [],
         isLoading: false,
         isSlowWait: false,
-        clearError: true,
+        errorMessage: RecipeImportService.missingApiKeyMessage,
+        errorKind: RecipeImportErrorKind.missingApiKey,
+        isAuthError: true,
       );
-      return;
+      return const [];
     }
 
     final requestId = ++_activeRequestId;
     _coldStartTimer?.cancel();
 
+    final currentRecipes = isSameQuery ? state.recipes : const <Recipe>[];
+    final currentExcludes = isSameQuery
+        ? state.excludeTitles
+        : const <String>[];
+
     final filter = ref.read(exploreFilterProvider);
     final pantryItems = ref.read(pantryProvider);
     final settings = ref.read(settingsProvider);
     final importService = ref.read(recipeImportServiceProvider);
-    final excludedForRequest = List<String>.unmodifiable(state.excludeTitles);
+    final excludedForRequest = List<String>.unmodifiable(currentExcludes);
 
     state = state.copyWith(
+      activeQuery: trimmed,
+      recipes: currentRecipes,
+      excludeTitles: currentExcludes,
       isLoading: true,
       isSlowWait: false,
       clearError: true,
@@ -560,7 +583,7 @@ class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
     try {
       final fetched = await importService.suggestRecipes(
         baseUrl: settings.importApiBaseUrl,
-        query: filter.query.trim().isEmpty ? null : filter.query.trim(),
+        query: trimmed,
         category: filter.selectedCategory == 'Todas'
             ? null
             : filter.selectedCategory,
@@ -571,15 +594,16 @@ class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
         lang: settings.effectiveLanguageCode,
       );
 
-      if (_disposed || requestId != _activeRequestId) return;
+      if (_disposed || requestId != _activeRequestId) return const [];
 
       ref.read(remoteRecipesCacheProvider.notifier).putAll(fetched);
       final updatedExcluded = mergeExcludedTitles(
-        state.excludeTitles,
+        currentExcludes,
         fetched.map((recipe) => recipe.title),
       );
 
       state = state.copyWith(
+        activeQuery: trimmed,
         recipes: List<Recipe>.unmodifiable(fetched),
         excludeTitles: updatedExcluded,
         isLoading: false,
@@ -587,9 +611,11 @@ class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
         clearError: true,
         hasLoadedOnce: true,
       );
+      return fetched;
     } on RecipeImportException catch (error) {
-      if (_disposed || requestId != _activeRequestId) return;
+      if (_disposed || requestId != _activeRequestId) return const [];
       state = state.copyWith(
+        activeQuery: trimmed,
         isLoading: false,
         isSlowWait: false,
         errorMessage: error.message,
@@ -597,9 +623,11 @@ class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
         isAuthError: error.isAuthError,
         hasLoadedOnce: true,
       );
+      return const [];
     } catch (_) {
-      if (_disposed || requestId != _activeRequestId) return;
+      if (_disposed || requestId != _activeRequestId) return const [];
       state = state.copyWith(
+        activeQuery: trimmed,
         isLoading: false,
         isSlowWait: false,
         errorMessage: RecipeImportService.serviceUnavailableMessage,
@@ -607,11 +635,23 @@ class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
         isAuthError: false,
         hasLoadedOnce: true,
       );
+      return const [];
     } finally {
       if (requestId == _activeRequestId) {
         _coldStartTimer?.cancel();
       }
     }
+  }
+
+  /// Refreshes 5 variations for the current Explore search query, or clears
+  /// stale suggestions when the search bar is empty.
+  Future<void> refreshSuggestions() async {
+    final query = ref.read(exploreFilterProvider).query.trim();
+    if (query.length < 2) {
+      clear();
+      return;
+    }
+    await generateFiveForQuery(query);
   }
 }
 

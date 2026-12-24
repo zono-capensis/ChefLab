@@ -548,12 +548,6 @@ def suggest_recipes_with_gemini(
     clean_excludes = [t.strip() for t in (exclude_titles or []) if t and t.strip()][-20:]
 
     filters_parts: list[str] = []
-    if clean_query:
-        filters_parts.append(
-            f'Search focus: "{clean_query}"'
-            if is_english
-            else f'Enfoque de búsqueda: "{clean_query}"'
-        )
     if clean_category:
         filters_parts.append(
             f"Meal type: {clean_category}"
@@ -573,41 +567,80 @@ def suggest_recipes_with_gemini(
             else f"Ingredientes en Mi despensa para aprovechar si encajan: {', '.join(clean_pantry[:12])}"
         )
 
-    filters_block = "\n".join(filters_parts) if filters_parts else (
-        "No strict filters: suggest a vibrant mix of Colombian, Latin American, and everyday dishes."
-        if is_english
-        else "Sin filtros estrictos: sugiere una mezcla variada de platos colombianos, latinoamericanos y cotidianos."
-    )
+    if clean_query:
+        query_block = (
+            f'MANDATORY SEARCH CONSTRAINT: The user specifically searched for "{clean_query}".\n'
+            f'ALL {target_count} recipes MUST be {target_count} distinct variations, styles, or interpretations of "{clean_query}" '
+            f'(keeping "{clean_query}" as the core dish or hero ingredient).\n'
+            f'STRICTLY FORBIDDEN: DO NOT return unrelated or random dishes (such as random quinoa bowls, rice pudding, or off-topic recipes).\n'
+            f'Make each of the {target_count} variations clearly distinct in technique, seasoning, toppings, or regional twist '
+            f'(e.g. traditional, crispy, spicy, citrus/tropical, lighter/high-protein) and reflect "{clean_query}" in every title.'
+            if is_english
+            else f'RESTRICCIÓN OBLIGATORIA DE BÚSQUEDA: El usuario buscó específicamente "{clean_query}".\n'
+            f'TODAS las {target_count} recetas DEBEN ser {target_count} variaciones, versiones o estilos distintos de "{clean_query}" '
+            f'(manteniendo "{clean_query}" como plato principal o ingrediente protagonista según la búsqueda).\n'
+            f'PROHIBIDO devolver recetas aleatorias o ajenas a "{clean_query}" (como bowls de quinoa, arroz con leche u otros platos sin relación).\n'
+            f'Diferencia claramente cada una de las {target_count} versiones en técnica, perfil de sabor, acompañamiento o estilo regional '
+            f'(por ejemplo: tradicional, crocante, picante, cítrico/tropical, ligero/fit) y refleja "{clean_query}" en cada título.'
+        )
+        filters_block = (
+            f"{query_block}\n" + "\n".join(filters_parts)
+            if filters_parts
+            else query_block
+        )
+    else:
+        filters_block = "\n".join(filters_parts) if filters_parts else (
+            "No strict filters: suggest a vibrant mix of Colombian, Latin American, and everyday dishes."
+            if is_english
+            else "Sin filtros estrictos: sugiere una mezcla variada de platos colombianos, latinoamericanos y cotidianos."
+        )
 
     exclude_block = ""
     if clean_excludes:
         excluded_list = ", ".join(f'"{title}"' for title in clean_excludes)
-        exclude_block = (
-            f"\nIMPORTANT — DO NOT repeat or suggest close variations of any of these already-shown titles: [{excluded_list}]. "
-            f"All {target_count} recipes MUST be completely distinct dishes."
-            if is_english
-            else f"\nIMPORTANTE — NO repitas ni sugieras variaciones triviales de ninguno de estos títulos ya mostrados: [{excluded_list}]. "
-            f"Las {target_count} recetas DEBEN ser platos completamente distintos."
-        )
+        if clean_query:
+            exclude_block = (
+                f'\nIMPORTANT — DO NOT repeat or suggest close variations of any of these already-shown titles: [{excluded_list}]. '
+                f'Generate {target_count} BRAND-NEW distinct variations of "{clean_query}" that are different from all previous ones.'
+                if is_english
+                else f'\nIMPORTANTE — NO repitas ni sugieras variaciones triviales de ninguno de estos títulos ya mostrados: [{excluded_list}]. '
+                f'Genera {target_count} NUEVAS variaciones distintas de "{clean_query}" diferentes a todas las anteriores.'
+            )
+        else:
+            exclude_block = (
+                f"\nIMPORTANT — DO NOT repeat or suggest close variations of any of these already-shown titles: [{excluded_list}]. "
+                f"All {target_count} recipes MUST be completely distinct dishes."
+                if is_english
+                else f"\nIMPORTANTE — NO repitas ni sugieras variaciones triviales de ninguno de estos títulos ya mostrados: [{excluded_list}]. "
+                f"Las {target_count} recetas DEBEN ser platos completamente distintos."
+            )
 
     if is_english:
         prompt = (
-            f"Suggest exactly {target_count} completely distinct, practical, and delicious recipes in natural English.\n"
-            f"{filters_block}{exclude_block}\n"
-            "Return strictly JSON matching the `recipes` array schema: each recipe needs a clear title, "
-            "short description, servings (1-24), realistic prep/cook minutes, category, ingredients with BOTH "
-            "household (cups/tbsp/units) and metric (g/ml) amounts, concise ordered steps (3-5 steps), "
-            "estimated per-serving nutrition, applicable dietTags, and a short English imageQuery (2-4 words)."
+            (
+                f'Generate exactly {target_count} completely distinct variations of "{clean_query}" in natural English.\n'
+                if clean_query
+                else f"Suggest exactly {target_count} completely distinct, practical, and delicious recipes in natural English.\n"
+            )
+            + f"{filters_block}{exclude_block}\n"
+            + "Return strictly JSON matching the `recipes` array schema: each recipe needs a clear title, "
+            + "short description, servings (1-24), realistic prep/cook minutes, category, ingredients with BOTH "
+            + "household (cups/tbsp/units) and metric (g/ml) amounts, concise ordered steps (3-5 steps), "
+            + "estimated per-serving nutrition, applicable dietTags, and a short English imageQuery (2-4 words)."
         )
         system_instruction = _GENERATE_SYSTEM_INSTRUCTION_EN
     else:
         prompt = (
-            f"Sugiere exactamente {target_count} recetas completamente distintas, prácticas y deliciosas en español natural.\n"
-            f"{filters_block}{exclude_block}\n"
-            "Devuelve estrictamente JSON con el arreglo `recipes`: cada receta debe incluir título claro, "
-            "descripción breve, porciones (1-24), tiempos de preparación y cocción realistas, categoría, "
-            "ingredientes con medidas caseras (tazas/cdas/unidades) Y métricas (g/ml), pasos claros (3-5 pasos), "
-            "nutrición estimada por porción, dietTags aplicables y una frase corta en inglés en imageQuery (2-4 palabras)."
+            (
+                f'Genera exactamente {target_count} variaciones completamente distintas de "{clean_query}" en español natural.\n'
+                if clean_query
+                else f"Sugiere exactamente {target_count} recetas completamente distintas, prácticas y deliciosas en español natural.\n"
+            )
+            + f"{filters_block}{exclude_block}\n"
+            + "Devuelve estrictamente JSON con el arreglo `recipes`: cada receta debe incluir título claro, "
+            + "descripción breve, porciones (1-24), tiempos de preparación y cocción realistas, categoría, "
+            + "ingredientes con medidas caseras (tazas/cdas/unidades) Y métricas (g/ml), pasos claros (3-5 pasos), "
+            + "nutrición estimada por porción, dietTags aplicables y una frase corta en inglés en imageQuery (2-4 palabras)."
         )
         system_instruction = _GENERATE_SYSTEM_INSTRUCTION
 
@@ -619,7 +652,7 @@ def suggest_recipes_with_gemini(
             system_instruction=system_instruction,
             response_mime_type="application/json",
             response_schema=GeminiRecipeSuggestionsBatch,
-            temperature=0.75,
+            temperature=0.65 if clean_query else 0.75,
         ),
         using_user_key=using_user_key,
     )

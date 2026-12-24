@@ -91,7 +91,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String exploreEmptyWithQuery(String query) {
-    return 'No encontramos resultados en línea para \"$query\". Puedes crearla al instante con ChefLab.';
+    return 'No encontramos resultados en línea para \"$query\". Puedes generar 5 recetas al instante con IA.';
   }
 
   @override
@@ -99,16 +99,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'Prueba con otro ingrediente o vuelve a explorar todas las categorías.';
 
   @override
-  String get exploreGeneratingWithAi => 'Generando receta con ChefLab...';
+  String get exploreGeneratingWithAi => 'Generando 5 recetas con IA...';
 
   @override
   String exploreGenerateForQuery(String query) {
-    return 'Generar receta con ChefLab para \"$query\"';
+    return 'Generar 5 recetas con IA para \"$query\"';
   }
 
   @override
   String exploreNotWhatLookingFor(String query) {
-    return '¿No es lo que buscas? Generar receta con ChefLab para \"$query\"';
+    return '¿No es lo que buscas? Genera 5 recetas con IA para \"$query\"';
   }
 
   @override
@@ -1505,19 +1505,32 @@ class AppLocalizationsEs extends AppLocalizations {
       '5 ideas distintas según tus filtros';
 
   @override
+  String exploreAiSuggestionsForQuery(String query) {
+    return '5 variaciones distintas para \"$query\"';
+  }
+
+  @override
+  String get exploreAiGenerateFiveBtn => 'Generar 5';
+
+  @override
   String get exploreAiRefreshFiveBtn => 'Nuevas 5';
 
   @override
-  String get exploreAiLoadingFive => 'Generando 5 sugerencias nuevas con IA...';
+  String get exploreAiLoadingFive => 'Generando 5 variaciones con IA...';
 
   @override
   String get exploreAiNoKeyTitle => 'Activa 5 sugerencias con IA';
 
   @override
   String get exploreAiNoKeyBody =>
-      'Configura tu API key gratuita en Ajustes → API Key de Gemini para descubrir 5 recetas nuevas en cada recarga.';
+      'Configura tu API key gratuita en Ajustes → API Key de Gemini para generar 5 variaciones de lo que busques.';
 
   @override
   String get exploreAiEmptyPrompt =>
-      'Desliza hacia abajo o toca \"Nuevas 5\" para descubrir 5 recetas con IA.';
+      'Toca \"Generar 5\" o desliza hacia abajo para crear 5 variaciones con IA.';
+
+  @override
+  String exploreAiEmptyPromptForQuery(String query) {
+    return 'Toca \"Generar 5\" o desliza hacia abajo para crear 5 variaciones de \"$query\".';
+  }
 }

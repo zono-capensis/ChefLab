@@ -68,6 +68,39 @@ class _FakeGenerateService extends RecipeImportService {
     lastGeneratedQuery = query;
     return generatedRecipe;
   }
+
+  @override
+  Future<List<Recipe>> suggestRecipes({
+    required String baseUrl,
+    String? query,
+    String? category,
+    Set<String> dietTags = const {},
+    List<String> pantryIngredients = const [],
+    List<String> excludeTitles = const [],
+    int count = 5,
+    String lang = 'es',
+  }) async {
+    lastGeneratedQuery = query;
+    return [
+      generatedRecipe,
+      for (var i = 2; i <= count; i++)
+        Recipe(
+          id: '${generatedRecipe.id}_v$i',
+          title: '${generatedRecipe.title} #$i',
+          description: generatedRecipe.description,
+          imageUrl: generatedRecipe.imageUrl,
+          sourceUrl: generatedRecipe.sourceUrl,
+          sourcePlatform: generatedRecipe.sourcePlatform,
+          servings: generatedRecipe.servings,
+          prepTimeMinutes: generatedRecipe.prepTimeMinutes,
+          cookTimeMinutes: generatedRecipe.cookTimeMinutes,
+          category: generatedRecipe.category,
+          ingredients: generatedRecipe.ingredients,
+          instructions: generatedRecipe.instructions,
+          nutrition: generatedRecipe.nutrition,
+        ),
+    ];
+  }
 }
 
 const _aiAjiacoRecipe = Recipe(
@@ -290,7 +323,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       final generateBtn = find.text(
-        'Generar receta con ChefLab para "ajiaco"',
+        'Generar 5 recetas con IA para "ajiaco"',
       );
       expect(generateBtn, findsOneWidget);
 
@@ -302,6 +335,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(fakeGenerate.lastGeneratedQuery, 'ajiaco');
+      expect(
+        find.byKey(const Key('explore_ai_suggestions_list')),
+        findsOneWidget,
+      );
+      expect(find.text('Ajiaco Santafereño Tradicional'), findsOneWidget);
+
+      // Open the first generated variation to verify Detail + Share button.
+      await tester.tap(find.text('Ajiaco Santafereño Tradicional').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+
       expect(find.byType(RecipeDetailScreen), findsOneWidget);
       expect(find.text('Ajiaco Santafereño Tradicional'), findsOneWidget);
       expect(find.byTooltip('Compartir receta'), findsOneWidget);
@@ -337,7 +382,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       final footerTitle = find.text(
-        '¿No es lo que buscas? Generar receta con ChefLab para "pollo"',
+        '¿No es lo que buscas? Genera 5 recetas con IA para "pollo"',
       );
       await tester.scrollUntilVisible(
         footerTitle,
@@ -348,7 +393,7 @@ void main() {
       expect(footerTitle, findsOneWidget);
 
       final generateBtn = find.text(
-        'Generar receta con ChefLab para "pollo"',
+        'Generar 5 recetas con IA para "pollo"',
       );
       await tester.ensureVisible(generateBtn);
       await tester.tap(generateBtn);
@@ -357,7 +402,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(fakeGenerate.lastGeneratedQuery, 'pollo');
-      expect(find.byType(RecipeDetailScreen), findsOneWidget);
+      expect(
+        find.byKey(const Key('explore_ai_suggestions_list')),
+        findsOneWidget,
+      );
+      expect(find.text('Ajiaco Santafereño Tradicional'), findsOneWidget);
     },
   );
 
