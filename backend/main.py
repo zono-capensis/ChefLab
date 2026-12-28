@@ -34,6 +34,10 @@ from extractor import (  # noqa: E402
     VideoExtractionError,
     detect_platform,
     extract_video_content,
+    extract_web_page_metadata,
+    fetch_web_page_html,
+    parse_jsonld_recipe_from_html,
+    validate_web_recipe_url,
 )
 from rate_limiter import (  # noqa: E402
     InMemoryRateLimiter,
@@ -102,8 +106,8 @@ def _require_gemini_api_key(x_gemini_api_key: str | None) -> str:
 
 app = FastAPI(
     title="ChefLab API",
-    description="Microservicio de ChefLab para extraer, generar, sugerir, adaptar y traducir recetas estructuradas desde YouTube, Instagram, TikTok, Facebook y APIs externas.",
-    version="1.7.2",
+    description="Microservicio de ChefLab para extraer, generar, sugerir, adaptar y traducir recetas estructuradas desde YouTube, Instagram, TikTok, Facebook, sitios web/blogs y APIs externas.",
+    version="1.9.0",
 )
 
 app.add_middleware(
@@ -161,25 +165,87 @@ async def validate_key(
     "/extract",
     response_model=RecipeSchema,
     tags=["Recetas"],
-    summary="Extraer receta estructurada desde una URL de video",
+    summary="Extraer receta estructurada desde un video o página web/blog (JSON-LD + fallback BYOK)",
     dependencies=[Depends(_limit_extract)],
 )
 async def extract_recipe(
     payload: ExtractRequest,
     x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
 ) -> RecipeSchema:
-    """Recibe una URL pública de YouTube, Instagram, TikTok o Facebook y devuelve una receta en español."""
-    user_api_key = _require_gemini_api_key(x_gemini_api_key)
+    """Extrae una receta desde YouTube/Instagram/TikTok/Facebook o cualquier blog web (usando JSON-LD sin gastar cuota de Gemini cuando está disponible)."""
+    video_platform = detect_platform(payload.url)
+    if video_platform is None:
+        safe_web_url = validate_web_recipe_url(payload.url)
+        if safe_web_url is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "URL no soportada o no permitida. Ingresa un enlace público "
+                    "http(s) de YouTube, Instagram, TikTok, Facebook o un blog de recetas."
+                ),
+            )
 
-    platform = detect_platform(payload.url)
-    if platform is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "URL no soportada. Ingresa un enlace válido de YouTube, "
-                "Instagram, TikTok o Facebook."
-            ),
+        try:
+            html_text = await asyncio.to_thread(fetch_web_page_html, safe_web_url)
+        except UnsupportedPlatformError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        except VideoExtractionError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+
+        # 1) Fast path: structured schema.org JSON-LD Recipe -> zero Gemini quota spent!
+        jsonld_recipe = parse_jsonld_recipe_from_html(
+            html_text,
+            source_url=safe_web_url,
         )
+        if jsonld_recipe is not None:
+            return jsonld_recipe
+
+        # 2) Fallback: clean main page text + BYOK Gemini structuring.
+        user_api_key = _require_gemini_api_key(x_gemini_api_key)
+        web_metadata = extract_web_page_metadata(safe_web_url, html_text)
+        if not web_metadata.has_meaningful_text:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=(
+                    "No pudimos extraer suficiente texto de esta página web "
+                    "para identificar una receta."
+                ),
+            )
+        try:
+            return await asyncio.to_thread(
+                parse_recipe_with_gemini,
+                web_metadata,
+                api_key=user_api_key,
+            )
+        except NotARecipeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+        except (MissingApiKeyError, InvalidApiKeyError) as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=str(exc),
+            ) from exc
+        except AIServiceBusyError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=str(exc),
+            ) from exc
+        except AIParserError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=str(exc),
+            ) from exc
+
+    # Video platform flow (YouTube, Instagram, TikTok, Facebook).
+    user_api_key = _require_gemini_api_key(x_gemini_api_key)
 
     try:
         metadata = await asyncio.to_thread(extract_video_content, payload.url)

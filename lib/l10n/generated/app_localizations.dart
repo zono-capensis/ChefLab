@@ -632,13 +632,13 @@ abstract class AppLocalizations {
   /// No description provided for @importerHeroTitle.
   ///
   /// In es, this message translates to:
-  /// **'Convierte cualquier video en una receta clara'**
+  /// **'Convierte cualquier video o blog en una receta clara'**
   String get importerHeroTitle;
 
   /// No description provided for @importerHeroBody.
   ///
   /// In es, this message translates to:
-  /// **'Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefLab.'**
+  /// **'Pega un enlace de YouTube, Instagram, TikTok, Facebook o cualquier blog/sitio web de recetas (JSON-LD sin gastar cuota + fallback con IA).'**
   String get importerHeroBody;
 
   /// No description provided for @importerReceivedFromShare.
@@ -650,7 +650,7 @@ abstract class AppLocalizations {
   /// No description provided for @importerLinkLabel.
   ///
   /// In es, this message translates to:
-  /// **'Enlace del video'**
+  /// **'Enlace del video o sitio web'**
   String get importerLinkLabel;
 
   /// No description provided for @importerClearLinkTooltip.
@@ -3028,6 +3028,78 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Ver todas'**
   String get collectionsShowAllBtn;
+
+  /// No description provided for @detailNutritionAiEstimatedBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Estimación por IA'**
+  String get detailNutritionAiEstimatedBadge;
+
+  /// No description provided for @cookingModeAskAssistantTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Preguntar al asistente'**
+  String get cookingModeAskAssistantTooltip;
+
+  /// No description provided for @cookingModeAskAssistantTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Asistente de cocina'**
+  String get cookingModeAskAssistantTitle;
+
+  /// No description provided for @cookingModeAskAssistantSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Contexto: Paso {step} de {total} · {title}'**
+  String cookingModeAskAssistantSubtitle(int step, int total, String title);
+
+  /// No description provided for @cookingModeAssistantQuickSub.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Cómo sustituyo un ingrediente?'**
+  String get cookingModeAssistantQuickSub;
+
+  /// No description provided for @cookingModeAssistantQuickTechnique.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Qué significa la técnica de este paso?'**
+  String get cookingModeAssistantQuickTechnique;
+
+  /// No description provided for @cookingModeAssistantQuickDone.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Cómo sé si ya está listo?'**
+  String get cookingModeAssistantQuickDone;
+
+  /// No description provided for @cookingModeAssistantQuickTexture.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Por qué me quedó muy líquido/espeso?'**
+  String get cookingModeAssistantQuickTexture;
+
+  /// No description provided for @cookingModeAssistantInputHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe tu duda sobre este paso...'**
+  String get cookingModeAssistantInputHint;
+
+  /// No description provided for @cookingModeAssistantSendTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Enviar pregunta'**
+  String get cookingModeAssistantSendTooltip;
+
+  /// No description provided for @cookingModeAssistantThinking.
+  ///
+  /// In es, this message translates to:
+  /// **'Consultando con tu asistente culinario...'**
+  String get cookingModeAssistantThinking;
+
+  /// No description provided for @cookingModeAssistantNoKeyBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Configura tu clave gratuita en Ajustes → API Key de Gemini para hacer preguntas contextuales directamente desde tu dispositivo.'**
+  String get cookingModeAssistantNoKeyBody;
 }
 
 class _AppLocalizationsDelegate

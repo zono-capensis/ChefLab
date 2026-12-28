@@ -12,6 +12,7 @@ import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/collections_provider.dart';
 import '../../core/providers/cooking_journal_provider.dart';
+import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/utils/macrolab_link_builder.dart';
@@ -30,6 +31,7 @@ import '../meal_planner/meal_planner_provider.dart';
 import '../pantry/pantry_provider.dart';
 import '../shopping_list/shopping_list_provider.dart';
 import 'cooking_mode_screen.dart';
+import 'data/cooking_assistant_service.dart';
 
 enum _NutritionBasis { perServing, per100g }
 
@@ -468,10 +470,13 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     required MeasurementUnit activeUnit,
   }) async {
     final converter = ref.read(unitConverterProvider);
+    final assistantService = ref.read(cookingAssistantServiceProvider);
+    final lang = ref.read(settingsProvider).effectiveLanguageCode;
+    final router = GoRouter.of(context);
     final updatedSteps = await Navigator.of(context).push<Set<int>>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (context) => CookingModeScreen(
+        builder: (cookContext) => CookingModeScreen(
           recipe: recipe,
           targetServings: activeServings,
           scaleMultiplier: scaleMultiplier,
@@ -487,6 +492,15 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
             });
           },
           converter: converter,
+          assistantService: assistantService,
+          apiKeyProvider: () => ref.read(geminiApiKeyProvider).apiKey,
+          onRequestConfigureKey: (dialogCtx) =>
+              showGeminiKeyOnboardingDialog(dialogCtx),
+          onOpenSettings: () {
+            Navigator.of(cookContext).pop(_completedSteps);
+            router.go('/settings');
+          },
+          languageCode: lang,
         ),
       ),
     );
@@ -779,7 +793,25 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       updateScaleMultiplier(normalizedNext / baseServings);
     }
 
-    void toggleSave() {
+    Future<void> toggleSave() async {
+      // Any AI-generated recipe passes through the editable preview before being saved definitively.
+      if (!isSaved && recipe.id.startsWith('ai_')) {
+        final reviewed = await showRecipeEditorModal(context, recipe);
+        if (reviewed == null || !context.mounted) return;
+        ref.read(recipesProvider.notifier).addRecipe(reviewed);
+        ref.read(savedRecipeIdsProvider.notifier).save(reviewed.id);
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.fixed,
+              duration: const Duration(seconds: 2),
+              content: Text(l10n.detailSavedToMyRecipesSnack),
+            ),
+          );
+        return;
+      }
+
       ref.read(savedRecipeIdsProvider.notifier).toggleRecipe(recipe);
       ScaffoldMessenger.of(context)
         ..clearSnackBars()
@@ -1729,11 +1761,49 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                     },
                   ),
                   const SizedBox(height: 28),
-                  Text(
-                    l10n.detailNutritionTitle,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.detailNutritionTitle,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      if (recipe.nutritionEstimatedByAi)
+                        Container(
+                          key: const Key('detail_nutrition_ai_badge'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.tertiaryContainer.withValues(
+                              alpha: 0.75,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 13,
+                                color: colorScheme.onTertiaryContainer,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                l10n.detailNutritionAiEstimatedBadge,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: colorScheme.onTertiaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 4),
                   Text(

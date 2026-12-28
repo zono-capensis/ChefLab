@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/models/models.dart';
 import '../../../core/utils/recipe_scaling_converter.dart';
+import '../../../core/utils/recipe_validator.dart';
 import 'recipe_import_service.dart';
 
 /// Client-side Gemini Vision OCR client (100% BYOK).
@@ -395,7 +396,7 @@ Devuelve ÚNICAMENTE JSON válido (sin bloques markdown ni texto extra) con esta
     final region = (decoded['region'] as String? ?? '').trim();
     final category = _normalizeCategory(decoded['category'] as String?);
 
-    return Recipe(
+    final parsed = Recipe(
       id: 'ocr_${_clock().millisecondsSinceEpoch}',
       title: title,
       description: description.isNotEmpty
@@ -415,7 +416,21 @@ Devuelve ÚNICAMENTE JSON válido (sin bloques markdown ni texto extra) con esta
       ingredients: ingredients,
       instructions: instructions,
       nutrition: nutrition,
+      nutritionEstimatedByAi: true,
     );
+
+    try {
+      return RecipeValidator.sanitize(
+        parsed,
+        markNutritionEstimatedByAi: true,
+        fallbackLang: lang,
+      );
+    } on RecipeValidationException {
+      throw const RecipeImportException(
+        'La receta extraída está incompleta (faltan título, ingredientes o pasos).',
+        kind: RecipeImportErrorKind.malformedResponse,
+      );
+    }
   }
 
   static RecipeImportException _mapDioError(DioException error) {

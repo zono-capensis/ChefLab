@@ -4,15 +4,22 @@ import html
 import ipaddress
 import json
 import re
+import unicodedata
 import urllib.error
 import urllib.request
+import uuid
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 
 import yt_dlp
 
-from schemas import SourcePlatform
+from schemas import (
+    IngredientSchema,
+    NutritionInfoSchema,
+    RecipeSchema,
+    SourcePlatform,
+)
 
 _SUPPORTED_DOMAINS: dict[SourcePlatform, tuple[str, ...]] = {
     SourcePlatform.youtube: ("youtube.com", "youtu.be"),
@@ -33,8 +40,83 @@ _PREFERRED_LANG_PREFIXES: tuple[str, ...] = (
 
 _PREFERRED_SUB_FORMATS: tuple[str, ...] = ("json3", "vtt", "srv3", "srv1", "ttml")
 _MAX_SUBTITLE_BYTES = 512_000
+_MAX_HTML_BYTES = 1_000_000
 _MAX_TRANSCRIPT_CHARS = 12_000
 _MAX_DESCRIPTION_CHARS = 6_000
+
+_JSONLD_SCRIPT_RE = re.compile(
+    r"""<script[^>]+type\s*=\s*["']application/ld\+json["'][^>]*>(.*?)</script>""",
+    re.IGNORECASE | re.DOTALL,
+)
+_NOISE_TAG_RE = re.compile(
+    r"<(script|style|noscript|svg|nav|header|footer|aside|iframe|form)\b[^>]*>.*?</\1>",
+    re.IGNORECASE | re.DOTALL,
+)
+_TITLE_TAG_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+_OG_IMAGE_RE = re.compile(
+    r"""<meta[^>]+property\s*=\s*["']og:image["'][^>]+content\s*=\s*["']([^"']+)["']""",
+    re.IGNORECASE,
+)
+_ISO_DURATION_RE = re.compile(
+    r"^P(?:(?P<days>\d+)D)?(?:T(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+)S)?)?$",
+    re.IGNORECASE,
+)
+_LEADING_NUMBER_RE = re.compile(
+    r"^\s*(?:(?P<whole>\d+)\s+(?P<num>\d+)\s*/\s*(?P<den>\d+)|(?P<fnum>\d+)\s*/\s*(?P<fden>\d+)|(?P<dec>\d+(?:[.,]\d+)?))\s*(?P<rest>.*)$"
+)
+_KNOWN_UNITS: dict[str, tuple[str, float, str]] = {
+    "g": ("g", 1.0, "g"),
+    "gr": ("g", 1.0, "g"),
+    "gramo": ("g", 1.0, "g"),
+    "gramos": ("g", 1.0, "g"),
+    "gram": ("g", 1.0, "g"),
+    "grams": ("g", 1.0, "g"),
+    "kg": ("kg", 1000.0, "g"),
+    "kilo": ("kg", 1000.0, "g"),
+    "kilos": ("kg", 1000.0, "g"),
+    "mg": ("mg", 0.001, "g"),
+    "oz": ("oz", 28.35, "g"),
+    "ounce": ("oz", 28.35, "g"),
+    "ounces": ("oz", 28.35, "g"),
+    "lb": ("lb", 453.6, "g"),
+    "lbs": ("lb", 453.6, "g"),
+    "pound": ("lb", 453.6, "g"),
+    "pounds": ("lb", 453.6, "g"),
+    "ml": ("ml", 1.0, "ml"),
+    "l": ("l", 1000.0, "ml"),
+    "litro": ("l", 1000.0, "ml"),
+    "litros": ("l", 1000.0, "ml"),
+    "liter": ("l", 1000.0, "ml"),
+    "liters": ("l", 1000.0, "ml"),
+    "cup": ("cup", 240.0, "ml"),
+    "cups": ("cups", 240.0, "ml"),
+    "taza": ("taza", 240.0, "ml"),
+    "tazas": ("tazas", 240.0, "ml"),
+    "tbsp": ("tbsp", 15.0, "ml"),
+    "tablespoon": ("tbsp", 15.0, "ml"),
+    "tablespoons": ("tbsp", 15.0, "ml"),
+    "cda": ("cda", 15.0, "ml"),
+    "cdas": ("cdas", 15.0, "ml"),
+    "cucharada": ("cda", 15.0, "ml"),
+    "cucharadas": ("cdas", 15.0, "ml"),
+    "tsp": ("tsp", 5.0, "ml"),
+    "teaspoon": ("tsp", 5.0, "ml"),
+    "teaspoons": ("tsp", 5.0, "ml"),
+    "cdta": ("cdta", 5.0, "ml"),
+    "cdtas": ("cdtas", 5.0, "ml"),
+    "cucharadita": ("cdta", 5.0, "ml"),
+    "cucharaditas": ("cdtas", 5.0, "ml"),
+    "clove": ("clove", 5.0, "g"),
+    "cloves": ("cloves", 5.0, "g"),
+    "diente": ("diente", 5.0, "g"),
+    "dientes": ("dientes", 5.0, "g"),
+    "pinch": ("pinch", 2.0, "g"),
+    "pizca": ("pizca", 2.0, "g"),
+    "slice": ("slice", 25.0, "g"),
+    "slices": ("slices", 25.0, "g"),
+    "can": ("can", 400.0, "g"),
+    "lata": ("lata", 400.0, "g"),
+}
 
 
 class UnsupportedPlatformError(Exception):
@@ -363,4 +445,411 @@ def _friendly_ytdlp_error(raw_error: str) -> str:
     return (
         "No pudimos extraer los datos de este enlace. "
         "Asegúrate de que sea un video público de YouTube, Instagram, TikTok o Facebook."
+    )
+
+
+def validate_web_recipe_url(raw_url: str) -> str | None:
+    """Validates a public HTTP(S) web/blog URL using SSRF-safe hostname & credential checks."""
+    cleaned = raw_url.strip()
+    if not _is_safe_public_http_url(cleaned):
+        return None
+    try:
+        parsed = urlparse(cleaned)
+    except ValueError:
+        return None
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host or "." not in host:
+        return None
+    return cleaned
+
+
+def fetch_web_page_html(
+    raw_url: str,
+    *,
+    timeout: float = 10.0,
+    max_bytes: int = _MAX_HTML_BYTES,
+) -> str:
+    """Downloads HTML from a validated public web URL with short timeout and size cap."""
+    safe_url = validate_web_recipe_url(raw_url)
+    if safe_url is None:
+        raise UnsupportedPlatformError(
+            "La URL no es válida o no está permitida por seguridad."
+        )
+
+    req = urllib.request.Request(
+        safe_url,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (compatible; ChefLabBot/1.9; +https://github.com/zono-capensis/ChefLab)"
+            ),
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "es-CO,es;q=0.9,en;q=0.8",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            final_url = response.geturl()
+            if final_url and not _is_safe_public_http_url(final_url):
+                raise UnsupportedPlatformError(
+                    "La redirección apunta a un destino no permitido."
+                )
+            raw_bytes = response.read(max_bytes)
+            charset = response.headers.get_content_charset() or "utf-8"
+    except UnsupportedPlatformError:
+        raise
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise VideoExtractionError(
+            "No pudimos acceder a la página web. Verifica que el enlace sea público e inténtalo de nuevo."
+        ) from exc
+
+    return raw_bytes.decode(charset, errors="ignore")
+
+
+def _parse_iso_duration_minutes(raw: Any) -> int:
+    if isinstance(raw, (int, float)):
+        return max(0, min(int(raw), 1440))
+    if not isinstance(raw, str):
+        return 0
+    match = _ISO_DURATION_RE.match(raw.strip())
+    if not match:
+        nums = re.findall(r"\d+", raw)
+        return max(0, min(int(nums[0]), 1440)) if nums else 0
+    days = int(match.group("days") or 0)
+    hours = int(match.group("hours") or 0)
+    minutes = int(match.group("minutes") or 0)
+    seconds = int(match.group("seconds") or 0)
+    total = (days * 1440) + (hours * 60) + minutes + (1 if seconds >= 30 else 0)
+    return max(0, min(total, 1440))
+
+
+def _parse_servings(raw: Any) -> int:
+    if isinstance(raw, list) and raw:
+        raw = raw[0]
+    if isinstance(raw, (int, float)):
+        return max(1, min(int(round(raw)), 24))
+    if isinstance(raw, str):
+        match = re.search(r"\d+", raw)
+        if match:
+            return max(1, min(int(match.group(0)), 24))
+    return 2
+
+
+def _extract_image_url(raw: Any) -> str:
+    if isinstance(raw, str):
+        return raw.strip() if _is_safe_public_http_url(raw) else ""
+    if isinstance(raw, list):
+        for item in raw:
+            resolved = _extract_image_url(item)
+            if resolved:
+                return resolved
+        return ""
+    if isinstance(raw, dict):
+        for key in ("url", "contentUrl"):
+            candidate = raw.get(key)
+            if isinstance(candidate, str) and _is_safe_public_http_url(candidate):
+                return candidate.strip()
+    return ""
+
+
+def _map_jsonld_category(raw_category: Any) -> str:
+    if isinstance(raw_category, list):
+        raw_category = " ".join(str(x) for x in raw_category)
+    text = str(raw_category or "").strip().lower()
+    if any(k in text for k in ("breakfast", "desayuno", "brunch")):
+        return "Desayunos"
+    if any(k in text for k in ("dessert", "postre", "dulce", "sweet", "cake", "cookie")):
+        return "Dulce"
+    if any(k in text for k in ("dinner", "cena", "supper")):
+        return "Cenas"
+    if any(k in text for k in ("salad", "ensalada", "healthy", "saludable")):
+        return "Saludable"
+    return "Almuerzos"
+
+
+def _normalize_ingredient_key(text: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", text.strip().lower())
+    without_accents = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9\s]", " ", without_accents)).strip()
+
+
+def _parse_ingredient_line(raw_line: str) -> IngredientSchema | None:
+    cleaned = html.unescape(re.sub(r"\s+", " ", raw_line)).strip(" •-*\t\r\n")
+    if not cleaned:
+        return None
+
+    optional = "opcional" in cleaned.lower() or "optional" in cleaned.lower()
+    amount = 1.0
+    unit = "unidad"
+    metric_amount = 0.0
+    metric_unit: str = "g"
+    name = cleaned
+
+    match = _LEADING_NUMBER_RE.match(cleaned)
+    if match:
+        if match.group("whole") is not None:
+            den = int(match.group("den")) or 1
+            amount = int(match.group("whole")) + (int(match.group("num")) / den)
+        elif match.group("fnum") is not None:
+            den = int(match.group("fden")) or 1
+            amount = int(match.group("fnum")) / den
+        elif match.group("dec") is not None:
+            amount = float(match.group("dec").replace(",", "."))
+
+        rest = (match.group("rest") or "").strip()
+        tokens = rest.split(None, 1)
+        if tokens:
+            first_token = tokens[0].strip(".,()").lower()
+            if first_token in _KNOWN_UNITS:
+                canon_unit, factor, m_unit = _KNOWN_UNITS[first_token]
+                unit = canon_unit
+                metric_amount = round(max(0.0, amount * factor), 1)
+                metric_unit = m_unit
+                name = tokens[1].strip() if len(tokens) > 1 else cleaned
+            else:
+                name = rest or cleaned
+
+    # Strip leading Spanish/English connector "de " / "of "
+    name = re.sub(r"^(?:de|of)\s+", "", name, flags=re.IGNORECASE).strip()
+    if not name:
+        name = cleaned
+
+    return IngredientSchema(
+        name=name,
+        amount=round(amount, 2) if amount > 0 else 1.0,
+        unit=unit,
+        metricAmount=max(0.0, metric_amount),
+        metricUnit="ml" if metric_unit == "ml" else "g",
+        optional=optional,
+    )
+
+
+def _extract_jsonld_instructions(raw: Any) -> list[str]:
+    steps: list[str] = []
+
+    def _walk(node: Any) -> None:
+        if isinstance(node, str):
+            for part in node.splitlines():
+                cleaned = html.unescape(re.sub(r"<[^>]+>", " ", part))
+                cleaned = re.sub(r"\s+", " ", cleaned).strip()
+                cleaned = re.sub(r"^(?:paso\s*)?\d+[.):\-]\s*", "", cleaned, flags=re.IGNORECASE).strip()
+                if cleaned:
+                    steps.append(cleaned)
+            return
+        if isinstance(node, list):
+            for item in node:
+                _walk(item)
+            return
+        if isinstance(node, dict):
+            if isinstance(node.get("text"), str):
+                _walk(node["text"])
+            elif isinstance(node.get("name"), str) and not node.get("itemListElement"):
+                _walk(node["name"])
+            if "itemListElement" in node:
+                _walk(node["itemListElement"])
+
+    _walk(raw)
+    # Deduplicate consecutive identical steps
+    deduped: list[str] = []
+    for step in steps:
+        if not deduped or deduped[-1].lower() != step.lower():
+            deduped.append(step)
+    return deduped
+
+
+def _parse_nutrition_number(raw: Any) -> float:
+    if isinstance(raw, (int, float)):
+        return max(0.0, float(raw))
+    if isinstance(raw, str):
+        match = re.search(r"\d+(?:[.,]\d+)?", raw)
+        if match:
+            return max(0.0, float(match.group(0).replace(",", ".")))
+    return 0.0
+
+
+def _parse_jsonld_nutrition(raw: Any) -> NutritionInfoSchema:
+    if not isinstance(raw, dict):
+        return NutritionInfoSchema(
+            calories=0,
+            proteinG=0.0,
+            carbsG=0.0,
+            fatG=0.0,
+            fiberG=0.0,
+            sugarG=0.0,
+            sodiumMg=0,
+        )
+    return NutritionInfoSchema(
+        calories=int(round(_parse_nutrition_number(raw.get("calories")))),
+        proteinG=round(_parse_nutrition_number(raw.get("proteinContent")), 1),
+        carbsG=round(_parse_nutrition_number(raw.get("carbohydrateContent")), 1),
+        fatG=round(_parse_nutrition_number(raw.get("fatContent")), 1),
+        fiberG=round(_parse_nutrition_number(raw.get("fiberContent")), 1),
+        sugarG=round(_parse_nutrition_number(raw.get("sugarContent")), 1),
+        sodiumMg=int(round(_parse_nutrition_number(raw.get("sodiumContent")))),
+    )
+
+
+def _find_recipe_jsonld_node(node: Any) -> dict[str, Any] | None:
+    if isinstance(node, list):
+        for item in node:
+            found = _find_recipe_jsonld_node(item)
+            if found is not None:
+                return found
+        return None
+    if isinstance(node, dict):
+        raw_type = node.get("@type")
+        types = raw_type if isinstance(raw_type, list) else [raw_type]
+        for t in types:
+            if isinstance(t, str) and t.strip().lower() in ("recipe", "https://schema.org/recipe", "http://schema.org/recipe"):
+                return node
+        if "@graph" in node:
+            found = _find_recipe_jsonld_node(node["@graph"])
+            if found is not None:
+                return found
+        for val in node.values():
+            if isinstance(val, (dict, list)):
+                found = _find_recipe_jsonld_node(val)
+                if found is not None:
+                    return found
+    return None
+
+
+def parse_jsonld_recipe_from_html(
+    html_text: str,
+    *,
+    source_url: str = "",
+) -> RecipeSchema | None:
+    """Extracts a Recipe directly from `<script type="application/ld+json">` without calling Gemini."""
+    if not html_text:
+        return None
+
+    recipe_node: dict[str, Any] | None = None
+    for match in _JSONLD_SCRIPT_RE.finditer(html_text):
+        raw_json = html.unescape(match.group(1)).strip()
+        if not raw_json:
+            continue
+        try:
+            decoded = json.loads(raw_json)
+        except json.JSONDecodeError:
+            continue
+        recipe_node = _find_recipe_jsonld_node(decoded)
+        if recipe_node is not None:
+            break
+
+    if recipe_node is None:
+        return None
+
+    title = html.unescape(str(recipe_node.get("name") or "")).strip()
+    if not title:
+        return None
+
+    raw_ingredients = recipe_node.get("recipeIngredient") or recipe_node.get("ingredients") or []
+    if isinstance(raw_ingredients, str):
+        raw_ingredients = raw_ingredients.splitlines()
+
+    ingredients: list[IngredientSchema] = []
+    seen_ing_keys: set[str] = set()
+    if isinstance(raw_ingredients, list):
+        for raw_line in raw_ingredients:
+            parsed = _parse_ingredient_line(str(raw_line))
+            if parsed is None:
+                continue
+            dedup_key = f"{_normalize_ingredient_key(parsed.name)}|{parsed.amount}|{parsed.unit.lower()}"
+            if dedup_key in seen_ing_keys:
+                continue
+            seen_ing_keys.add(dedup_key)
+            ingredients.append(parsed)
+
+    instructions = _extract_jsonld_instructions(recipe_node.get("recipeInstructions"))
+    if not ingredients or not instructions:
+        return None
+
+    description = html.unescape(
+        re.sub(r"<[^>]+>", " ", str(recipe_node.get("description") or ""))
+    )
+    description = re.sub(r"\s+", " ", description).strip()
+    if not description:
+        description = f"Receta importada desde {urlparse(source_url).hostname or 'la web'}."
+
+    prep_min = _parse_iso_duration_minutes(recipe_node.get("prepTime"))
+    cook_min = _parse_iso_duration_minutes(recipe_node.get("cookTime"))
+    if prep_min == 0 and cook_min == 0:
+        total_min = _parse_iso_duration_minutes(recipe_node.get("totalTime"))
+        cook_min = total_min
+
+    servings = _parse_servings(recipe_node.get("recipeYield"))
+    category = _map_jsonld_category(recipe_node.get("recipeCategory"))
+    image_url = _extract_image_url(recipe_node.get("image"))
+    nutrition = _parse_jsonld_nutrition(recipe_node.get("nutrition"))
+
+    raw_cuisine = recipe_node.get("recipeCuisine")
+    if isinstance(raw_cuisine, list) and raw_cuisine:
+        raw_cuisine = raw_cuisine[0]
+    region = str(raw_cuisine).strip() if isinstance(raw_cuisine, str) and raw_cuisine.strip() else None
+
+    slug = re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_")[:24] or "web"
+    recipe_id = f"web_{slug}_{uuid.uuid4().hex[:6]}"
+
+    return RecipeSchema(
+        id=recipe_id,
+        title=title,
+        description=description,
+        imageUrl=image_url,
+        sourceUrl=source_url.strip(),
+        sourcePlatform=SourcePlatform.web,
+        servings=servings,
+        prepTimeMinutes=prep_min,
+        cookTimeMinutes=cook_min,
+        category=category,
+        region=region,
+        ingredients=ingredients,
+        instructions=instructions,
+        nutrition=nutrition,
+        nutritionEstimatedByAi=False,
+    )
+
+
+def extract_clean_web_text(
+    html_text: str,
+    *,
+    max_chars: int = _MAX_TRANSCRIPT_CHARS,
+) -> tuple[str, str, str]:
+    """Strips scripts/styles/nav/footer and returns `(page_title, clean_text, og_image)`."""
+    title_match = _TITLE_TAG_RE.search(html_text)
+    page_title = (
+        html.unescape(re.sub(r"\s+", " ", title_match.group(1))).strip()
+        if title_match
+        else ""
+    )
+
+    og_match = _OG_IMAGE_RE.search(html_text)
+    og_image = og_match.group(1).strip() if og_match else ""
+    if og_image and not _is_safe_public_http_url(og_image):
+        og_image = ""
+
+    without_noise = _NOISE_TAG_RE.sub(" ", html_text)
+    without_tags = re.sub(r"<[^>]+>", " ", without_noise)
+    unescaped = html.unescape(without_tags)
+    clean_text = re.sub(r"\s+", " ", unescaped).strip()[:max_chars]
+    return page_title, clean_text, og_image
+
+
+def extract_web_page_metadata(
+    raw_url: str,
+    html_text: str,
+) -> ExtractedVideoMetadata:
+    """Wraps cleaned web page text into ExtractedVideoMetadata for the BYOK Gemini fallback."""
+    page_title, clean_text, og_image = extract_clean_web_text(html_text)
+    parsed = urlparse(raw_url.strip())
+    host = (parsed.hostname or "web").lower()
+    return ExtractedVideoMetadata(
+        url=raw_url.strip(),
+        platform=SourcePlatform.web,
+        video_id=uuid.uuid4().hex[:10],
+        title=page_title or host,
+        description=clean_text[:_MAX_DESCRIPTION_CHARS],
+        thumbnail_url=og_image,
+        duration_seconds=None,
+        uploader=host,
+        transcript=clean_text[_MAX_DESCRIPTION_CHARS:_MAX_TRANSCRIPT_CHARS],
+        transcript_language=None,
     )

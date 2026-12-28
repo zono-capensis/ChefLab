@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v1.8.0-C85A28?style=flat-square" alt="Release v1.8.0" />
+  <img src="https://img.shields.io/badge/Release-v1.9.0-C85A28?style=flat-square" alt="Release v1.9.0" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License: MIT" />
 </p>
 
@@ -26,7 +26,7 @@
 
 ## Overview
 
-**ChefLab** (`v1.8.0`) is an open-source mobile recipe management, weekly meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both client-side Vision OCR and a lightweight **FastAPI** backend) and **Unsplash**.
+**ChefLab** (`v1.9.0`) is an open-source mobile recipe management, weekly meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both client-side Vision OCR & Cook Mode Assistant and a lightweight **FastAPI** backend) and **Unsplash**.
 
 Designed around two core principles:
 
@@ -37,8 +37,17 @@ ChefLab is part of the **Lab** Android personal health suite alongside **FormLab
 
 ---
 
-## Key Features (`v1.8.0`)
+## Key Features (`v1.9.0`)
 
+- **Web & Blog Recipe Import — JSON-LD + BYOK Fallback (`v1.9.0`)**
+  - Paste any public **recipe blog or website URL** (in addition to YouTube, Instagram, TikTok, and Facebook) in the **Import** tab—protected by strict SSRF hostname/credential validation.
+  - **Zero-Quota Fast Path**: Fetches HTML with a short timeout and parses standard `<script type="application/ld+json">` (`@type: "Recipe"`) directly **without spending Gemini quota**.
+  - **BYOK Fallback**: When a page lacks JSON-LD, strips scripts/styles/navigation to extract clean main text and structures the recipe using the user's personal `X-Gemini-Api-Key`, opening straight into the editable preview.
+- **Strict AI Recipe Validation (`v1.9.0`)**
+  - Every AI-generated or scraped recipe passes through a pure sanitizer (`RecipeValidator.sanitize`) enforcing `servings > 0`, bounded non-negative prep/cook times, non-empty deduplicated ingredients, non-empty steps, and non-negative nutrition—displaying a discreet **AI estimate** badge when nutritional values were estimated by AI.
+- **Contextual Cook Mode Assistant (`v1.9.0`)**
+  - Discreet **"Ask assistant" / "Preguntar al asistente"** modal sheet inside **Cook Mode** with 4 one-tap quick chips (*ingredient substitution*, *step technique*, *doneness check*, *texture fix*) and custom question input.
+  - Calls Google's Gemini REST API **directly from the Flutter client (100% BYOK, zero Render load)** sending only the active recipe, its ingredients, and the current step—or showing a direct link to **Settings → Gemini API Key** when no key is configured.
 - **Multi-Timer Notifications (`v1.8.0`)**
   - Run **multiple simultaneous labeled kitchen timers** in **Cook Mode** (both auto-detected step timers and custom timers like *"Rice"* + *"Sauce"* at the same time).
   - Anchored to real wall-clock **`endTime`** timestamps (`DateTime.now().add(duration)`) with lifecycle resync on app resume so countdowns stay accurate even after backgrounding or screen lock.
@@ -156,7 +165,7 @@ See [`backend/README.md`](backend/README.md) for backend details. Every push to 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/health` | Service health check (`{"status": "ok"}`). |
-| `POST` | `/extract` | Extracts video metadata/subtitles (`yt-dlp`) and structures a recipe via Gemini. |
+| `POST` | `/extract` | Extracts a recipe from YouTube/Instagram/TikTok/Facebook (`yt-dlp`) or any public web/blog URL (zero-quota JSON-LD `@type: "Recipe"` first, BYOK Gemini fallback). |
 | `POST` | `/generate` | Generates a complete recipe (`lang`: `"es"` / `"en"`) with Unsplash photo and cache. |
 | `POST` | `/suggest` | Generates 5 distinct variations strictly matching `query` (and active filters) in a single BYOK Gemini call, excluding session `excludeTitles`. |
 | `POST` | `/adapt` | Checks culinary feasibility and adapts a recipe to a target diet. |

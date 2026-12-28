@@ -182,7 +182,7 @@ class ImporterNotifier extends Notifier<ImporterState> {
       state = state.copyWith(
         status: ImportStatus.error,
         errorMessage:
-            'Pega primero un enlace de YouTube, Instagram, TikTok o Facebook.',
+            'Pega primero un enlace de YouTube, Instagram, TikTok, Facebook o de un blog de recetas.',
         isConnectionError: false,
       );
       return;
@@ -193,7 +193,7 @@ class ImporterNotifier extends Notifier<ImporterState> {
       state = state.copyWith(
         status: ImportStatus.error,
         errorMessage:
-            'URL no soportada. Ingresa un enlace de YouTube, Instagram, TikTok o Facebook.',
+            'URL no soportada. Ingresa un enlace público http(s) de YouTube, Instagram, TikTok, Facebook o un sitio web de recetas.',
         isConnectionError: false,
         isAuthError: false,
       );
@@ -204,7 +204,10 @@ class ImporterNotifier extends Notifier<ImporterState> {
         .read(geminiApiKeyProvider.notifier)
         .ensureLoaded();
     if (_disposed) return;
-    if (userApiKey == null || userApiKey.isEmpty) {
+    // Web/blog URLs can import via structured JSON-LD without requiring a Gemini key;
+    // social video URLs always require BYOK Gemini structuring.
+    if (platform != SourcePlatform.web &&
+        (userApiKey == null || userApiKey.isEmpty)) {
       state = state.copyWith(
         status: ImportStatus.error,
         errorMessage: RecipeImportService.missingApiKeyMessage,

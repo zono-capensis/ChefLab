@@ -972,7 +972,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: Text(l10n.appTitle),
                   subtitle: Text(l10n.settingsAboutSubtitle),
                   trailing: Text(
-                    'v1.8.0',
+                    'v1.9.0',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

@@ -30,6 +30,7 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
     SourcePlatform.instagram,
     SourcePlatform.tiktok,
     SourcePlatform.facebook,
+    SourcePlatform.web,
   ];
 
   @override
@@ -63,8 +64,25 @@ class _ImporterScreenState extends ConsumerState<ImporterScreen> {
   Future<void> _startImportWithKeyGuard() async {
     final notifier = ref.read(importerProvider.notifier);
     final currentUrl = ref.read(importerProvider).url.trim();
-    if (currentUrl.isEmpty || SourcePlatform.detectFromUrl(currentUrl) == null) {
+    final detected = SourcePlatform.detectFromUrl(currentUrl);
+    if (currentUrl.isEmpty || detected == null) {
       await notifier.importRecipe();
+      return;
+    }
+
+    // Blogs/web pages can succeed via zero-quota JSON-LD without requiring a Gemini key;
+    // if the backend falls back to Gemini and returns 401, open the BYOK onboarding dialog.
+    if (detected == SourcePlatform.web) {
+      await notifier.importRecipe();
+      if (!mounted) return;
+      final latest = ref.read(importerProvider);
+      if (latest.status == ImportStatus.error && latest.isAuthError) {
+        await _openKeyOnboarding(
+          isInvalidKey:
+              latest.errorKind == RecipeImportErrorKind.invalidApiKey,
+          retryImportOnSave: true,
+        );
+      }
       return;
     }
 

@@ -320,17 +320,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importerTitle => 'Import recipe';
 
   @override
-  String get importerHeroTitle => 'Turn any video into a clear recipe';
+  String get importerHeroTitle => 'Turn any video or blog into a clear recipe';
 
   @override
   String get importerHeroBody =>
-      'Paste a link or share it directly from YouTube, Instagram, TikTok, or Facebook to ChefLab.';
+      'Paste a link from YouTube, Instagram, TikTok, Facebook, or any recipe blog/website (zero-quota JSON-LD + BYOK AI fallback).';
 
   @override
   String get importerReceivedFromShare => 'Link received from another app.';
 
   @override
-  String get importerLinkLabel => 'Video link';
+  String get importerLinkLabel => 'Video or website link';
 
   @override
   String get importerClearLinkTooltip => 'Clear link';
@@ -1724,4 +1724,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get collectionsShowAllBtn => 'Show all';
+
+  @override
+  String get detailNutritionAiEstimatedBadge => 'AI estimate';
+
+  @override
+  String get cookingModeAskAssistantTooltip => 'Ask assistant';
+
+  @override
+  String get cookingModeAskAssistantTitle => 'Cooking assistant';
+
+  @override
+  String cookingModeAskAssistantSubtitle(int step, int total, String title) {
+    return 'Context: Step $step of $total · $title';
+  }
+
+  @override
+  String get cookingModeAssistantQuickSub =>
+      'How can I substitute an ingredient?';
+
+  @override
+  String get cookingModeAssistantQuickTechnique =>
+      'What does the technique in this step mean?';
+
+  @override
+  String get cookingModeAssistantQuickDone => 'How do I know when it\'s done?';
+
+  @override
+  String get cookingModeAssistantQuickTexture =>
+      'Why did it turn out too runny or thick?';
+
+  @override
+  String get cookingModeAssistantInputHint =>
+      'Ask a question about this step...';
+
+  @override
+  String get cookingModeAssistantSendTooltip => 'Send question';
+
+  @override
+  String get cookingModeAssistantThinking => 'Asking your cooking assistant...';
+
+  @override
+  String get cookingModeAssistantNoKeyBody =>
+      'Configure your free key in Settings → Gemini API Key to ask contextual cooking questions directly from your device.';
 }

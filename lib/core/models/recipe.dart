@@ -38,6 +38,7 @@ class Recipe {
     required this.ingredients,
     required this.instructions,
     required this.nutrition,
+    this.nutritionEstimatedByAi = false,
   });
 
   final String id;
@@ -58,6 +59,10 @@ class Recipe {
   final List<Ingredient> ingredients;
   final List<String> instructions;
   final NutritionInfo nutrition;
+
+  /// `true` when nutritional macros were estimated by an AI model (Gemini)
+  /// rather than entered manually or parsed from structured metadata.
+  final bool nutritionEstimatedByAi;
 
   int get totalTimeMinutes => prepTimeMinutes + cookTimeMinutes;
 
@@ -173,6 +178,7 @@ class Recipe {
     List<Ingredient>? ingredients,
     List<String>? instructions,
     NutritionInfo? nutrition,
+    bool? nutritionEstimatedByAi,
   }) {
     return Recipe(
       id: id ?? this.id,
@@ -193,6 +199,8 @@ class Recipe {
       ingredients: ingredients ?? this.ingredients,
       instructions: instructions ?? this.instructions,
       nutrition: nutrition ?? this.nutrition,
+      nutritionEstimatedByAi:
+          nutritionEstimatedByAi ?? this.nutritionEstimatedByAi,
     );
   }
 
@@ -218,6 +226,7 @@ class Recipe {
     'ingredients': ingredients.map((e) => e.toJson()).toList(),
     'instructions': instructions,
     'nutrition': nutrition.toJson(),
+    if (nutritionEstimatedByAi) 'nutritionEstimatedByAi': true,
   };
 
   factory Recipe.fromJson(Map<String, dynamic> json) {
@@ -268,6 +277,7 @@ class Recipe {
           .toList(),
       instructions: rawInstructions.map((e) => e.toString()).toList(),
       nutrition: NutritionInfo.fromJson(rawNutrition),
+      nutritionEstimatedByAi: json['nutritionEstimatedByAi'] as bool? ?? false,
     );
   }
 }

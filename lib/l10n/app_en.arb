@@ -97,10 +97,10 @@
   "pantryCatBasicsSpices": "Pantry staples & spices",
 
   "importerTitle": "Import recipe",
-  "importerHeroTitle": "Turn any video into a clear recipe",
-  "importerHeroBody": "Paste a link or share it directly from YouTube, Instagram, TikTok, or Facebook to ChefLab.",
+  "importerHeroTitle": "Turn any video or blog into a clear recipe",
+  "importerHeroBody": "Paste a link from YouTube, Instagram, TikTok, Facebook, or any recipe blog/website (zero-quota JSON-LD + BYOK AI fallback).",
   "importerReceivedFromShare": "Link received from another app.",
-  "importerLinkLabel": "Video link",
+  "importerLinkLabel": "Video or website link",
   "importerClearLinkTooltip": "Clear link",
   "importerPasteTooltip": "Paste from clipboard",
   "importerClipboardEmpty": "Clipboard is empty.",
@@ -512,5 +512,18 @@
   "collectionsDeleteConfirmBody": "The collection \"{name}\" will be deleted, while your recipes remain saved.",
   "collectionsEmptyFilterTitle": "No recipes in this collection yet",
   "collectionsEmptyFilterBody": "Open any recipe or tap \"Collections\" on a card to add it here.",
-  "collectionsShowAllBtn": "Show all"
+  "collectionsShowAllBtn": "Show all",
+
+  "detailNutritionAiEstimatedBadge": "AI estimate",
+  "cookingModeAskAssistantTooltip": "Ask assistant",
+  "cookingModeAskAssistantTitle": "Cooking assistant",
+  "cookingModeAskAssistantSubtitle": "Context: Step {step} of {total} · {title}",
+  "cookingModeAssistantQuickSub": "How can I substitute an ingredient?",
+  "cookingModeAssistantQuickTechnique": "What does the technique in this step mean?",
+  "cookingModeAssistantQuickDone": "How do I know when it's done?",
+  "cookingModeAssistantQuickTexture": "Why did it turn out too runny or thick?",
+  "cookingModeAssistantInputHint": "Ask a question about this step...",
+  "cookingModeAssistantSendTooltip": "Send question",
+  "cookingModeAssistantThinking": "Asking your cooking assistant...",
+  "cookingModeAssistantNoKeyBody": "Configure your free key in Settings → Gemini API Key to ask contextual cooking questions directly from your device."
 }

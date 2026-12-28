@@ -184,10 +184,10 @@
   "pantryCatBasicsSpices": "Básicos y especias",
 
   "importerTitle": "Importar receta",
-  "importerHeroTitle": "Convierte cualquier video en una receta clara",
-  "importerHeroBody": "Pega un enlace o compártelo directamente desde YouTube, Instagram, TikTok o Facebook hacia ChefLab.",
+  "importerHeroTitle": "Convierte cualquier video o blog en una receta clara",
+  "importerHeroBody": "Pega un enlace de YouTube, Instagram, TikTok, Facebook o cualquier blog/sitio web de recetas (JSON-LD sin gastar cuota + fallback con IA).",
   "importerReceivedFromShare": "Enlace recibido desde otra aplicación.",
-  "importerLinkLabel": "Enlace del video",
+  "importerLinkLabel": "Enlace del video o sitio web",
   "importerClearLinkTooltip": "Borrar enlace",
   "importerPasteTooltip": "Pegar del portapapeles",
   "importerClipboardEmpty": "El portapapeles está vacío.",
@@ -905,5 +905,25 @@
   },
   "collectionsEmptyFilterTitle": "Esta colección no tiene recetas aún",
   "collectionsEmptyFilterBody": "Abre cualquier receta o toca \"Colecciones\" en una tarjeta para añadirla aquí.",
-  "collectionsShowAllBtn": "Ver todas"
+  "collectionsShowAllBtn": "Ver todas",
+
+  "detailNutritionAiEstimatedBadge": "Estimación por IA",
+  "cookingModeAskAssistantTooltip": "Preguntar al asistente",
+  "cookingModeAskAssistantTitle": "Asistente de cocina",
+  "cookingModeAskAssistantSubtitle": "Contexto: Paso {step} de {total} · {title}",
+  "@cookingModeAskAssistantSubtitle": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "total": { "type": "int" },
+      "title": { "type": "String" }
+    }
+  },
+  "cookingModeAssistantQuickSub": "¿Cómo sustituyo un ingrediente?",
+  "cookingModeAssistantQuickTechnique": "¿Qué significa la técnica de este paso?",
+  "cookingModeAssistantQuickDone": "¿Cómo sé si ya está listo?",
+  "cookingModeAssistantQuickTexture": "¿Por qué me quedó muy líquido/espeso?",
+  "cookingModeAssistantInputHint": "Escribe tu duda sobre este paso...",
+  "cookingModeAssistantSendTooltip": "Enviar pregunta",
+  "cookingModeAssistantThinking": "Consultando con tu asistente culinario...",
+  "cookingModeAssistantNoKeyBody": "Configura tu clave gratuita en Ajustes → API Key de Gemini para hacer preguntas contextuales directamente desde tu dispositivo."
 }

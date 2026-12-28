@@ -330,6 +330,7 @@ def parse_recipe_with_gemini(
         ingredients=extraction.ingredients,
         instructions=[step.strip() for step in extraction.instructions if step.strip()],
         nutrition=extraction.nutrition,
+        nutritionEstimatedByAi=True,
     )
 
 
@@ -511,6 +512,7 @@ def generate_recipe_with_gemini(
         ingredients=extraction.ingredients,
         instructions=[step.strip() for step in extraction.instructions if step.strip()],
         nutrition=extraction.nutrition,
+        nutritionEstimatedByAi=True,
     )
 
 
@@ -701,6 +703,7 @@ def suggest_recipes_with_gemini(
                 ingredients=item.ingredients,
                 instructions=[s.strip() for s in item.instructions if s.strip()],
                 nutrition=item.nutrition,
+                nutritionEstimatedByAi=True,
             )
         )
         if len(results) >= target_count:
@@ -876,6 +879,7 @@ def adapt_recipe_with_gemini(
         instructions=[step.strip() for step in body.instructions if step.strip()]
         or recipe.instructions,
         nutrition=body.nutrition,
+        nutritionEstimatedByAi=True,
     )
 
     default_ok_message = (

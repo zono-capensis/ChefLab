@@ -12,6 +12,7 @@ class SourcePlatform(str, Enum):
     tiktok = "tiktok"
     instagram = "instagram"
     facebook = "facebook"
+    web = "web"
     manual = "manual"
 
 
@@ -48,7 +49,7 @@ class ExtractRequest(BaseModel):
     url: str = Field(
         ...,
         min_length=8,
-        description="Enlace público de YouTube, Instagram, TikTok o Facebook.",
+        description="Enlace público de YouTube, Instagram, TikTok, Facebook o cualquier blog/sitio web de recetas.",
     )
 
     @field_validator("url")
@@ -163,6 +164,10 @@ class GeminiSuggestedRecipeItem(BaseModel):
     ingredients: list[IngredientSchema] = Field(..., min_length=1)
     instructions: list[str] = Field(..., min_length=1)
     nutrition: NutritionInfoSchema
+    nutritionEstimatedByAi: bool = Field(
+        default=False,
+        description="True cuando los valores nutricionales fueron estimados por IA.",
+    )
 
 
 class GeminiRecipeSuggestionsBatch(BaseModel):
@@ -229,6 +234,10 @@ class RecipeSchema(BaseModel):
     ingredients: list[IngredientSchema] = Field(..., min_length=1)
     instructions: list[str] = Field(..., min_length=1)
     nutrition: NutritionInfoSchema
+    nutritionEstimatedByAi: bool = Field(
+        default=False,
+        description="True cuando los valores nutricionales fueron estimados por IA.",
+    )
 
 
 class GeminiRecipeExtraction(BaseModel):
@@ -321,6 +330,10 @@ class GeminiAdaptedRecipeBody(BaseModel):
     ingredients: list[IngredientSchema] = Field(..., min_length=1)
     instructions: list[str] = Field(..., min_length=1)
     nutrition: NutritionInfoSchema
+    nutritionEstimatedByAi: bool = Field(
+        default=False,
+        description="True cuando los valores nutricionales fueron estimados por IA.",
+    )
 
 
 class GeminiRecipeAdaptation(BaseModel):

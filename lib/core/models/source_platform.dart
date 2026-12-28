@@ -7,6 +7,7 @@ enum SourcePlatform {
   tiktok,
   instagram,
   facebook,
+  web,
   manual;
 
   String get label => switch (this) {
@@ -15,6 +16,7 @@ enum SourcePlatform {
     SourcePlatform.tiktok => 'TikTok',
     SourcePlatform.instagram => 'Instagram',
     SourcePlatform.facebook => 'Facebook',
+    SourcePlatform.web => 'Web / Blog',
     SourcePlatform.manual => 'Creación manual',
   };
 
@@ -24,6 +26,7 @@ enum SourcePlatform {
     SourcePlatform.tiktok => 'TikTok',
     SourcePlatform.instagram => 'Instagram',
     SourcePlatform.facebook => 'Facebook',
+    SourcePlatform.web => 'Web',
     SourcePlatform.manual => 'Manual',
   };
 
@@ -33,6 +36,7 @@ enum SourcePlatform {
     SourcePlatform.tiktok => Icons.music_note_outlined,
     SourcePlatform.instagram => Icons.photo_camera_outlined,
     SourcePlatform.facebook => Icons.public_outlined,
+    SourcePlatform.web => Icons.language_rounded,
     SourcePlatform.manual => Icons.edit_note_outlined,
   };
 
@@ -42,25 +46,52 @@ enum SourcePlatform {
     SourcePlatform.tiktok => const Color(0xFF1F2421),
     SourcePlatform.instagram => const Color(0xFFC13584),
     SourcePlatform.facebook => const Color(0xFF1877F2),
+    SourcePlatform.web => const Color(0xFF0B6E7D),
     SourcePlatform.manual => const Color(0xFF4F7552),
   };
 
-  /// Detects a supported social platform from a pasted URL.
+  /// Detects a supported video platform or public web/blog URL using safe URI parsing.
   static SourcePlatform? detectFromUrl(String rawUrl) {
-    final normalized = rawUrl.trim().toLowerCase();
-    if (normalized.isEmpty) return null;
-    if (normalized.contains('youtube.com') || normalized.contains('youtu.be')) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return null;
+
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.userInfo.isNotEmpty ||
+        trimmed.contains('@')) {
+      return null;
+    }
+
+    final host = uri.host.trim().toLowerCase();
+    if (host.isEmpty ||
+        host == 'localhost' ||
+        host.endsWith('.local') ||
+        !host.contains('.')) {
+      return null;
+    }
+
+    if (host == 'youtube.com' ||
+        host.endsWith('.youtube.com') ||
+        host == 'youtu.be' ||
+        host.endsWith('.youtu.be')) {
       return SourcePlatform.youtube;
     }
-    if (normalized.contains('instagram.com') || normalized.contains('instagr.am')) {
+    if (host == 'instagram.com' ||
+        host.endsWith('.instagram.com') ||
+        host == 'instagr.am' ||
+        host.endsWith('.instagr.am')) {
       return SourcePlatform.instagram;
     }
-    if (normalized.contains('tiktok.com')) {
+    if (host == 'tiktok.com' || host.endsWith('.tiktok.com')) {
       return SourcePlatform.tiktok;
     }
-    if (normalized.contains('facebook.com') || normalized.contains('fb.watch')) {
+    if (host == 'facebook.com' ||
+        host.endsWith('.facebook.com') ||
+        host == 'fb.watch' ||
+        host.endsWith('.fb.watch')) {
       return SourcePlatform.facebook;
     }
-    return null;
+    return SourcePlatform.web;
   }
 }

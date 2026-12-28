@@ -11,6 +11,8 @@ import '../../core/services/timer_notification_service.dart';
 import '../../core/services/unit_converter_service.dart';
 import '../../core/utils/recipe_scaling_converter.dart';
 import '../../core/utils/step_timer_parser.dart';
+import '../importer/data/recipe_import_service.dart';
+import 'data/cooking_assistant_service.dart';
 
 /// Alias matching the v1.2 Cook Mode screen name while preserving existing references.
 typedef CookModeScreen = CookingModeScreen;
@@ -35,6 +37,11 @@ class CookingModeScreen extends StatefulWidget {
     this.converter = const UnitConverterService(),
     this.notificationService,
     this.nowProvider,
+    this.assistantService,
+    this.apiKeyProvider,
+    this.onRequestConfigureKey,
+    this.onOpenSettings,
+    this.languageCode,
   });
 
   final Recipe recipe;
@@ -47,6 +54,11 @@ class CookingModeScreen extends StatefulWidget {
   final UnitConverterService converter;
   final TimerNotificationService? notificationService;
   final DateTime Function()? nowProvider;
+  final CookingAssistantService? assistantService;
+  final String? Function()? apiKeyProvider;
+  final Future<bool> Function(BuildContext context)? onRequestConfigureKey;
+  final VoidCallback? onOpenSettings;
+  final String? languageCode;
 
   @override
   State<CookingModeScreen> createState() => _CookingModeScreenState();
@@ -354,6 +366,24 @@ class _CookingModeScreenState extends State<CookingModeScreen>
     return widget.targetServings / widget.recipe.servings;
   }
 
+  void _showAssistantSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _CookingAssistantSheet(
+        recipe: widget.recipe,
+        currentStepIndex: _currentStep,
+        assistantService:
+            widget.assistantService ?? defaultCookingAssistantService,
+        apiKeyProvider: widget.apiKeyProvider,
+        onRequestConfigureKey: widget.onRequestConfigureKey,
+        onOpenSettings: widget.onOpenSettings,
+        languageCode: widget.languageCode ?? context.l10n.localeName,
+      ),
+    );
+  }
+
   void _showIngredientsSheet() {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
@@ -541,6 +571,12 @@ class _CookingModeScreenState extends State<CookingModeScreen>
             ],
           ),
           actions: [
+            IconButton(
+              key: const Key('cook_mode_assistant_btn'),
+              tooltip: l10n.cookingModeAskAssistantTooltip,
+              onPressed: _showAssistantSheet,
+              icon: const Icon(Icons.auto_awesome_rounded),
+            ),
             IconButton(
               key: const Key('cook_mode_add_custom_timer_btn'),
               tooltip: l10n.cookingModeAddTimerTitle,
@@ -1197,6 +1233,383 @@ class _CustomTimerDialogState extends State<_CustomTimerDialog> {
           child: Text(l10n.cookingModeTimerAddAction),
         ),
       ],
+    );
+  }
+}
+
+
+class _AssistantChatMessage {
+  const _AssistantChatMessage({
+    required this.isUser,
+    required this.text,
+  });
+
+  final bool isUser;
+  final String text;
+}
+
+class _CookingAssistantSheet extends StatefulWidget {
+  const _CookingAssistantSheet({
+    required this.recipe,
+    required this.currentStepIndex,
+    required this.assistantService,
+    this.apiKeyProvider,
+    this.onRequestConfigureKey,
+    this.onOpenSettings,
+    required this.languageCode,
+  });
+
+  final Recipe recipe;
+  final int currentStepIndex;
+  final CookingAssistantService assistantService;
+  final String? Function()? apiKeyProvider;
+  final Future<bool> Function(BuildContext context)? onRequestConfigureKey;
+  final VoidCallback? onOpenSettings;
+  final String languageCode;
+
+  @override
+  State<_CookingAssistantSheet> createState() => _CookingAssistantSheetState();
+}
+
+class _CookingAssistantSheetState extends State<_CookingAssistantSheet> {
+  final TextEditingController _questionController = TextEditingController();
+  final List<_AssistantChatMessage> _messages = [];
+  bool _isLoading = false;
+  String? _errorMessage;
+  bool _isAuthError = false;
+
+  @override
+  void dispose() {
+    _questionController.dispose();
+    super.dispose();
+  }
+
+  String? get _activeApiKey => widget.apiKeyProvider?.call()?.trim();
+  bool get _hasApiKey => _activeApiKey != null && _activeApiKey!.isNotEmpty;
+
+  Future<void> _sendQuestion(String rawQuestion) async {
+    final question = rawQuestion.trim();
+    if (question.isEmpty || _isLoading) return;
+
+    if (!_hasApiKey) {
+      setState(() {
+        _isAuthError = true;
+        _errorMessage = context.l10n.cookingModeAssistantNoKeyBody;
+      });
+      return;
+    }
+
+    _questionController.clear();
+    setState(() {
+      _messages.add(_AssistantChatMessage(isUser: true, text: question));
+      _isLoading = true;
+      _errorMessage = null;
+      _isAuthError = false;
+    });
+
+    try {
+      final answer = await widget.assistantService.askQuestion(
+        apiKey: _activeApiKey,
+        recipe: widget.recipe,
+        currentStepIndex: widget.currentStepIndex,
+        question: question,
+        lang: widget.languageCode,
+      );
+      if (!mounted) return;
+      setState(() {
+        _messages.add(_AssistantChatMessage(isUser: false, text: answer));
+        _isLoading = false;
+      });
+    } on RecipeImportException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _isAuthError = error.isAuthError;
+        _errorMessage =
+            error.kind.localizedMessage(context.l10n) ?? error.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _isAuthError = false;
+        _errorMessage = context.l10n.backendWakingOrUnavailable;
+      });
+    }
+  }
+
+  Future<void> _handleConfigureKey() async {
+    final callback = widget.onRequestConfigureKey;
+    if (callback == null) return;
+    final saved = await callback(context);
+    if (!mounted || !saved) return;
+    setState(() {
+      _errorMessage = null;
+      _isAuthError = false;
+    });
+  }
+
+  void _handleOpenSettings() {
+    Navigator.of(context).pop();
+    widget.onOpenSettings?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final totalSteps = widget.recipe.instructions.length;
+    final quickPrompts = [
+      (
+        key: const Key('assistant_chip_substitute'),
+        label: l10n.cookingModeAssistantQuickSub,
+      ),
+      (
+        key: const Key('assistant_chip_technique'),
+        label: l10n.cookingModeAssistantQuickTechnique,
+      ),
+      (
+        key: const Key('assistant_chip_done'),
+        label: l10n.cookingModeAssistantQuickDone,
+      ),
+      (
+        key: const Key('assistant_chip_texture'),
+        label: l10n.cookingModeAssistantQuickTexture,
+      ),
+    ];
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          4,
+          16,
+          16 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            key: const Key('cook_mode_assistant_sheet'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 18,
+                      color: colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.cookingModeAskAssistantTitle,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          l10n.cookingModeAskAssistantSubtitle(
+                            widget.currentStepIndex + 1,
+                            totalSteps,
+                            widget.recipe.title,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (!_hasApiKey)
+                Card(
+                  key: const Key('assistant_no_key_card'),
+                  color: colorScheme.secondaryContainer.withValues(alpha: 0.6),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.cookingModeAssistantNoKeyBody,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSecondaryContainer,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (widget.onRequestConfigureKey != null)
+                              FilledButton.tonalIcon(
+                                key: const Key('assistant_configure_key_btn'),
+                                onPressed: _handleConfigureKey,
+                                icon: const Icon(Icons.key_rounded, size: 17),
+                                label: Text(l10n.byokConfigureKeyBtn),
+                              ),
+                            if (widget.onOpenSettings != null)
+                              OutlinedButton.icon(
+                                key: const Key('assistant_go_settings_btn'),
+                                onPressed: _handleOpenSettings,
+                                icon: const Icon(
+                                  Icons.settings_outlined,
+                                  size: 17,
+                                ),
+                                label: Text(l10n.importerGoToSettings),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final chip in quickPrompts)
+                      ActionChip(
+                        key: chip.key,
+                        label: Text(
+                          chip.label,
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                        onPressed: _isLoading
+                            ? null
+                            : () => _sendQuestion(chip.label),
+                      ),
+                  ],
+                ),
+                if (_messages.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: _messages.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 8),
+                      itemBuilder: (context, index) {
+                        final msg = _messages[index];
+                        return Align(
+                          alignment: msg.isUser
+                              ? Alignment.centerRight
+                              : Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: msg.isUser
+                                  ? colorScheme.primaryContainer
+                                  : colorScheme.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              msg.text,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: msg.isUser
+                                    ? colorScheme.onPrimaryContainer
+                                    : colorScheme.onSurface,
+                                height: 1.35,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+                if (_isLoading) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          l10n.cookingModeAssistantThinking,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    _errorMessage!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (_isAuthError && widget.onOpenSettings != null) ...[
+                    const SizedBox(height: 6),
+                    OutlinedButton.icon(
+                      onPressed: _handleOpenSettings,
+                      icon: const Icon(Icons.settings_outlined, size: 17),
+                      label: Text(l10n.importerGoToSettings),
+                    ),
+                  ],
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('assistant_question_field'),
+                        controller: _questionController,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: _sendQuestion,
+                        decoration: InputDecoration(
+                          hintText: l10n.cookingModeAssistantInputHint,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      key: const Key('assistant_send_btn'),
+                      tooltip: l10n.cookingModeAssistantSendTooltip,
+                      onPressed: _isLoading
+                          ? null
+                          : () => _sendQuestion(_questionController.text),
+                      icon: const Icon(Icons.send_rounded),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

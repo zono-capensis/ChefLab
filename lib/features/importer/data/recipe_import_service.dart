@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../../../core/constants/api_config.dart';
 import '../../../core/models/models.dart';
+import '../../../core/utils/recipe_validator.dart';
 
 /// Categorized failure reasons for ChefLab backend AI requests so the UI
 /// can display localized, actionable guidance instead of raw HTTP status codes.
@@ -122,19 +123,22 @@ class RecipeImportService {
     return {geminiApiKeyHeader: resolved};
   }
 
-  /// Sends a video URL to `POST {baseUrl}/extract` and maps the JSON payload into [Recipe].
+  /// Sends a video or web/blog URL to `POST {baseUrl}/extract` and maps the JSON payload into a sanitized [Recipe].
   Future<Recipe> extractRecipe({
     required String baseUrl,
     required String url,
   }) async {
     final normalizedBaseUrl = ApiConfig.normalizeBaseUrl(baseUrl);
     final endpoint = '$normalizedBaseUrl/extract';
+    final isWebUrl = SourcePlatform.detectFromUrl(url) == SourcePlatform.web;
 
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         endpoint,
         data: {'url': url.trim()},
-        options: Options(headers: _buildAuthHeaders()),
+        options: Options(
+          headers: _buildAuthHeaders(requireConfiguredKey: !isWebUrl),
+        ),
       );
 
       final data = response.data;
@@ -150,7 +154,12 @@ class RecipeImportService {
           'La respuesta del servidor no contiene una receta válida.',
         );
       }
-      return recipe;
+      return RecipeValidator.sanitize(recipe);
+    } on RecipeValidationException {
+      throw const RecipeImportException(
+        'La respuesta del servidor no contiene una receta válida.',
+        kind: RecipeImportErrorKind.malformedResponse,
+      );
     } on RecipeImportException {
       rethrow;
     } on DioException catch (error) {
@@ -243,7 +252,16 @@ class RecipeImportService {
           'No pudimos leer la receta generada por ChefLab.',
         );
       }
-      return generated;
+      return RecipeValidator.sanitize(
+        generated,
+        markNutritionEstimatedByAi: true,
+        fallbackLang: normalizedLang,
+      );
+    } on RecipeValidationException {
+      throw const RecipeImportException(
+        'No pudimos leer la receta generada por ChefLab.',
+        kind: RecipeImportErrorKind.malformedResponse,
+      );
     } on RecipeImportException {
       rethrow;
     } on DioException catch (error) {
@@ -314,12 +332,21 @@ class RecipeImportService {
       final suggestions = <Recipe>[];
       for (final item in rawList) {
         if (item is! Map<String, dynamic>) continue;
-        final recipe = Recipe.fromJson(item);
-        final titleKey = recipe.title.trim().toLowerCase();
-        if (recipe.id.isEmpty || titleKey.isEmpty) continue;
-        if (!seenTitles.add(titleKey)) continue;
-        suggestions.add(recipe);
-        if (suggestions.length >= safeCount) break;
+        final rawRecipe = Recipe.fromJson(item);
+        if (rawRecipe.id.isEmpty || rawRecipe.title.trim().isEmpty) continue;
+        try {
+          final recipe = RecipeValidator.sanitize(
+            rawRecipe,
+            markNutritionEstimatedByAi: true,
+            fallbackLang: normalizedLang,
+          );
+          final titleKey = recipe.title.trim().toLowerCase();
+          if (!seenTitles.add(titleKey)) continue;
+          suggestions.add(recipe);
+          if (suggestions.length >= safeCount) break;
+        } on RecipeValidationException {
+          continue;
+        }
       }
 
       if (suggestions.isEmpty) {
@@ -373,7 +400,26 @@ class RecipeImportService {
         );
       }
 
-      return RecipeAdaptationResult.fromJson(data);
+      final parsed = RecipeAdaptationResult.fromJson(data);
+      if (parsed.adaptedRecipe != null) {
+        final sanitized = RecipeValidator.sanitize(
+          parsed.adaptedRecipe!,
+          markNutritionEstimatedByAi: true,
+          fallbackLang: normalizedLang,
+        );
+        return RecipeAdaptationResult(
+          feasible: parsed.feasible,
+          message: parsed.message,
+          adaptationNote: parsed.adaptationNote,
+          adaptedRecipe: sanitized,
+        );
+      }
+      return parsed;
+    } on RecipeValidationException {
+      throw const RecipeImportException(
+        'El servidor respondió con una receta adaptada incompleta.',
+        kind: RecipeImportErrorKind.malformedResponse,
+      );
     } on RecipeImportException {
       rethrow;
     } on DioException catch (error) {
