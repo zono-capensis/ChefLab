@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v1.7.2-C85A28?style=flat-square" alt="Release v1.7.2" />
+  <img src="https://img.shields.io/badge/Release-v1.8.0-C85A28?style=flat-square" alt="Release v1.8.0" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License: MIT" />
 </p>
 
@@ -26,7 +26,7 @@
 
 ## Overview
 
-**ChefLab** (`v1.7.2`) is an open-source mobile recipe management, weekly meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both client-side Vision OCR and a lightweight **FastAPI** backend) and **Unsplash**.
+**ChefLab** (`v1.8.0`) is an open-source mobile recipe management, weekly meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both client-side Vision OCR and a lightweight **FastAPI** backend) and **Unsplash**.
 
 Designed around two core principles:
 
@@ -37,8 +37,18 @@ ChefLab is part of the **Lab** Android personal health suite alongside **FormLab
 
 ---
 
-## Key Features (`v1.7.2`)
+## Key Features (`v1.8.0`)
 
+- **Multi-Timer Notifications (`v1.8.0`)**
+  - Run **multiple simultaneous labeled kitchen timers** in **Cook Mode** (both auto-detected step timers and custom timers like *"Rice"* + *"Sauce"* at the same time).
+  - Anchored to real wall-clock **`endTime`** timestamps (`DateTime.now().add(duration)`) with lifecycle resync on app resume so countdowns stay accurate even after backgrounding or screen lock.
+  - Schedules local alerts via **`flutter_local_notifications`** & **`timezone`** (`POST_NOTIFICATIONS` + safe Android alarm fallback) and automatically cancels notifications when a timer is paused, reset, or dismissed.
+- **Cooking History & Personal Notes (`v1.8.0`)**
+  - Tap **"I cooked this" / "Ya la cociné"** in recipe detail to log dates locally and track total cook count plus last-cooked date.
+  - Add local **1–5 star ratings** and **personal kitchen notes** (e.g. *"use less salt"*, *"bake 5 min less"*) without mutating the original recipe.
+- **Custom Recipe Collections (`v1.8.0`)**
+  - Create custom local cookbooks (e.g. *"Favorites"*, *"Quick Lunches"*, *"Meal Prep"*) with emoji icons, assign or remove recipes from **Recipe Detail** or **My Recipes**, and filter **My Recipes** by collection.
+  - Cooking history, personal notes/ratings, and custom collections are all included in **ChefLab JSON Backup/Restore** (`ExportService`).
 - **Saved Recipe CRUD & Backend Security Hardening (`v1.7.2`)**
   - **Full Edit & Delete for Saved/Imported Recipes**: Edit any saved or imported recipe's title, description, category, servings, prep/cook times, ingredients, and steps—or delete it with a confirmation dialog—directly from **My Recipes** or **Recipe Detail**, persisted 100% locally.
   - **SSRF-Safe URL Validation**: Video URL checks validate lowercase `urlparse(url).hostname`, require `http`/`https`, and explicitly reject credentialed URLs (`username`/`password` or `@` in `netloc`).

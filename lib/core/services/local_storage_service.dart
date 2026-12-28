@@ -30,6 +30,9 @@ class LocalStorageService {
   static const _shoppingListKey = 'chefia_shopping_list_v1';
   static const _mealPlanEntriesKey = 'chefia_meal_plan_entries_v1';
   static const _savedMealPlansKey = 'chefia_saved_meal_plans_v1';
+  static const _cookingLogsKey = 'chefia_cooking_logs_v1';
+  static const _recipeNotesKey = 'chefia_recipe_notes_v1';
+  static const _recipeCollectionsKey = 'chefia_recipe_collections_v1';
 
   // --- Saved/Favorite Recipe IDs ---
 
@@ -222,6 +225,90 @@ class LocalStorageService {
   Future<void> saveSavedMealPlans(List<SavedWeeklyPlan> plans) async {
     final encoded = plans.map((p) => jsonEncode(p.toJson())).toList();
     await _prefs.setStringList(_savedMealPlansKey, encoded);
+  }
+
+  // --- Cooking History ("I cooked this") ---
+
+  List<CookingLogEntry> loadCookingLogs() {
+    final rawList = _prefs.getStringList(_cookingLogsKey);
+    if (rawList == null || rawList.isEmpty) return const [];
+    final entries = <CookingLogEntry>[];
+    for (final raw in rawList) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          final entry = CookingLogEntry.fromJson(decoded);
+          if (entry.id.isNotEmpty && entry.recipeId.isNotEmpty) {
+            entries.add(entry);
+          }
+        }
+      } catch (_) {
+        // Ignore malformed local cooking log entries.
+      }
+    }
+    return entries;
+  }
+
+  Future<void> saveCookingLogs(List<CookingLogEntry> logs) async {
+    final encoded = logs.map((e) => jsonEncode(e.toJson())).toList();
+    await _prefs.setStringList(_cookingLogsKey, encoded);
+  }
+
+  // --- Personal Notes & Ratings ---
+
+  Map<String, RecipePersonalNote> loadRecipeNotes() {
+    final rawList = _prefs.getStringList(_recipeNotesKey);
+    if (rawList == null || rawList.isEmpty) return const {};
+    final map = <String, RecipePersonalNote>{};
+    for (final raw in rawList) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          final note = RecipePersonalNote.fromJson(decoded);
+          if (note.recipeId.isNotEmpty && !note.isEmpty) {
+            map[note.recipeId] = note;
+          }
+        }
+      } catch (_) {
+        // Ignore malformed local note entries.
+      }
+    }
+    return map;
+  }
+
+  Future<void> saveRecipeNotes(Map<String, RecipePersonalNote> notes) async {
+    final encoded = notes.values
+        .where((n) => n.recipeId.isNotEmpty && !n.isEmpty)
+        .map((n) => jsonEncode(n.toJson()))
+        .toList();
+    await _prefs.setStringList(_recipeNotesKey, encoded);
+  }
+
+  // --- Custom Recipe Collections ---
+
+  List<RecipeCollection> loadRecipeCollections() {
+    final rawList = _prefs.getStringList(_recipeCollectionsKey);
+    if (rawList == null || rawList.isEmpty) return const [];
+    final collections = <RecipeCollection>[];
+    for (final raw in rawList) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic>) {
+          final col = RecipeCollection.fromJson(decoded);
+          if (col.id.isNotEmpty && col.name.isNotEmpty) {
+            collections.add(col);
+          }
+        }
+      } catch (_) {
+        // Ignore malformed local collections.
+      }
+    }
+    return collections;
+  }
+
+  Future<void> saveRecipeCollections(List<RecipeCollection> collections) async {
+    final encoded = collections.map((c) => jsonEncode(c.toJson())).toList();
+    await _prefs.setStringList(_recipeCollectionsKey, encoded);
   }
 }
 

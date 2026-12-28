@@ -1599,4 +1599,141 @@ class AppLocalizationsEs extends AppLocalizations {
   String recipeDeletedSnack(String title) {
     return '\"$title\" eliminada.';
   }
+
+  @override
+  String get cookingModeAddTimerBtn => '+ Temporizador';
+
+  @override
+  String get cookingModeAddTimerTitle => 'Nuevo temporizador';
+
+  @override
+  String get cookingModeTimerLabelField => 'Etiqueta (ej. Arroz, Salsa)';
+
+  @override
+  String get cookingModeTimerMinutesField => 'Minutos';
+
+  @override
+  String get cookingModeTimerSecondsField => 'Segundos';
+
+  @override
+  String get cookingModeTimerAddAction => 'Iniciar';
+
+  @override
+  String cookingModeActiveTimersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count temporizadores activos',
+      one: '1 temporizador activo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cookingModeTimerNotificationBody(String label) {
+    return 'El temporizador \"$label\" ha terminado.';
+  }
+
+  @override
+  String get detailICookedThisBtn => 'Ya la cociné';
+
+  @override
+  String detailCookedCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cocinada $count veces',
+      one: 'Cocinada 1 vez',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String detailLastCookedLabel(String date) {
+    return 'Última vez: $date';
+  }
+
+  @override
+  String get detailCookedLoggedSnack =>
+      '¡Genial! Registramos que cocinaste esta receta hoy.';
+
+  @override
+  String get detailPersonalNotesTitle => 'Notas personales y valoración';
+
+  @override
+  String get detailPersonalNotesEmpty =>
+      'Guarda tus ajustes locales (ej. \"usar menos sal\", \"hornear 5 min menos\") sin alterar la receta original.';
+
+  @override
+  String get detailEditNoteBtn => 'Editar nota';
+
+  @override
+  String get detailAddNoteBtn => 'Agregar nota';
+
+  @override
+  String get detailNoteDialogTitle => 'Notas personales';
+
+  @override
+  String get detailNoteDialogHint =>
+      'Ej. usar menos sal, hornear 5 min menos...';
+
+  @override
+  String get detailNoteSavedSnack => 'Notas personales guardadas localmente.';
+
+  @override
+  String get detailRatingLabel => 'Tu valoración';
+
+  @override
+  String get detailRatingClearTooltip => 'Quitar valoración';
+
+  @override
+  String get collectionsTitle => 'Colecciones';
+
+  @override
+  String get collectionsAllFilter => 'Todas';
+
+  @override
+  String get collectionsNewBtn => 'Nueva colección';
+
+  @override
+  String get collectionsCreateTitle => 'Nueva colección';
+
+  @override
+  String get collectionsNameLabel => 'Nombre de la colección';
+
+  @override
+  String get collectionsNameHint =>
+      'Ej. Favoritas, Almuerzos rápidos, Meal Prep';
+
+  @override
+  String get collectionsEmojiLabel => 'Ícono';
+
+  @override
+  String get collectionsCreateAction => 'Crear';
+
+  @override
+  String get collectionsAssignTitle => 'Guardar en colecciones';
+
+  @override
+  String get collectionsAssignEmpty =>
+      'Aún no tienes colecciones. Crea la primera abajo.';
+
+  @override
+  String get collectionsDeleteConfirmTitle => '¿Eliminar colección?';
+
+  @override
+  String collectionsDeleteConfirmBody(String name) {
+    return 'Se eliminará la colección \"$name\", pero tus recetas seguirán guardadas.';
+  }
+
+  @override
+  String get collectionsEmptyFilterTitle =>
+      'Esta colección no tiene recetas aún';
+
+  @override
+  String get collectionsEmptyFilterBody =>
+      'Abre cualquier receta o toca \"Colecciones\" en una tarjeta para añadirla aquí.';
+
+  @override
+  String get collectionsShowAllBtn => 'Ver todas';
 }

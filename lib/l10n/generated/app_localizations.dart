@@ -2812,6 +2812,222 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'\"{title}\" eliminada.'**
   String recipeDeletedSnack(String title);
+
+  /// No description provided for @cookingModeAddTimerBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'+ Temporizador'**
+  String get cookingModeAddTimerBtn;
+
+  /// No description provided for @cookingModeAddTimerTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Nuevo temporizador'**
+  String get cookingModeAddTimerTitle;
+
+  /// No description provided for @cookingModeTimerLabelField.
+  ///
+  /// In es, this message translates to:
+  /// **'Etiqueta (ej. Arroz, Salsa)'**
+  String get cookingModeTimerLabelField;
+
+  /// No description provided for @cookingModeTimerMinutesField.
+  ///
+  /// In es, this message translates to:
+  /// **'Minutos'**
+  String get cookingModeTimerMinutesField;
+
+  /// No description provided for @cookingModeTimerSecondsField.
+  ///
+  /// In es, this message translates to:
+  /// **'Segundos'**
+  String get cookingModeTimerSecondsField;
+
+  /// No description provided for @cookingModeTimerAddAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Iniciar'**
+  String get cookingModeTimerAddAction;
+
+  /// No description provided for @cookingModeActiveTimersCount.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 temporizador activo} other{{count} temporizadores activos}}'**
+  String cookingModeActiveTimersCount(int count);
+
+  /// No description provided for @cookingModeTimerNotificationBody.
+  ///
+  /// In es, this message translates to:
+  /// **'El temporizador \"{label}\" ha terminado.'**
+  String cookingModeTimerNotificationBody(String label);
+
+  /// No description provided for @detailICookedThisBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Ya la cociné'**
+  String get detailICookedThisBtn;
+
+  /// No description provided for @detailCookedCountLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{Cocinada 1 vez} other{Cocinada {count} veces}}'**
+  String detailCookedCountLabel(int count);
+
+  /// No description provided for @detailLastCookedLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Última vez: {date}'**
+  String detailLastCookedLabel(String date);
+
+  /// No description provided for @detailCookedLoggedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'¡Genial! Registramos que cocinaste esta receta hoy.'**
+  String get detailCookedLoggedSnack;
+
+  /// No description provided for @detailPersonalNotesTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Notas personales y valoración'**
+  String get detailPersonalNotesTitle;
+
+  /// No description provided for @detailPersonalNotesEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Guarda tus ajustes locales (ej. \"usar menos sal\", \"hornear 5 min menos\") sin alterar la receta original.'**
+  String get detailPersonalNotesEmpty;
+
+  /// No description provided for @detailEditNoteBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar nota'**
+  String get detailEditNoteBtn;
+
+  /// No description provided for @detailAddNoteBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar nota'**
+  String get detailAddNoteBtn;
+
+  /// No description provided for @detailNoteDialogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Notas personales'**
+  String get detailNoteDialogTitle;
+
+  /// No description provided for @detailNoteDialogHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Ej. usar menos sal, hornear 5 min menos...'**
+  String get detailNoteDialogHint;
+
+  /// No description provided for @detailNoteSavedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Notas personales guardadas localmente.'**
+  String get detailNoteSavedSnack;
+
+  /// No description provided for @detailRatingLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Tu valoración'**
+  String get detailRatingLabel;
+
+  /// No description provided for @detailRatingClearTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar valoración'**
+  String get detailRatingClearTooltip;
+
+  /// No description provided for @collectionsTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Colecciones'**
+  String get collectionsTitle;
+
+  /// No description provided for @collectionsAllFilter.
+  ///
+  /// In es, this message translates to:
+  /// **'Todas'**
+  String get collectionsAllFilter;
+
+  /// No description provided for @collectionsNewBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Nueva colección'**
+  String get collectionsNewBtn;
+
+  /// No description provided for @collectionsCreateTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Nueva colección'**
+  String get collectionsCreateTitle;
+
+  /// No description provided for @collectionsNameLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Nombre de la colección'**
+  String get collectionsNameLabel;
+
+  /// No description provided for @collectionsNameHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Ej. Favoritas, Almuerzos rápidos, Meal Prep'**
+  String get collectionsNameHint;
+
+  /// No description provided for @collectionsEmojiLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Ícono'**
+  String get collectionsEmojiLabel;
+
+  /// No description provided for @collectionsCreateAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Crear'**
+  String get collectionsCreateAction;
+
+  /// No description provided for @collectionsAssignTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar en colecciones'**
+  String get collectionsAssignTitle;
+
+  /// No description provided for @collectionsAssignEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'Aún no tienes colecciones. Crea la primera abajo.'**
+  String get collectionsAssignEmpty;
+
+  /// No description provided for @collectionsDeleteConfirmTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Eliminar colección?'**
+  String get collectionsDeleteConfirmTitle;
+
+  /// No description provided for @collectionsDeleteConfirmBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Se eliminará la colección \"{name}\", pero tus recetas seguirán guardadas.'**
+  String collectionsDeleteConfirmBody(String name);
+
+  /// No description provided for @collectionsEmptyFilterTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Esta colección no tiene recetas aún'**
+  String get collectionsEmptyFilterTitle;
+
+  /// No description provided for @collectionsEmptyFilterBody.
+  ///
+  /// In es, this message translates to:
+  /// **'Abre cualquier receta o toca \"Colecciones\" en una tarjeta para añadirla aquí.'**
+  String get collectionsEmptyFilterBody;
+
+  /// No description provided for @collectionsShowAllBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Ver todas'**
+  String get collectionsShowAllBtn;
 }
 
 class _AppLocalizationsDelegate

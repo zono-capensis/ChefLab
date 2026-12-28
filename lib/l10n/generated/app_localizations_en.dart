@@ -1590,4 +1590,138 @@ class AppLocalizationsEn extends AppLocalizations {
   String recipeDeletedSnack(String title) {
     return '\"$title\" deleted.';
   }
+
+  @override
+  String get cookingModeAddTimerBtn => '+ Timer';
+
+  @override
+  String get cookingModeAddTimerTitle => 'New timer';
+
+  @override
+  String get cookingModeTimerLabelField => 'Label (e.g. Rice, Sauce)';
+
+  @override
+  String get cookingModeTimerMinutesField => 'Minutes';
+
+  @override
+  String get cookingModeTimerSecondsField => 'Seconds';
+
+  @override
+  String get cookingModeTimerAddAction => 'Start';
+
+  @override
+  String cookingModeActiveTimersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active timers',
+      one: '1 active timer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cookingModeTimerNotificationBody(String label) {
+    return 'Timer \"$label\" is done.';
+  }
+
+  @override
+  String get detailICookedThisBtn => 'I cooked this';
+
+  @override
+  String detailCookedCountLabel(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cooked $count times',
+      one: 'Cooked 1 time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String detailLastCookedLabel(String date) {
+    return 'Last cooked: $date';
+  }
+
+  @override
+  String get detailCookedLoggedSnack =>
+      'Nice! Logged that you cooked this recipe today.';
+
+  @override
+  String get detailPersonalNotesTitle => 'Personal notes & rating';
+
+  @override
+  String get detailPersonalNotesEmpty =>
+      'Save your own local tweaks (e.g. \"use less salt\", \"bake 5 min less\") without altering the original recipe.';
+
+  @override
+  String get detailEditNoteBtn => 'Edit note';
+
+  @override
+  String get detailAddNoteBtn => 'Add note';
+
+  @override
+  String get detailNoteDialogTitle => 'Personal notes';
+
+  @override
+  String get detailNoteDialogHint => 'E.g. use less salt, bake 5 min less...';
+
+  @override
+  String get detailNoteSavedSnack => 'Personal notes saved locally.';
+
+  @override
+  String get detailRatingLabel => 'Your rating';
+
+  @override
+  String get detailRatingClearTooltip => 'Clear rating';
+
+  @override
+  String get collectionsTitle => 'Collections';
+
+  @override
+  String get collectionsAllFilter => 'All';
+
+  @override
+  String get collectionsNewBtn => 'New collection';
+
+  @override
+  String get collectionsCreateTitle => 'New collection';
+
+  @override
+  String get collectionsNameLabel => 'Collection name';
+
+  @override
+  String get collectionsNameHint => 'E.g. Favorites, Quick Lunches, Meal Prep';
+
+  @override
+  String get collectionsEmojiLabel => 'Icon';
+
+  @override
+  String get collectionsCreateAction => 'Create';
+
+  @override
+  String get collectionsAssignTitle => 'Save to collections';
+
+  @override
+  String get collectionsAssignEmpty =>
+      'No collections yet. Create your first one below.';
+
+  @override
+  String get collectionsDeleteConfirmTitle => 'Delete collection?';
+
+  @override
+  String collectionsDeleteConfirmBody(String name) {
+    return 'The collection \"$name\" will be deleted, while your recipes remain saved.';
+  }
+
+  @override
+  String get collectionsEmptyFilterTitle => 'No recipes in this collection yet';
+
+  @override
+  String get collectionsEmptyFilterBody =>
+      'Open any recipe or tap \"Collections\" on a card to add it here.';
+
+  @override
+  String get collectionsShowAllBtn => 'Show all';
 }

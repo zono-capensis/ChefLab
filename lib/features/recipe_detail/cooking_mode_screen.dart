@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
+import '../../core/services/timer_notification_service.dart';
 import '../../core/services/unit_converter_service.dart';
 import '../../core/utils/recipe_scaling_converter.dart';
 import '../../core/utils/step_timer_parser.dart';
@@ -17,8 +19,9 @@ typedef CookModeScreen = CookingModeScreen;
 /// - Keeps the screen awake via `wakelock_plus` (`enable` on enter, `disable` on dispose).
 /// - Large step-by-step typography with `Step X of Y` progress and big Previous / Next controls.
 /// - Quick checkable Ingredients panel to cross off used items.
-/// - Auto-detected regex timers in step text with 1-tap countdown, pause/resume/reset,
-///   and visual, audio, and haptic alerts on completion.
+/// - Multiple simultaneous timers anchored to real wall-clock `endTime` timestamps,
+///   with scheduled local notifications (`flutter_local_notifications`) so alerts fire
+///   even when ChefLab is backgrounded or the screen is locked.
 class CookingModeScreen extends StatefulWidget {
   const CookingModeScreen({
     super.key,
@@ -30,6 +33,8 @@ class CookingModeScreen extends StatefulWidget {
     this.initialCheckedIngredients = const {},
     this.onCheckedIngredientsChanged,
     this.converter = const UnitConverterService(),
+    this.notificationService,
+    this.nowProvider,
   });
 
   final Recipe recipe;
@@ -40,33 +45,37 @@ class CookingModeScreen extends StatefulWidget {
   final Set<int> initialCheckedIngredients;
   final ValueChanged<Set<int>>? onCheckedIngredientsChanged;
   final UnitConverterService converter;
+  final TimerNotificationService? notificationService;
+  final DateTime Function()? nowProvider;
 
   @override
   State<CookingModeScreen> createState() => _CookingModeScreenState();
 }
 
-class _CookingModeScreenState extends State<CookingModeScreen> {
+class _CookingModeScreenState extends State<CookingModeScreen>
+    with WidgetsBindingObserver {
   late final PageController _pageController;
   late Set<int> _completedSteps;
   late Set<int> _checkedIngredients;
   int _currentStep = 0;
   bool _keepScreenOn = true;
 
-  // Integrated countdown timer state (persists while swiping between steps).
-  Timer? _countdownTimer;
-  Duration? _activeTimerTotal;
-  Duration _remainingDuration = Duration.zero;
-  int? _activeTimerStepNumber;
-  String? _activeTimerLabel;
-  bool _isTimerRunning = false;
-  bool _isTimerFinished = false;
+  // Multi-timer engine backed by real wall-clock `endTime` timestamps.
+  final List<CookTimer> _timers = [];
+  Timer? _uiTicker;
+  int _nextTimerId = 1001;
+
+  TimerNotificationService get _notifications =>
+      widget.notificationService ?? defaultTimerNotificationService;
+
+  DateTime _now() => widget.nowProvider?.call() ?? clock.now();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _completedSteps = Set<int>.from(widget.initialCompletedSteps);
     _checkedIngredients = Set<int>.from(widget.initialCheckedIngredients);
-    // Start at the first uncompleted step if possible.
     final firstPending = List<int>.generate(
       widget.recipe.instructions.length,
       (i) => i,
@@ -78,10 +87,18 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
 
   @override
   void dispose() {
-    _countdownTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _uiTicker?.cancel();
     _applyWakelock(false);
     _pageController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _timers.isNotEmpty) {
+      _syncTimersWithClock();
+    }
   }
 
   Future<void> _applyWakelock(bool enable) async {
@@ -116,104 +133,163 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
     }
   }
 
+  void _scheduleNotificationFor(CookTimer timer) {
+    final endTime = timer.endTime;
+    if (endTime == null || !mounted) return;
+    final l10n = context.l10n;
+    final body = timer.stepNumber != null && timer.durationTag.isNotEmpty
+        ? l10n.cookingModeTimerDoneBody(timer.stepNumber!, timer.durationTag)
+        : l10n.cookingModeTimerNotificationBody(timer.label);
+    unawaited(
+      _notifications.scheduleTimerNotification(
+        id: timer.id,
+        title: l10n.cookingModeTimerDoneTitle,
+        body: body,
+        scheduledEndTime: endTime,
+      ),
+    );
+  }
+
+  void _ensureTickerRunning() {
+    final hasRunning = _timers.any((t) => t.isRunning && !t.isFinished);
+    if (!hasRunning) {
+      _uiTicker?.cancel();
+      _uiTicker = null;
+      return;
+    }
+    _uiTicker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) {
+        _uiTicker?.cancel();
+        _uiTicker = null;
+        return;
+      }
+      _syncTimersWithClock();
+    });
+  }
+
+  void _syncTimersWithClock() {
+    final now = _now();
+    final newlyFinished = <CookTimer>[];
+
+    setState(() {
+      for (var i = 0; i < _timers.length; i++) {
+        final current = _timers[i];
+        if (current.isRunning && current.hasExpiredAt(now)) {
+          final finished = current.markFinished();
+          _timers[i] = finished;
+          newlyFinished.add(finished);
+        }
+      }
+    });
+
+    _ensureTickerRunning();
+
+    if (newlyFinished.isNotEmpty) {
+      for (final timer in newlyFinished) {
+        _onTimerCompleted(timer);
+      }
+    }
+  }
+
   void _startDetectedTimer({
     required DetectedStepTimer detected,
     required int stepNumber,
   }) {
-    _countdownTimer?.cancel();
-    setState(() {
-      _activeTimerTotal = detected.duration;
-      _remainingDuration = detected.duration;
-      _activeTimerStepNumber = stepNumber;
-      _activeTimerLabel = detected.compactLabel;
-      _isTimerRunning = true;
-      _isTimerFinished = false;
-    });
-    _startPeriodicTicker();
+    final l10n = context.l10n;
+    final id = _nextTimerId++;
+    final timer = CookTimer.start(
+      id: id,
+      label: l10n.cookingModeTimerRunningForStep(stepNumber),
+      duration: detected.duration,
+      now: _now(),
+      stepNumber: stepNumber,
+      durationTag: detected.compactLabel,
+    );
+
+    setState(() => _timers.add(timer));
+    _scheduleNotificationFor(timer);
+    _ensureTickerRunning();
   }
 
-  void _startPeriodicTicker() {
-    _countdownTimer?.cancel();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      final nextSeconds = _remainingDuration.inSeconds - 1;
-      if (nextSeconds <= 0) {
-        timer.cancel();
-        setState(() {
-          _remainingDuration = Duration.zero;
-          _isTimerRunning = false;
-          _isTimerFinished = true;
-        });
-        _onTimerCompleted();
-      } else {
-        setState(() {
-          _remainingDuration = Duration(seconds: nextSeconds);
-        });
-      }
-    });
+  Future<void> _showAddCustomTimerDialog() async {
+    final fallbackLabel = context.l10n.cookingModeTimerRunningForStep(
+      _currentStep + 1,
+    );
+    final created = await showDialog<({String label, Duration duration})>(
+      context: context,
+      builder: (_) => _CustomTimerDialog(fallbackLabel: fallbackLabel),
+    );
+
+    if (created == null || !mounted) return;
+    final id = _nextTimerId++;
+    final timer = CookTimer.start(
+      id: id,
+      label: created.label,
+      duration: created.duration,
+      now: _now(),
+      durationTag: formatCountdownClock(created.duration),
+    );
+    setState(() => _timers.add(timer));
+    _scheduleNotificationFor(timer);
+    _ensureTickerRunning();
   }
 
-  void _onTimerCompleted() {
+  void _onTimerCompleted(CookTimer timer) {
     _playTimerFinishedFeedback();
     if (!mounted) return;
     final l10n = context.l10n;
-    final stepNum = _activeTimerStepNumber ?? (_currentStep + 1);
-    final label = _activeTimerLabel ?? '';
+    final detail = timer.stepNumber != null
+        ? l10n.cookingModeTimerDoneBody(timer.stepNumber!, timer.durationTag)
+        : l10n.cookingModeTimerNotificationBody(timer.label);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 5),
-          content: Text(
-            '${l10n.cookingModeTimerDoneTitle} '
-            '${l10n.cookingModeTimerDoneBody(stepNum, label)}',
-          ),
+          content: Text('${l10n.cookingModeTimerDoneTitle} $detail'),
         ),
       );
   }
 
-  void _toggleTimerPause() {
-    if (_activeTimerTotal == null) return;
-    if (_isTimerFinished) {
-      _resetActiveTimer(autoStart: true);
+  void _toggleTimerPause(int timerId) {
+    final index = _timers.indexWhere((t) => t.id == timerId);
+    if (index < 0) return;
+    final current = _timers[index];
+    final now = _now();
+
+    if (current.isFinished) {
+      _resetTimer(timerId, autoStart: true);
       return;
     }
-    if (_isTimerRunning) {
-      _countdownTimer?.cancel();
-      setState(() => _isTimerRunning = false);
+
+    if (current.isRunning) {
+      final paused = current.pause(now);
+      setState(() => _timers[index] = paused);
+      unawaited(_notifications.cancelTimerNotification(timerId));
     } else {
-      setState(() => _isTimerRunning = true);
-      _startPeriodicTicker();
+      final resumed = current.resume(now);
+      setState(() => _timers[index] = resumed);
+      _scheduleNotificationFor(resumed);
     }
+    _ensureTickerRunning();
   }
 
-  void _resetActiveTimer({bool autoStart = false}) {
-    final total = _activeTimerTotal;
-    if (total == null) return;
-    _countdownTimer?.cancel();
-    setState(() {
-      _remainingDuration = total;
-      _isTimerFinished = false;
-      _isTimerRunning = autoStart;
-    });
+  void _resetTimer(int timerId, {bool autoStart = false}) {
+    final index = _timers.indexWhere((t) => t.id == timerId);
+    if (index < 0) return;
+    final updated = _timers[index].reset(now: _now(), autoStart: autoStart);
+    setState(() => _timers[index] = updated);
+    unawaited(_notifications.cancelTimerNotification(timerId));
     if (autoStart) {
-      _startPeriodicTicker();
+      _scheduleNotificationFor(updated);
     }
+    _ensureTickerRunning();
   }
 
-  void _dismissActiveTimer() {
-    _countdownTimer?.cancel();
-    setState(() {
-      _activeTimerTotal = null;
-      _remainingDuration = Duration.zero;
-      _activeTimerStepNumber = null;
-      _activeTimerLabel = null;
-      _isTimerRunning = false;
-      _isTimerFinished = false;
-    });
+  void _dismissTimer(int timerId) {
+    unawaited(_notifications.cancelTimerNotification(timerId));
+    setState(() => _timers.removeWhere((t) => t.id == timerId));
+    _ensureTickerRunning();
   }
 
   void _toggleScreenOn() {
@@ -314,7 +390,9 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
                   itemCount: totalIngredients + 1,
                   separatorBuilder: (context, index) =>
-                      index == 0 ? const SizedBox(height: 8) : const Divider(height: 1),
+                      index == 0
+                          ? const SizedBox(height: 8)
+                          : const Divider(height: 1),
                   itemBuilder: (context, index) {
                     if (index == 0) {
                       return Padding(
@@ -427,6 +505,7 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
     final total = steps.length;
     final isLast = _currentStep >= total - 1;
     final isCurrentDone = _completedSteps.contains(_currentStep);
+    final now = _now();
 
     return PopScope<Set<int>>(
       canPop: false,
@@ -462,6 +541,12 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
             ],
           ),
           actions: [
+            IconButton(
+              key: const Key('cook_mode_add_custom_timer_btn'),
+              tooltip: l10n.cookingModeAddTimerTitle,
+              onPressed: _showAddCustomTimerDialog,
+              icon: const Icon(Icons.add_alarm_rounded),
+            ),
             IconButton(
               tooltip: l10n.cookingModeViewIngredients,
               onPressed: _showIngredientsSheet,
@@ -704,19 +789,59 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
                 },
               ),
             ),
-            if (_activeTimerTotal != null)
+            if (_timers.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: _ActiveCookTimerCard(
-                  totalDuration: _activeTimerTotal!,
-                  remainingDuration: _remainingDuration,
-                  stepNumber: _activeTimerStepNumber ?? (_currentStep + 1),
-                  timerLabel: _activeTimerLabel ?? '',
-                  isRunning: _isTimerRunning,
-                  isFinished: _isTimerFinished,
-                  onTogglePause: _toggleTimerPause,
-                  onReset: () => _resetActiveTimer(autoStart: false),
-                  onDismiss: _dismissActiveTimer,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_timers.length > 1)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.timer_outlined,
+                              size: 15,
+                              color: colorScheme.primary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              l10n.cookingModeActiveTimersCount(_timers.length),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 230),
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: _timers.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final timer = _timers[index];
+                          final isPrimary = index == 0;
+                          return KeyedSubtree(
+                            key: Key('cook_mode_timer_item_${timer.id}'),
+                            child: _ActiveCookTimerCard(
+                              timer: timer,
+                              now: now,
+                              usePrimaryCompatKeys: isPrimary,
+                              onTogglePause: () => _toggleTimerPause(timer.id),
+                              onReset: () =>
+                                  _resetTimer(timer.id, autoStart: false),
+                              onDismiss: () => _dismissTimer(timer.id),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
             SafeArea(
@@ -809,23 +934,17 @@ class _CookingModeScreenState extends State<CookingModeScreen> {
 
 class _ActiveCookTimerCard extends StatelessWidget {
   const _ActiveCookTimerCard({
-    required this.totalDuration,
-    required this.remainingDuration,
-    required this.stepNumber,
-    required this.timerLabel,
-    required this.isRunning,
-    required this.isFinished,
+    required this.timer,
+    required this.now,
+    required this.usePrimaryCompatKeys,
     required this.onTogglePause,
     required this.onReset,
     required this.onDismiss,
   });
 
-  final Duration totalDuration;
-  final Duration remainingDuration;
-  final int stepNumber;
-  final String timerLabel;
-  final bool isRunning;
-  final bool isFinished;
+  final CookTimer timer;
+  final DateTime now;
+  final bool usePrimaryCompatKeys;
   final VoidCallback onTogglePause;
   final VoidCallback onReset;
   final VoidCallback onDismiss;
@@ -836,12 +955,10 @@ class _ActiveCookTimerCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final progress = totalDuration.inSeconds <= 0
-        ? 0.0
-        : (remainingDuration.inSeconds / totalDuration.inSeconds).clamp(
-            0.0,
-            1.0,
-          );
+    final remainingDuration = timer.remainingAt(now);
+    final progress = timer.remainingProgressAt(now);
+    final isFinished = timer.isFinished;
+    final isRunning = timer.isRunning;
 
     final containerColor = isFinished
         ? colorScheme.errorContainer
@@ -850,12 +967,18 @@ class _ActiveCookTimerCard extends StatelessWidget {
         ? colorScheme.onErrorContainer
         : colorScheme.onPrimaryContainer;
 
+    final doneSubtitle = timer.stepNumber != null
+        ? l10n.cookingModeTimerDoneBody(timer.stepNumber!, timer.durationTag)
+        : l10n.cookingModeTimerNotificationBody(timer.label);
+
     return Card(
-      key: const Key('cook_mode_active_timer_card'),
+      key: usePrimaryCompatKeys
+          ? const Key('cook_mode_active_timer_card')
+          : Key('cook_mode_timer_card_${timer.id}'),
       color: containerColor,
       margin: EdgeInsets.zero,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -873,9 +996,9 @@ class _ActiveCookTimerCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isFinished
-                            ? l10n.cookingModeTimerDoneTitle
-                            : l10n.cookingModeTimerRunningForStep(stepNumber),
+                        isFinished ? l10n.cookingModeTimerDoneTitle : timer.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: foregroundColor,
                           fontWeight: FontWeight.w800,
@@ -883,7 +1006,7 @@ class _ActiveCookTimerCard extends StatelessWidget {
                       ),
                       if (isFinished)
                         Text(
-                          l10n.cookingModeTimerDoneBody(stepNumber, timerLabel),
+                          doneSubtitle,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: foregroundColor.withValues(alpha: 0.9),
                           ),
@@ -901,7 +1024,9 @@ class _ActiveCookTimerCard extends StatelessWidget {
                 ),
                 Text(
                   formatCountdownClock(remainingDuration),
-                  key: const Key('cook_mode_timer_clock'),
+                  key: usePrimaryCompatKeys
+                      ? const Key('cook_mode_timer_clock')
+                      : Key('cook_mode_timer_clock_${timer.id}'),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     color: foregroundColor,
                     fontWeight: FontWeight.w800,
@@ -910,7 +1035,7 @@ class _ActiveCookTimerCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
@@ -920,16 +1045,18 @@ class _ActiveCookTimerCard extends StatelessWidget {
                 color: foregroundColor,
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Wrap(
               spacing: 8,
-              runSpacing: 8,
+              runSpacing: 6,
               children: [
                 FilledButton.tonalIcon(
-                  key: const Key('cook_mode_timer_pause_resume_btn'),
+                  key: usePrimaryCompatKeys
+                      ? const Key('cook_mode_timer_pause_resume_btn')
+                      : Key('cook_mode_timer_pause_${timer.id}'),
                   onPressed: onTogglePause,
                   style: FilledButton.styleFrom(
-                    minimumSize: const Size(0, 40),
+                    minimumSize: const Size(0, 38),
                   ),
                   icon: Icon(
                     isFinished
@@ -949,16 +1076,20 @@ class _ActiveCookTimerCard extends StatelessWidget {
                 ),
                 if (!isFinished)
                   OutlinedButton.icon(
-                    key: const Key('cook_mode_timer_reset_btn'),
+                    key: usePrimaryCompatKeys
+                        ? const Key('cook_mode_timer_reset_btn')
+                        : Key('cook_mode_timer_reset_${timer.id}'),
                     onPressed: onReset,
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 40),
+                      minimumSize: const Size(0, 38),
                     ),
                     icon: const Icon(Icons.replay_rounded, size: 18),
                     label: Text(l10n.cookingModeTimerReset),
                   ),
                 TextButton.icon(
-                  key: const Key('cook_mode_timer_dismiss_btn'),
+                  key: usePrimaryCompatKeys
+                      ? const Key('cook_mode_timer_dismiss_btn')
+                      : Key('cook_mode_timer_dismiss_${timer.id}'),
                   onPressed: onDismiss,
                   icon: const Icon(Icons.close_rounded, size: 18),
                   label: Text(l10n.cookingModeTimerDismiss),
@@ -968,6 +1099,104 @@ class _ActiveCookTimerCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+
+class _CustomTimerDialog extends StatefulWidget {
+  const _CustomTimerDialog({required this.fallbackLabel});
+
+  final String fallbackLabel;
+
+  @override
+  State<_CustomTimerDialog> createState() => _CustomTimerDialogState();
+}
+
+class _CustomTimerDialogState extends State<_CustomTimerDialog> {
+  final TextEditingController _labelController = TextEditingController();
+  final TextEditingController _minutesController = TextEditingController(
+    text: '5',
+  );
+  final TextEditingController _secondsController = TextEditingController(
+    text: '0',
+  );
+
+  @override
+  void dispose() {
+    _labelController.dispose();
+    _minutesController.dispose();
+    _secondsController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      key: const Key('cook_mode_custom_timer_dialog'),
+      title: Text(l10n.cookingModeAddTimerTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const Key('cook_mode_custom_timer_label_field'),
+            controller: _labelController,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: l10n.cookingModeTimerLabelField,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('cook_mode_custom_timer_min_field'),
+                  controller: _minutesController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: l10n.cookingModeTimerMinutesField,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  key: const Key('cook_mode_custom_timer_sec_field'),
+                  controller: _secondsController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: l10n.cookingModeTimerSecondsField,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          key: const Key('cook_mode_custom_timer_start_btn'),
+          onPressed: () {
+            final mins = int.tryParse(_minutesController.text.trim()) ?? 0;
+            final secs = int.tryParse(_secondsController.text.trim()) ?? 0;
+            final totalSeconds = (mins.clamp(0, 600) * 60) + secs.clamp(0, 59);
+            if (totalSeconds <= 0) return;
+            final rawLabel = _labelController.text.trim();
+            Navigator.of(context).pop((
+              label: rawLabel.isEmpty ? widget.fallbackLabel : rawLabel,
+              duration: Duration(seconds: totalSeconds),
+            ));
+          },
+          child: Text(l10n.cookingModeTimerAddAction),
+        ),
+      ],
     );
   }
 }

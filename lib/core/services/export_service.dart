@@ -45,6 +45,9 @@ class ChefLabBackupData {
     required this.mealPlanEntries,
     this.savedWeeklyPlans = const [],
     required this.pantryItems,
+    this.cookingLogs = const [],
+    this.recipeNotes = const [],
+    this.collections = const [],
   });
 
   static const int currentSchemaVersion = 1;
@@ -58,13 +61,19 @@ class ChefLabBackupData {
   final List<MealPlanEntry> mealPlanEntries;
   final List<SavedWeeklyPlan> savedWeeklyPlans;
   final List<String> pantryItems;
+  final List<CookingLogEntry> cookingLogs;
+  final List<RecipePersonalNote> recipeNotes;
+  final List<RecipeCollection> collections;
 
   bool get isEmpty =>
       savedRecipes.isEmpty &&
       savedRecipeIds.isEmpty &&
       mealPlanEntries.isEmpty &&
       savedWeeklyPlans.isEmpty &&
-      pantryItems.isEmpty;
+      pantryItems.isEmpty &&
+      cookingLogs.isEmpty &&
+      recipeNotes.isEmpty &&
+      collections.isEmpty;
 
   Map<String, dynamic> toJson() => {
     'schemaVersion': schemaVersion,
@@ -75,6 +84,9 @@ class ChefLabBackupData {
     'mealPlanEntries': mealPlanEntries.map((e) => e.toJson()).toList(),
     'savedWeeklyPlans': savedWeeklyPlans.map((p) => p.toJson()).toList(),
     'pantryItems': pantryItems,
+    'cookingLogs': cookingLogs.map((l) => l.toJson()).toList(),
+    'recipeNotes': recipeNotes.map((n) => n.toJson()).toList(),
+    'collections': collections.map((c) => c.toJson()).toList(),
   };
 
   String toPrettyJson() => const JsonEncoder.withIndent('  ').convert(toJson());
@@ -189,6 +201,49 @@ class ChefLabBackupData {
       }
     }
 
+    // Parse & deduplicate cooking logs by ID (v1.8+).
+    final rawLogs = decoded['cookingLogs'] as List<dynamic>? ?? const [];
+    final seenLogIds = <String>{};
+    final cookingLogs = <CookingLogEntry>[];
+    for (final item in rawLogs) {
+      if (item is! Map<String, dynamic>) continue;
+      final log = CookingLogEntry.fromJson(item);
+      if (log.id.isNotEmpty &&
+          log.recipeId.isNotEmpty &&
+          seenLogIds.add(log.id)) {
+        cookingLogs.add(log);
+      }
+    }
+
+    // Parse & deduplicate personal notes by recipeId (v1.8+).
+    final rawNotes = decoded['recipeNotes'] as List<dynamic>? ?? const [];
+    final seenNoteIds = <String>{};
+    final recipeNotes = <RecipePersonalNote>[];
+    for (final item in rawNotes) {
+      if (item is! Map<String, dynamic>) continue;
+      final note = RecipePersonalNote.fromJson(item);
+      if (note.recipeId.isNotEmpty &&
+          !note.isEmpty &&
+          seenNoteIds.add(note.recipeId)) {
+        recipeNotes.add(note);
+      }
+    }
+
+    // Parse & deduplicate custom collections by ID (v1.8+).
+    final rawCollections =
+        decoded['collections'] as List<dynamic>? ?? const [];
+    final seenCollectionIds = <String>{};
+    final collections = <RecipeCollection>[];
+    for (final item in rawCollections) {
+      if (item is! Map<String, dynamic>) continue;
+      final col = RecipeCollection.fromJson(item);
+      if (col.id.isNotEmpty &&
+          col.name.isNotEmpty &&
+          seenCollectionIds.add(col.id)) {
+        collections.add(col);
+      }
+    }
+
     final data = ChefLabBackupData(
       schemaVersion: schemaVersion,
       app: expectedAppName,
@@ -198,6 +253,9 @@ class ChefLabBackupData {
       mealPlanEntries: List<MealPlanEntry>.unmodifiable(entries),
       savedWeeklyPlans: List<SavedWeeklyPlan>.unmodifiable(plans),
       pantryItems: List<String>.unmodifiable(pantry),
+      cookingLogs: List<CookingLogEntry>.unmodifiable(cookingLogs),
+      recipeNotes: List<RecipePersonalNote>.unmodifiable(recipeNotes),
+      collections: List<RecipeCollection>.unmodifiable(collections),
     );
 
     if (data.isEmpty) {
@@ -221,6 +279,9 @@ class ExportService {
     required List<MealPlanEntry> mealPlanEntries,
     required List<SavedWeeklyPlan> savedWeeklyPlans,
     required List<String> pantryItems,
+    List<CookingLogEntry> cookingLogs = const [],
+    List<RecipePersonalNote> recipeNotes = const [],
+    List<RecipeCollection> collections = const [],
     DateTime? exportedAt,
   }) {
     return ChefLabBackupData(
@@ -232,6 +293,9 @@ class ExportService {
       mealPlanEntries: List<MealPlanEntry>.unmodifiable(mealPlanEntries),
       savedWeeklyPlans: List<SavedWeeklyPlan>.unmodifiable(savedWeeklyPlans),
       pantryItems: List<String>.unmodifiable(pantryItems),
+      cookingLogs: List<CookingLogEntry>.unmodifiable(cookingLogs),
+      recipeNotes: List<RecipePersonalNote>.unmodifiable(recipeNotes),
+      collections: List<RecipeCollection>.unmodifiable(collections),
     );
   }
 

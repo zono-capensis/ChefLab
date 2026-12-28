@@ -10,11 +10,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/api_config.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
+import '../../core/providers/collections_provider.dart';
+import '../../core/providers/cooking_journal_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/utils/macrolab_link_builder.dart';
 import '../../core/utils/recipe_scaling_converter.dart';
 import '../../core/utils/recipe_share_formatter.dart';
+import '../../core/widgets/collection_dialogs.dart';
 import '../../core/widgets/gemini_key_onboarding_dialog.dart';
 import '../../core/widgets/platform_badge.dart';
 import '../../core/widgets/recipe_editor_modal.dart';
@@ -743,6 +746,14 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     final isSaved = ref.watch(
       savedRecipeIdsProvider.select((ids) => ids.contains(recipe.id)),
     );
+    final journalState = ref.watch(cookingJournalProvider);
+    final cookCount = journalState.cookCountFor(recipe.id);
+    final lastCookedAt = journalState.lastCookedAt(recipe.id);
+    final personalNote = journalState.noteFor(recipe.id);
+    final allCollections = ref.watch(collectionsProvider);
+    final recipeCollections = allCollections
+        .where((c) => c.containsRecipe(recipe.id))
+        .toList();
     final showTranslate = _canShowTranslateButton(originalRecipe);
 
     final weightEstimate = recipe.resolveTotalWeight(converter: converter);
@@ -824,6 +835,44 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
             behavior: SnackBarBehavior.fixed,
             duration: const Duration(seconds: 2),
             content: Text(l10n.recipeDeletedSnack(title)),
+          ),
+        );
+    }
+
+    Future<void> editPersonalNote() async {
+      final updatedText = await showDialog<String>(
+        context: context,
+        builder: (_) =>
+            _PersonalNoteDialog(initialText: personalNote?.notes ?? ''),
+      );
+      if (updatedText == null || !context.mounted) return;
+      ref
+          .read(cookingJournalProvider.notifier)
+          .saveNote(
+            recipeId: recipe.id,
+            notes: updatedText,
+            preserveExistingRating: true,
+          );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.fixed,
+            duration: const Duration(seconds: 2),
+            content: Text(context.l10n.detailNoteSavedSnack),
+          ),
+        );
+    }
+
+    void logCookedToday() {
+      ref.read(cookingJournalProvider.notifier).logCooked(recipe.id);
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.fixed,
+            duration: const Duration(seconds: 2),
+            content: Text(l10n.detailCookedLoggedSnack),
           ),
         );
     }
@@ -1152,7 +1201,44 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         icon: const Icon(Icons.share_outlined, size: 18),
                         label: Text(l10n.detailShareBtn),
                       ),
+                      FilledButton.tonalIcon(
+                        key: const Key('detail_i_cooked_this_btn'),
+                        onPressed: logCookedToday,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                        ),
+                        icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                        label: Text(l10n.detailICookedThisBtn),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('detail_collections_btn'),
+                        onPressed: () =>
+                            showAssignCollectionsSheet(context, ref, recipe),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 42),
+                        ),
+                        icon: const Icon(
+                          Icons.collections_bookmark_outlined,
+                          size: 18,
+                        ),
+                        label: Text(l10n.collectionsTitle),
+                      ),
                     ],
+                  ),
+                  const SizedBox(height: 14),
+                  _PersonalKitchenJournalCard(
+                    cookCount: cookCount,
+                    lastCookedAt: lastCookedAt,
+                    note: personalNote,
+                    collections: recipeCollections,
+                    onSetRating: (stars) {
+                      ref
+                          .read(cookingJournalProvider.notifier)
+                          .setRating(recipeId: recipe.id, rating: stars);
+                    },
+                    onEditNote: editPersonalNote,
+                    onManageCollections: () =>
+                        showAssignCollectionsSheet(context, ref, recipe),
                   ),
                   if ((_isAdapting || _isTranslating) &&
                       _isAiBackendWaking) ...[
@@ -2285,6 +2371,249 @@ class _MacroTile extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+class _PersonalKitchenJournalCard extends StatelessWidget {
+  const _PersonalKitchenJournalCard({
+    required this.cookCount,
+    required this.lastCookedAt,
+    required this.note,
+    required this.collections,
+    required this.onSetRating,
+    required this.onEditNote,
+    required this.onManageCollections,
+  });
+
+  final int cookCount;
+  final DateTime? lastCookedAt;
+  final RecipePersonalNote? note;
+  final List<RecipeCollection> collections;
+  final ValueChanged<int?> onSetRating;
+  final VoidCallback onEditNote;
+  final VoidCallback onManageCollections;
+
+  String _formatDate(DateTime dt) {
+    final local = dt.toLocal();
+    final d = local.day.toString().padLeft(2, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final y = local.year.toString();
+    return '$d/$m/$y';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final currentRating = note?.normalizedRating;
+    final hasNoteText = note != null && note!.notes.trim().isNotEmpty;
+
+    return Card(
+      key: const Key('detail_personal_notes_card'),
+      color: colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.menu_book_outlined,
+                  size: 18,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.detailPersonalNotesTitle,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  key: const Key('detail_edit_note_btn'),
+                  onPressed: onEditNote,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.edit_note_rounded, size: 18),
+                  label: Text(
+                    hasNoteText ? l10n.detailEditNoteBtn : l10n.detailAddNoteBtn,
+                  ),
+                ),
+              ],
+            ),
+            if (cookCount > 0) ...[
+              const SizedBox(height: 6),
+              Container(
+                key: const Key('detail_cooked_history_badge'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: colorScheme.secondaryContainer.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.verified_rounded,
+                      size: 16,
+                      color: colorScheme.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        lastCookedAt != null
+                            ? '${l10n.detailCookedCountLabel(cookCount)} · ${l10n.detailLastCookedLabel(_formatDate(lastCookedAt!))}'
+                            : l10n.detailCookedCountLabel(cookCount),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSecondaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (collections.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final col in collections)
+                    ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('${col.emoji} ${col.name}'),
+                      onPressed: onManageCollections,
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Text(
+                  l10n.detailRatingLabel,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                for (var star = 1; star <= 5; star++)
+                  IconButton(
+                    key: Key('detail_rating_star_$star'),
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 32,
+                    ),
+                    onPressed: () {
+                      final nextRating = currentRating == star ? null : star;
+                      onSetRating(nextRating);
+                    },
+                    icon: Icon(
+                      (currentRating != null && star <= currentRating)
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      size: 22,
+                      color: (currentRating != null && star <= currentRating)
+                          ? Colors.amber.shade700
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                if (currentRating != null)
+                  IconButton(
+                    tooltip: l10n.detailRatingClearTooltip,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => onSetRating(null),
+                    icon: const Icon(Icons.close_rounded, size: 16),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              hasNoteText ? note!.notes : l10n.detailPersonalNotesEmpty,
+              key: const Key('detail_personal_note_text'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: hasNoteText
+                    ? colorScheme.onSurface
+                    : colorScheme.onSurfaceVariant,
+                fontStyle: hasNoteText ? FontStyle.normal : FontStyle.italic,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class _PersonalNoteDialog extends StatefulWidget {
+  const _PersonalNoteDialog({required this.initialText});
+
+  final String initialText;
+
+  @override
+  State<_PersonalNoteDialog> createState() => _PersonalNoteDialogState();
+}
+
+class _PersonalNoteDialogState extends State<_PersonalNoteDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      key: const Key('detail_note_dialog'),
+      title: Text(l10n.detailNoteDialogTitle),
+      content: TextField(
+        key: const Key('detail_note_field'),
+        controller: _controller,
+        autofocus: true,
+        maxLines: 5,
+        minLines: 3,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: InputDecoration(
+          hintText: l10n.detailNoteDialogHint,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          key: const Key('detail_note_save_btn'),
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: Text(l10n.detailSaveShort),
+        ),
+      ],
     );
   }
 }

@@ -5,6 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/constants/api_config.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/measurement_unit.dart';
+import '../../core/providers/collections_provider.dart';
+import '../../core/providers/cooking_journal_provider.dart';
 import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
@@ -215,6 +217,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       final savedIds = ref.read(savedRecipeIdsProvider);
       final planner = ref.read(mealPlannerProvider);
       final pantryItems = ref.read(pantryProvider);
+      final journal = ref.read(cookingJournalProvider);
+      final collections = ref.read(collectionsProvider);
 
       final backup = exportService.createBackup(
         savedRecipes: savedRecipes,
@@ -222,6 +226,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         mealPlanEntries: planner.entries,
         savedWeeklyPlans: planner.savedPlans,
         pantryItems: pantryItems,
+        cookingLogs: journal.logs,
+        recipeNotes: journal.notesByRecipeId.values.toList(),
+        collections: collections,
       );
 
       final sharedViaSheet = await exportService.shareBackupJson(backup);
@@ -355,6 +362,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     ref
         .read(pantryProvider.notifier)
         .restoreFromBackup(parsed.pantryItems, mode: mode);
+    ref
+        .read(cookingJournalProvider.notifier)
+        .restoreFromBackup(
+          logs: parsed.cookingLogs,
+          notes: parsed.recipeNotes,
+          mode: mode,
+        );
+    ref
+        .read(collectionsProvider.notifier)
+        .restoreFromBackup(parsed.collections, mode: mode);
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -955,7 +972,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: Text(l10n.appTitle),
                   subtitle: Text(l10n.settingsAboutSubtitle),
                   trailing: Text(
-                    'v1.7.2',
+                    'v1.8.0',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

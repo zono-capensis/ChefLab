@@ -16,6 +16,7 @@ class RecipeCard extends StatelessWidget {
     required this.onToggleSave,
     this.heroTag,
     this.pantryMatchCount = 0,
+    this.onCollections,
     this.onEdit,
     this.onDelete,
   });
@@ -26,6 +27,7 @@ class RecipeCard extends StatelessWidget {
   final VoidCallback onToggleSave;
   final String? heroTag;
   final int pantryMatchCount;
+  final VoidCallback? onCollections;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
 
@@ -264,13 +266,25 @@ class RecipeCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (onEdit != null || onDelete != null) ...[
+                  if (onCollections != null || onEdit != null || onDelete != null) ...[
                     const SizedBox(height: 10),
                     const Divider(height: 1),
                     const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
+                    Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 4,
+                      runSpacing: 2,
                       children: [
+                        if (onCollections != null)
+                          TextButton.icon(
+                            key: Key('recipe_card_collections_${recipe.id}'),
+                            onPressed: onCollections,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            icon: const Icon(Icons.collections_bookmark_outlined, size: 17),
+                            label: Text(l10n.collectionsTitle),
+                          ),
                         if (onEdit != null)
                           TextButton.icon(
                             key: Key('recipe_card_edit_${recipe.id}'),

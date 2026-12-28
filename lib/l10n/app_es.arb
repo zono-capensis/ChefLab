@@ -841,5 +841,69 @@
     "placeholders": {
       "title": { "type": "String" }
     }
-  }
+  },
+
+  "cookingModeAddTimerBtn": "+ Temporizador",
+  "cookingModeAddTimerTitle": "Nuevo temporizador",
+  "cookingModeTimerLabelField": "Etiqueta (ej. Arroz, Salsa)",
+  "cookingModeTimerMinutesField": "Minutos",
+  "cookingModeTimerSecondsField": "Segundos",
+  "cookingModeTimerAddAction": "Iniciar",
+  "cookingModeActiveTimersCount": "{count, plural, =1{1 temporizador activo} other{{count} temporizadores activos}}",
+  "@cookingModeActiveTimersCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "cookingModeTimerNotificationBody": "El temporizador \"{label}\" ha terminado.",
+  "@cookingModeTimerNotificationBody": {
+    "placeholders": {
+      "label": { "type": "String" }
+    }
+  },
+
+  "detailICookedThisBtn": "Ya la cociné",
+  "detailCookedCountLabel": "{count, plural, =1{Cocinada 1 vez} other{Cocinada {count} veces}}",
+  "@detailCookedCountLabel": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "detailLastCookedLabel": "Última vez: {date}",
+  "@detailLastCookedLabel": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "detailCookedLoggedSnack": "¡Genial! Registramos que cocinaste esta receta hoy.",
+  "detailPersonalNotesTitle": "Notas personales y valoración",
+  "detailPersonalNotesEmpty": "Guarda tus ajustes locales (ej. \"usar menos sal\", \"hornear 5 min menos\") sin alterar la receta original.",
+  "detailEditNoteBtn": "Editar nota",
+  "detailAddNoteBtn": "Agregar nota",
+  "detailNoteDialogTitle": "Notas personales",
+  "detailNoteDialogHint": "Ej. usar menos sal, hornear 5 min menos...",
+  "detailNoteSavedSnack": "Notas personales guardadas localmente.",
+  "detailRatingLabel": "Tu valoración",
+  "detailRatingClearTooltip": "Quitar valoración",
+
+  "collectionsTitle": "Colecciones",
+  "collectionsAllFilter": "Todas",
+  "collectionsNewBtn": "Nueva colección",
+  "collectionsCreateTitle": "Nueva colección",
+  "collectionsNameLabel": "Nombre de la colección",
+  "collectionsNameHint": "Ej. Favoritas, Almuerzos rápidos, Meal Prep",
+  "collectionsEmojiLabel": "Ícono",
+  "collectionsCreateAction": "Crear",
+  "collectionsAssignTitle": "Guardar en colecciones",
+  "collectionsAssignEmpty": "Aún no tienes colecciones. Crea la primera abajo.",
+  "collectionsDeleteConfirmTitle": "¿Eliminar colección?",
+  "collectionsDeleteConfirmBody": "Se eliminará la colección \"{name}\", pero tus recetas seguirán guardadas.",
+  "@collectionsDeleteConfirmBody": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "collectionsEmptyFilterTitle": "Esta colección no tiene recetas aún",
+  "collectionsEmptyFilterBody": "Abre cualquier receta o toca \"Colecciones\" en una tarjeta para añadirla aquí.",
+  "collectionsShowAllBtn": "Ver todas"
 }
