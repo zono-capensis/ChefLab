@@ -1533,4 +1533,70 @@ class AppLocalizationsEs extends AppLocalizations {
   String exploreAiEmptyPromptForQuery(String query) {
     return 'Toca \"Generar 5\" o desliza hacia abajo para crear 5 variaciones de \"$query\".';
   }
+
+  @override
+  String get recipeEditAction => 'Editar';
+
+  @override
+  String get recipeDeleteAction => 'Eliminar';
+
+  @override
+  String get recipeEditTooltip => 'Editar receta';
+
+  @override
+  String get recipeDeleteTooltip => 'Eliminar receta';
+
+  @override
+  String get recipeEditorTitle => 'Editar receta';
+
+  @override
+  String get recipeEditorSaveBtn => 'Guardar cambios';
+
+  @override
+  String get recipeEditorDescriptionLabel => 'Descripción';
+
+  @override
+  String get recipeEditorCategoryLabel => 'Categoría';
+
+  @override
+  String get recipeEditorPrepMinLabel => 'Prep (min)';
+
+  @override
+  String get recipeEditorCookMinLabel => 'Cocción (min)';
+
+  @override
+  String recipeEditorStepsSection(int count) {
+    return 'Pasos ($count)';
+  }
+
+  @override
+  String get recipeEditorAddStepHint => 'Agregar un nuevo paso...';
+
+  @override
+  String get recipeEditorEditStepTitle => 'Editar paso';
+
+  @override
+  String get recipeEditorStepFieldLabel => 'Instrucción';
+
+  @override
+  String get recipeEditorRemoveStepTooltip => 'Quitar paso';
+
+  @override
+  String get recipeEditorTitleRequired => 'Escribe un título para la receta.';
+
+  @override
+  String get recipeUpdatedSnack => 'Receta actualizada correctamente.';
+
+  @override
+  String get recipeDeleteConfirmTitle => '¿Eliminar receta?';
+
+  @override
+  String recipeDeleteConfirmBody(String title) {
+    return '¿Seguro que deseas eliminar \"$title\" de tus recetas guardadas?';
+  }
+
+  @override
+  String recipeDeletedSnack(String title) {
+    return '\"$title\" eliminada.';
+  }
 }

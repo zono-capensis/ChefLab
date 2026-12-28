@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Header, HTTPException, status
+from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 
 # Carga backend/.env únicamente si existe en desarrollo local, sin sobrescribir
@@ -34,6 +35,10 @@ from extractor import (  # noqa: E402
     detect_platform,
     extract_video_content,
 )
+from rate_limiter import (  # noqa: E402
+    InMemoryRateLimiter,
+    make_rate_limit_dependency,
+)
 from recipe_cache import AdaptedRecipeCache, GeneratedRecipeCache  # noqa: E402
 from schemas import (  # noqa: E402
     AdaptRequest,
@@ -52,21 +57,53 @@ UNSPLASH_ACCESS_KEY: str = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
 generated_recipe_cache = GeneratedRecipeCache()
 adapted_recipe_cache = AdaptedRecipeCache()
 
+# Rate limiters ligeros en memoria por IP para proteger endpoints de IA y scraping.
+_AI_RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_AI_MAX", "30"))
+_EXTRACT_RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_EXTRACT_MAX", "15"))
+_RATE_LIMIT_WINDOW_SEC = float(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "60"))
+
+ai_rate_limiter = InMemoryRateLimiter(
+    max_requests=_AI_RATE_LIMIT_MAX,
+    window_seconds=_RATE_LIMIT_WINDOW_SEC,
+)
+extract_rate_limiter = InMemoryRateLimiter(
+    max_requests=_EXTRACT_RATE_LIMIT_MAX,
+    window_seconds=_RATE_LIMIT_WINDOW_SEC,
+)
+
+_limit_ai = make_rate_limit_dependency(ai_rate_limiter, bucket_name="ai")
+_limit_extract = make_rate_limit_dependency(
+    extract_rate_limiter,
+    bucket_name="extract",
+)
+
+# Formato básico de una clave de API de Gemini (sin espacios ni caracteres de control).
+_GEMINI_API_KEY_PATTERN = re.compile(r"^[A-Za-z0-9_\-\.]{20,256}$")
+INVALID_API_KEY_FORMAT_MESSAGE = (
+    "El formato de tu API key de Gemini no es válido. "
+    "Copia la clave completa desde Google AI Studio (ej. AIza...) e inténtalo nuevamente."
+)
+
 
 def _require_gemini_api_key(x_gemini_api_key: str | None) -> str:
-    """Exige X-Gemini-Api-Key en cada petición de IA sin registrarlo ni almacenarlo."""
+    """Exige y valida el formato básico de X-Gemini-Api-Key antes de responder (incluso con hit de caché)."""
     cleaned = (x_gemini_api_key or "").strip()
     if not cleaned:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=MISSING_USER_API_KEY_MESSAGE,
         )
+    if not _GEMINI_API_KEY_PATTERN.fullmatch(cleaned):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=INVALID_API_KEY_FORMAT_MESSAGE,
+        )
     return cleaned
 
 app = FastAPI(
     title="ChefLab API",
     description="Microservicio de ChefLab para extraer, generar, sugerir, adaptar y traducir recetas estructuradas desde YouTube, Instagram, TikTok, Facebook y APIs externas.",
-    version="1.7.1",
+    version="1.7.2",
 )
 
 app.add_middleware(
@@ -88,6 +125,7 @@ async def health() -> HealthResponse:
     "/validate-key",
     tags=["Sistema"],
     summary="Validar una API key personal de Gemini (sin almacenarla)",
+    dependencies=[Depends(_limit_ai)],
 )
 async def validate_key(
     x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
@@ -124,6 +162,7 @@ async def validate_key(
     response_model=RecipeSchema,
     tags=["Recetas"],
     summary="Extraer receta estructurada desde una URL de video",
+    dependencies=[Depends(_limit_extract)],
 )
 async def extract_recipe(
     payload: ExtractRequest,
@@ -197,6 +236,7 @@ async def extract_recipe(
     response_model=RecipeSchema,
     tags=["Recetas"],
     summary="Traducir una receta existente al español manteniendo números, unidades y macros",
+    dependencies=[Depends(_limit_ai)],
 )
 async def translate_recipe(
     recipe: RecipeSchema,
@@ -233,6 +273,7 @@ async def translate_recipe(
     response_model=RecipeSchema,
     tags=["Recetas"],
     summary="Generar una receta estructurada en español con Gemini a partir de una búsqueda",
+    dependencies=[Depends(_limit_ai)],
 )
 async def generate_recipe(
     payload: GenerateRequest,
@@ -241,7 +282,11 @@ async def generate_recipe(
     """Devuelve la receta desde caché persistente si existe; si no, la genera con Gemini y la guarda."""
     user_api_key = _require_gemini_api_key(x_gemini_api_key)
 
-    cached = generated_recipe_cache.get(payload.query, lang=payload.lang)
+    cached = generated_recipe_cache.get(
+        payload.query,
+        pantry_ingredients=payload.pantryIngredients,
+        lang=payload.lang,
+    )
     if cached is not None:
         return cached
 
@@ -274,7 +319,12 @@ async def generate_recipe(
             detail=str(exc),
         ) from exc
 
-    generated_recipe_cache.put(payload.query, generated, lang=payload.lang)
+    generated_recipe_cache.put(
+        payload.query,
+        generated,
+        pantry_ingredients=payload.pantryIngredients,
+        lang=payload.lang,
+    )
     return generated
 
 
@@ -283,6 +333,7 @@ async def generate_recipe(
     response_model=SuggestResponse,
     tags=["Recetas"],
     summary="Sugerir hasta 5 recetas distintas con IA en una sola llamada (BYOK)",
+    dependencies=[Depends(_limit_ai)],
 )
 async def suggest_recipes(
     payload: SuggestRequest,
@@ -327,6 +378,7 @@ async def suggest_recipes(
     response_model=AdaptResponse,
     tags=["Recetas"],
     summary="Evaluar y adaptar una receta a una dieta específica con Gemini",
+    dependencies=[Depends(_limit_ai)],
 )
 async def adapt_recipe(
     payload: AdaptRequest,
@@ -336,8 +388,7 @@ async def adapt_recipe(
     user_api_key = _require_gemini_api_key(x_gemini_api_key)
 
     cached = adapted_recipe_cache.get(
-        recipe_id=payload.recipe.id,
-        recipe_title=payload.recipe.title,
+        recipe=payload.recipe,
         target_diet=payload.targetDiet,
         lang=payload.lang,
     )
@@ -369,8 +420,7 @@ async def adapt_recipe(
         ) from exc
 
     adapted_recipe_cache.put(
-        recipe_id=payload.recipe.id,
-        recipe_title=payload.recipe.title,
+        recipe=payload.recipe,
         target_diet=payload.targetDiet,
         response=result,
         lang=payload.lang,

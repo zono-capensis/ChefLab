@@ -452,5 +452,26 @@
   "exploreAiNoKeyTitle": "Unlock 5 AI suggestions",
   "exploreAiNoKeyBody": "Configure your free API key in Settings → Gemini API Key to generate 5 variations of whatever you search.",
   "exploreAiEmptyPrompt": "Tap \"Generate 5\" or pull down to create 5 AI variations.",
-  "exploreAiEmptyPromptForQuery": "Tap \"Generate 5\" or pull down to create 5 variations of \"{query}\"."
+  "exploreAiEmptyPromptForQuery": "Tap \"Generate 5\" or pull down to create 5 variations of \"{query}\".",
+
+  "recipeEditAction": "Edit",
+  "recipeDeleteAction": "Delete",
+  "recipeEditTooltip": "Edit recipe",
+  "recipeDeleteTooltip": "Delete recipe",
+  "recipeEditorTitle": "Edit recipe",
+  "recipeEditorSaveBtn": "Save changes",
+  "recipeEditorDescriptionLabel": "Description",
+  "recipeEditorCategoryLabel": "Category",
+  "recipeEditorPrepMinLabel": "Prep (min)",
+  "recipeEditorCookMinLabel": "Cook (min)",
+  "recipeEditorStepsSection": "Steps ({count})",
+  "recipeEditorAddStepHint": "Add a new step...",
+  "recipeEditorEditStepTitle": "Edit step",
+  "recipeEditorStepFieldLabel": "Instruction",
+  "recipeEditorRemoveStepTooltip": "Remove step",
+  "recipeEditorTitleRequired": "Enter a title for the recipe.",
+  "recipeUpdatedSnack": "Recipe updated successfully.",
+  "recipeDeleteConfirmTitle": "Delete recipe?",
+  "recipeDeleteConfirmBody": "Are you sure you want to delete \"{title}\" from your saved recipes?",
+  "recipeDeletedSnack": "\"{title}\" deleted."
 }

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
 import unicodedata
 from pathlib import Path
+from typing import Any, Iterable
 
 from schemas import AdaptResponse, RecipeSchema
 
@@ -27,8 +29,51 @@ def normalize_cache_query(query: str) -> str:
     return re.sub(r"\s+", " ", without_punct).strip()
 
 
+def hash_pantry_ingredients(pantry_ingredients: Iterable[str] | None) -> str:
+    """Returns a deterministic SHA-256 digest of normalized, deduplicated, sorted pantry items."""
+    if not pantry_ingredients:
+        return hashlib.sha256(b"").hexdigest()
+    normalized = sorted(
+        {
+            item
+            for raw in pantry_ingredients
+            if isinstance(raw, str)
+            and (item := normalize_cache_query(raw))
+        }
+    )
+    canonical = "|".join(normalized)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _normalize_value(value: Any) -> Any:
+    if isinstance(value, str):
+        return re.sub(r"\s+", " ", value.strip())
+    if isinstance(value, list):
+        return [_normalize_value(item) for item in value]
+    if isinstance(value, dict):
+        return {str(k): _normalize_value(v) for k, v in sorted(value.items())}
+    return value
+
+
+def hash_recipe_payload(recipe: RecipeSchema | dict[str, Any]) -> str:
+    """Computes a canonical SHA-256 digest of the full normalized recipe payload."""
+    raw_dict = (
+        recipe.model_dump(mode="json")
+        if isinstance(recipe, RecipeSchema)
+        else dict(recipe)
+    )
+    normalized = _normalize_value(raw_dict)
+    canonical = json.dumps(
+        normalized,
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 class GeneratedRecipeCache:
-    """Lightweight persistent JSON cache for `POST /generate` responses."""
+    """Lightweight persistent JSON cache for `POST /generate` responses keyed by query, pantry hash, and lang."""
 
     def __init__(self, cache_path: Path = DEFAULT_CACHE_PATH) -> None:
         self._path = cache_path
@@ -62,18 +107,45 @@ class GeneratedRecipeCache:
             pass
 
     @staticmethod
-    def _build_key(raw_query: str, lang: str = "es") -> str:
+    def build_key(
+        raw_query: str,
+        *,
+        pantry_ingredients: Iterable[str] | None = None,
+        lang: str = "es",
+    ) -> str:
         base = normalize_cache_query(raw_query)
         if not base:
             return ""
         normalized_lang = (lang or "es").strip().lower()
-        # Keep Spanish keys unprefixed for full backward compatibility with existing cache files.
-        if normalized_lang == "en":
-            return f"{base}__en"
-        return base
+        lang_suffix = "en" if normalized_lang.startswith("en") else "es"
+        pantry_digest = hash_pantry_ingredients(pantry_ingredients)
+        return f"{base}__{lang_suffix}__{pantry_digest}"
 
-    def get(self, raw_query: str, *, lang: str = "es") -> RecipeSchema | None:
-        key = self._build_key(raw_query, lang)
+    @classmethod
+    def _build_key(
+        cls,
+        raw_query: str,
+        lang: str = "es",
+        pantry_ingredients: Iterable[str] | None = None,
+    ) -> str:
+        return cls.build_key(
+            raw_query,
+            pantry_ingredients=pantry_ingredients,
+            lang=lang,
+        )
+
+    def get(
+        self,
+        raw_query: str,
+        *,
+        pantry_ingredients: Iterable[str] | None = None,
+        lang: str = "es",
+    ) -> RecipeSchema | None:
+        key = self.build_key(
+            raw_query,
+            pantry_ingredients=pantry_ingredients,
+            lang=lang,
+        )
         if not key:
             return None
         with self._lock:
@@ -86,8 +158,19 @@ class GeneratedRecipeCache:
                 self._store.pop(key, None)
                 return None
 
-    def put(self, raw_query: str, recipe: RecipeSchema, *, lang: str = "es") -> None:
-        key = self._build_key(raw_query, lang)
+    def put(
+        self,
+        raw_query: str,
+        recipe: RecipeSchema,
+        *,
+        pantry_ingredients: Iterable[str] | None = None,
+        lang: str = "es",
+    ) -> None:
+        key = self.build_key(
+            raw_query,
+            pantry_ingredients=pantry_ingredients,
+            lang=lang,
+        )
         if not key:
             return
         with self._lock:
@@ -96,7 +179,7 @@ class GeneratedRecipeCache:
 
 
 class AdaptedRecipeCache:
-    """Lightweight persistent JSON cache for `POST /adapt` keyed by recipe id/title + diet."""
+    """Persistent JSON cache for `POST /adapt` keyed by full recipe SHA-256 hash + diet + lang."""
 
     def __init__(self, cache_path: Path = DEFAULT_ADAPT_CACHE_PATH) -> None:
         self._path = cache_path
@@ -131,26 +214,27 @@ class AdaptedRecipeCache:
 
     @staticmethod
     def build_key(
-        recipe_id: str,
-        recipe_title: str,
+        recipe: RecipeSchema | dict[str, Any],
         target_diet: str,
+        *,
         lang: str = "es",
     ) -> str:
-        base = recipe_id.strip() or recipe_title.strip()
-        key = f"{normalize_cache_query(base)}__{normalize_cache_query(target_diet)}"
-        if (lang or "es").strip().lower() == "en":
-            return f"{key}__en"
-        return key
+        recipe_digest = hash_recipe_payload(recipe)
+        diet_key = normalize_cache_query(target_diet)
+        if not diet_key:
+            return ""
+        normalized_lang = (lang or "es").strip().lower()
+        lang_suffix = "en" if normalized_lang.startswith("en") else "es"
+        return f"{recipe_digest}__{diet_key}__{lang_suffix}"
 
     def get(
         self,
         *,
-        recipe_id: str,
-        recipe_title: str,
+        recipe: RecipeSchema,
         target_diet: str,
         lang: str = "es",
     ) -> AdaptResponse | None:
-        key = self.build_key(recipe_id, recipe_title, target_diet, lang=lang)
+        key = self.build_key(recipe, target_diet, lang=lang)
         if not key:
             return None
         with self._lock:
@@ -166,13 +250,12 @@ class AdaptedRecipeCache:
     def put(
         self,
         *,
-        recipe_id: str,
-        recipe_title: str,
+        recipe: RecipeSchema,
         target_diet: str,
         response: AdaptResponse,
         lang: str = "es",
     ) -> None:
-        key = self.build_key(recipe_id, recipe_title, target_diet, lang=lang)
+        key = self.build_key(recipe, target_diet, lang=lang)
         if not key:
             return
         with self._lock:

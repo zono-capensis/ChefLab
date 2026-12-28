@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import html
+import ipaddress
 import json
 import re
 import urllib.error
@@ -65,17 +66,51 @@ class ExtractedVideoMetadata:
         return combined_len >= 15
 
 
-def detect_platform(raw_url: str) -> SourcePlatform | None:
-    """Validates an HTTP(S) URL and returns its supported social platform."""
+def _is_safe_public_http_url(raw_url: str) -> bool:
+    """Validates an HTTP(S) URL without userinfo credentials or loopback/private IP literals."""
+    cleaned = raw_url.strip()
+    if not cleaned:
+        return False
     try:
-        parsed = urlparse(raw_url.strip())
+        parsed = urlparse(cleaned)
+    except ValueError:
+        return False
+
+    if parsed.scheme.lower() not in ("http", "https"):
+        return False
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        return False
+
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host or host == "localhost" or host.endswith(".local"):
+        return False
+
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return True
+    return ip.is_global
+
+
+def detect_platform(raw_url: str) -> SourcePlatform | None:
+    """Validates an HTTP(S) URL safely (preventing SSRF userinfo bypass) and returns its platform."""
+    cleaned = raw_url.strip()
+    if not cleaned:
+        return None
+    try:
+        parsed = urlparse(cleaned)
     except ValueError:
         return None
 
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+    if parsed.scheme.lower() not in ("http", "https"):
+        return None
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
         return None
 
-    host = parsed.netloc.lower().split(":")[0]
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    if not host:
+        return None
+
     if host.startswith("www."):
         host = host[4:]
 
@@ -241,10 +276,12 @@ def _pick_subtitle_track(
 
 
 def _download_and_clean_subtitle(url: str, ext: str) -> str:
+    if not _is_safe_public_http_url(url):
+        return ""
     try:
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; ChefIA/1.0)"},
+            headers={"User-Agent": "Mozilla/5.0 (compatible; ChefLab/1.0)"},
         )
         with urllib.request.urlopen(req, timeout=8) as response:
             raw_bytes = response.read(_MAX_SUBTITLE_BYTES)

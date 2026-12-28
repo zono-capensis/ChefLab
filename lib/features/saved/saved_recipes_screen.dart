@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/widgets/recipe_card.dart';
+import '../../core/widgets/recipe_editor_modal.dart';
 import '../meal_planner/meal_planner_provider.dart';
 import '../shopping_list/shopping_list_provider.dart';
 
@@ -164,6 +165,44 @@ class SavedRecipesScreen extends ConsumerWidget {
                       '/recipe/${recipe.id}',
                       extra: heroTag,
                     ),
+                    onEdit: () async {
+                      final edited = await showRecipeEditorModal(
+                        context,
+                        recipe,
+                      );
+                      if (edited == null || !context.mounted) return;
+                      ref.read(recipesProvider.notifier).updateRecipe(edited);
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(
+                            behavior: SnackBarBehavior.fixed,
+                            duration: const Duration(seconds: 2),
+                            content: Text(l10n.recipeUpdatedSnack),
+                          ),
+                        );
+                    },
+                    onDelete: () async {
+                      final confirmed = await showDeleteRecipeConfirmDialog(
+                        context,
+                        recipe,
+                      );
+                      if (!confirmed || !context.mounted) return;
+                      ref
+                          .read(recipesProvider.notifier)
+                          .deleteRecipe(recipe.id);
+                      ScaffoldMessenger.of(context)
+                        ..clearSnackBars()
+                        ..showSnackBar(
+                          SnackBar(
+                            behavior: SnackBarBehavior.fixed,
+                            duration: const Duration(seconds: 2),
+                            content: Text(
+                              l10n.recipeDeletedSnack(recipe.title),
+                            ),
+                          ),
+                        );
+                    },
                     onToggleSave: () {
                       ref
                           .read(savedRecipeIdsProvider.notifier)

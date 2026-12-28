@@ -12,7 +12,8 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v1.7.1-C85A28?style=flat-square" alt="Release v1.7.1" />
+  <img src="https://img.shields.io/badge/Release-v1.7.2-C85A28?style=flat-square" alt="Release v1.7.2" />
+  <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License: MIT" />
 </p>
 
 <p align="center">
@@ -25,7 +26,7 @@
 
 ## Overview
 
-**ChefLab** (`v1.7.1`) is an open-source mobile recipe management, weekly meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both client-side Vision OCR and a lightweight **FastAPI** backend) and **Unsplash**.
+**ChefLab** (`v1.7.2`) is an open-source mobile recipe management, weekly meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both client-side Vision OCR and a lightweight **FastAPI** backend) and **Unsplash**.
 
 Designed around two core principles:
 
@@ -36,8 +37,12 @@ ChefLab is part of the **Lab** Android personal health suite alongside **FormLab
 
 ---
 
-## Key Features (`v1.7.1`)
+## Key Features (`v1.7.2`)
 
+- **Saved Recipe CRUD & Backend Security Hardening (`v1.7.2`)**
+  - **Full Edit & Delete for Saved/Imported Recipes**: Edit any saved or imported recipe's title, description, category, servings, prep/cook times, ingredients, and steps—or delete it with a confirmation dialog—directly from **My Recipes** or **Recipe Detail**, persisted 100% locally.
+  - **SSRF-Safe URL Validation**: Video URL checks validate lowercase `urlparse(url).hostname`, require `http`/`https`, and explicitly reject credentialed URLs (`username`/`password` or `@` in `netloc`).
+  - **SHA-256 Cache Isolation & Rate Limiting**: `/adapt` hashes the full normalized recipe payload to prevent cache poisoning, `/generate` hashes sorted pantry ingredients to isolate user pantries, `X-Gemini-Api-Key` format is validated even on cache hits, and in-memory per-IP rate limiting protects all AI/scraping endpoints.
 - **Pull-to-Refresh & Search-Focused 5 Rotating AI Recipes (`v1.7.1`)**
   - Pull down to refresh (`RefreshIndicator` with `AlwaysScrollableScrollPhysics`) on both **Explore** and **My Recipes**, even when few or no recipes are currently shown.
   - **Strict Search-Query Focus (No Off-Topic Random Suggestions)**: Hidden when the search bar is empty so Explore stays clean and saves Gemini free-tier quota. Whenever you search for a specific dish (e.g. `"ceviche de chicharrón"`), tapping **"Generate 5 AI recipes for '{query}'"** (empty state or footer card), **"Generate 5" / "Refresh 5"**, or pulling to refresh sends your exact `query` as a **mandatory constraint** to `POST /suggest` alongside active meal, diet, pantry, and language (`ES` / `EN`) filters—returning **5 distinct variations of that exact dish** in a single batch call.
@@ -202,3 +207,9 @@ For step-by-step walkthroughs, ecosystem guides, and backend/BYOK troubleshootin
 - **[Home](docs/wiki/Home.md)** — Purpose of ChefLab and Lab ecosystem architecture.
 - **[Quick-Start Tutorial](docs/wiki/Quick-Start-Tutorial.md)** — Offline recipes, BYOK Gemini key setup, and testing `cheflab://recipes`.
 - **[Troubleshooting](docs/wiki/Troubleshooting.md)** — Render cold starts, missing/invalid API keys, and deep link checks.
+
+---
+
+## License
+
+ChefLab is open-source software licensed under the **[MIT License](LICENSE)**.

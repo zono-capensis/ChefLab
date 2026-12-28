@@ -2692,6 +2692,126 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Toca \"Generar 5\" o desliza hacia abajo para crear 5 variaciones de \"{query}\".'**
   String exploreAiEmptyPromptForQuery(String query);
+
+  /// No description provided for @recipeEditAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar'**
+  String get recipeEditAction;
+
+  /// No description provided for @recipeDeleteAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar'**
+  String get recipeDeleteAction;
+
+  /// No description provided for @recipeEditTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar receta'**
+  String get recipeEditTooltip;
+
+  /// No description provided for @recipeDeleteTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar receta'**
+  String get recipeDeleteTooltip;
+
+  /// No description provided for @recipeEditorTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar receta'**
+  String get recipeEditorTitle;
+
+  /// No description provided for @recipeEditorSaveBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar cambios'**
+  String get recipeEditorSaveBtn;
+
+  /// No description provided for @recipeEditorDescriptionLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Descripción'**
+  String get recipeEditorDescriptionLabel;
+
+  /// No description provided for @recipeEditorCategoryLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Categoría'**
+  String get recipeEditorCategoryLabel;
+
+  /// No description provided for @recipeEditorPrepMinLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Prep (min)'**
+  String get recipeEditorPrepMinLabel;
+
+  /// No description provided for @recipeEditorCookMinLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Cocción (min)'**
+  String get recipeEditorCookMinLabel;
+
+  /// No description provided for @recipeEditorStepsSection.
+  ///
+  /// In es, this message translates to:
+  /// **'Pasos ({count})'**
+  String recipeEditorStepsSection(int count);
+
+  /// No description provided for @recipeEditorAddStepHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar un nuevo paso...'**
+  String get recipeEditorAddStepHint;
+
+  /// No description provided for @recipeEditorEditStepTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar paso'**
+  String get recipeEditorEditStepTitle;
+
+  /// No description provided for @recipeEditorStepFieldLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Instrucción'**
+  String get recipeEditorStepFieldLabel;
+
+  /// No description provided for @recipeEditorRemoveStepTooltip.
+  ///
+  /// In es, this message translates to:
+  /// **'Quitar paso'**
+  String get recipeEditorRemoveStepTooltip;
+
+  /// No description provided for @recipeEditorTitleRequired.
+  ///
+  /// In es, this message translates to:
+  /// **'Escribe un título para la receta.'**
+  String get recipeEditorTitleRequired;
+
+  /// No description provided for @recipeUpdatedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta actualizada correctamente.'**
+  String get recipeUpdatedSnack;
+
+  /// No description provided for @recipeDeleteConfirmTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Eliminar receta?'**
+  String get recipeDeleteConfirmTitle;
+
+  /// No description provided for @recipeDeleteConfirmBody.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Seguro que deseas eliminar \"{title}\" de tus recetas guardadas?'**
+  String recipeDeleteConfirmBody(String title);
+
+  /// No description provided for @recipeDeletedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'\"{title}\" eliminada.'**
+  String recipeDeletedSnack(String title);
 }
 
 class _AppLocalizationsDelegate

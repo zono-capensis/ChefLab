@@ -16,6 +16,8 @@ class RecipeCard extends StatelessWidget {
     required this.onToggleSave,
     this.heroTag,
     this.pantryMatchCount = 0,
+    this.onEdit,
+    this.onDelete,
   });
 
   final Recipe recipe;
@@ -24,6 +26,8 @@ class RecipeCard extends StatelessWidget {
   final VoidCallback onToggleSave;
   final String? heroTag;
   final int pantryMatchCount;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -260,6 +264,40 @@ class RecipeCard extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (onEdit != null || onDelete != null) ...[
+                    const SizedBox(height: 10),
+                    const Divider(height: 1),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (onEdit != null)
+                          TextButton.icon(
+                            key: Key('recipe_card_edit_${recipe.id}'),
+                            onPressed: onEdit,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: Text(l10n.recipeEditAction),
+                          ),
+                        if (onDelete != null)
+                          TextButton.icon(
+                            key: Key('recipe_card_delete_${recipe.id}'),
+                            onPressed: onDelete,
+                            style: TextButton.styleFrom(
+                              foregroundColor: colorScheme.error,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 17,
+                            ),
+                            label: Text(l10n.recipeDeleteAction),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

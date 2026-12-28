@@ -805,5 +805,41 @@
     "placeholders": {
       "query": { "type": "String" }
     }
+  },
+
+  "recipeEditAction": "Editar",
+  "recipeDeleteAction": "Eliminar",
+  "recipeEditTooltip": "Editar receta",
+  "recipeDeleteTooltip": "Eliminar receta",
+  "recipeEditorTitle": "Editar receta",
+  "recipeEditorSaveBtn": "Guardar cambios",
+  "recipeEditorDescriptionLabel": "Descripción",
+  "recipeEditorCategoryLabel": "Categoría",
+  "recipeEditorPrepMinLabel": "Prep (min)",
+  "recipeEditorCookMinLabel": "Cocción (min)",
+  "recipeEditorStepsSection": "Pasos ({count})",
+  "@recipeEditorStepsSection": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "recipeEditorAddStepHint": "Agregar un nuevo paso...",
+  "recipeEditorEditStepTitle": "Editar paso",
+  "recipeEditorStepFieldLabel": "Instrucción",
+  "recipeEditorRemoveStepTooltip": "Quitar paso",
+  "recipeEditorTitleRequired": "Escribe un título para la receta.",
+  "recipeUpdatedSnack": "Receta actualizada correctamente.",
+  "recipeDeleteConfirmTitle": "¿Eliminar receta?",
+  "recipeDeleteConfirmBody": "¿Seguro que deseas eliminar \"{title}\" de tus recetas guardadas?",
+  "@recipeDeleteConfirmBody": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "recipeDeletedSnack": "\"{title}\" eliminada.",
+  "@recipeDeletedSnack": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
   }
 }

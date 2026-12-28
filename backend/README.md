@@ -1,11 +1,19 @@
-# ChefIA Backend Extractor ("RecipeMe")
+# ChefLab Backend API
 
-Microservicio en **FastAPI** que extrae metadatos y subtítulos de videos públicos de **YouTube, Instagram, TikTok y Facebook** usando `yt-dlp` (sin descargar el archivo de video) y estructura la receta en español con **Gemini API** (`gemini-3.5-flash-lite`) compatible 1:1 con el modelo `Recipe` de la app Flutter.
+Microservicio en **FastAPI** que extrae metadatos y subtítulos de videos públicos de **YouTube, Instagram, TikTok y Facebook** usando `yt-dlp` (sin descargar el archivo de video) y estructura, genera, sugiere, adapta o traduce recetas con **Google Gemini** compatible 1:1 con el modelo `Recipe` de la app Flutter **ChefLab**.
+
+## Modelo 100% BYOK (`X-Gemini-Api-Key`)
+
+Este backend **no almacena ni requiere ninguna API key global de Gemini en el servidor**:
+
+- Cada petición a un endpoint de IA (`/extract`, `/translate`, `/generate`, `/suggest`, `/adapt`, `/validate-key`) debe incluir la clave personal del usuario en el header HTTP **`X-Gemini-Api-Key`**.
+- El servidor valida el formato básico del header **antes de responder (incluso cuando hay hit de caché)**, nunca registra ni persiste la clave, y aplica límites de tasa en memoria por IP (`429 Too Many Requests`).
+- La única variable de entorno opcional en el servidor es **`UNSPLASH_ACCESS_KEY`** para adjuntar fotografías de Unsplash con atribución.
 
 ## Requisitos previos
 
 - Python 3.10 o superior
-- Una clave de API de Gemini (`GEMINI_API_KEY`) obtenida en [Google AI Studio](https://aistudio.google.com/apikey)
+- *(Opcional)* Una clave gratuita de Unsplash (`UNSPLASH_ACCESS_KEY`) para fotografías automáticas de recetas
 
 ## Instalación rápida en local
 
@@ -22,7 +30,7 @@ Configura tus variables de entorno copiando `.env.example`:
 cp .env.example .env
 ```
 
-Edita `backend/.env` y pega tu `GEMINI_API_KEY`. (El archivo `.env` ya está ignorado en `.gitignore` para no subir secretos a Git.)
+Edita `backend/.env` si deseas añadir `UNSPLASH_ACCESS_KEY`. (El archivo `.env` está ignorado en `.gitignore`.)
 
 ## Ejecutar el servidor
 
@@ -35,81 +43,104 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
 > Si pruebas desde un emulador Android, apunta la app Flutter a `http://10.0.2.2:8000`. Desde un dispositivo físico en la misma red Wi-Fi, usa la IP local de tu PC (`http://<TU_IP>:8000`).
 
+## Seguridad y caché
+
+- **Protección SSRF en URLs (`extractor.py`):** Valida `urlparse(url).hostname` en minúsculas, exige esquema `http`/`https` y rechaza cualquier URL con credenciales (`username`/`password` o `@` en `netloc`, ej. `http://youtube.com:80@example.org/x`).
+- **Aislamiento de caché en `/generate`:** La llave de caché incluye la consulta normalizada, el idioma y un hash SHA-256 de los `pantryIngredients` normalizados y ordenados para evitar mezclar recetas de distintos usuarios.
+- **Protección contra envenenamiento de caché en `/adapt`:** La llave de caché incluye un hash SHA-256 de la receta completa normalizada junto con la dieta objetivo y el idioma.
+- **Rate limiting en memoria (`rate_limiter.py`):** Limita solicitudes por IP de cliente en todos los endpoints de IA y scraping (excluyendo `/health`).
+
 ## Endpoints
 
 ### `GET /health`
 
-Verifica que el servicio esté activo:
+Verifica que el servicio esté activo (sin autenticación ni rate limit):
 
 ```bash
 curl http://localhost:8000/health
 # {"status":"ok"}
 ```
 
+### `POST /validate-key`
+
+Valida el header `X-Gemini-Api-Key` contra Gemini sin almacenarlo:
+
+```bash
+curl -X POST http://localhost:8000/validate-key \
+  -H "X-Gemini-Api-Key: <TU_CLAVE_DE_GOOGLE_AI_STUDIO>"
+```
+
 ### `POST /extract`
 
-Extrae una receta estructurada en español:
+Extrae una receta estructurada desde un video público de YouTube, Instagram, TikTok o Facebook:
 
 ```bash
 curl -X POST http://localhost:8000/extract \
   -H "Content-Type: application/json" \
+  -H "X-Gemini-Api-Key: <TU_CLAVE_DE_GOOGLE_AI_STUDIO>" \
   -d '{"url": "https://www.youtube.com/watch?v=..."}'
 ```
 
 Respuestas esperadas:
-- `200 OK`: JSON compatible con `Recipe.fromJson` en Flutter (`id`, `title`, `description`, `imageUrl`, `sourceUrl`, `sourcePlatform`, `servings`, `prepTimeMinutes`, `cookTimeMinutes`, `category`, `ingredients`, `instructions`, `nutrition`).
-- `400 Bad Request`: URL inválida o plataforma no soportada.
+- `200 OK`: JSON compatible con `Recipe.fromJson` en Flutter.
+- `400 Bad Request`: URL inválida, con credenciales o de una plataforma no soportada.
+- `401 Unauthorized`: Falta `X-Gemini-Api-Key` o el formato/clave no es válido.
 - `422 Unprocessable Entity`: Video privado/no disponible o el contenido no corresponde a una receta clara.
-- `500 / 502 / 503`: Falta `GEMINI_API_KEY`, error con Gemini o saturación temporal (el backend reintenta automáticamente hasta 3 veces con espera exponencial de `1s`, `2s`, `4s` ante respuestas `429` o `503`).
+- `429 Too Many Requests`: Límite temporal de solicitudes excedido.
 
 ### `POST /translate`
 
-Recibe un JSON `Recipe` (por ejemplo, traído en inglés desde TheMealDB o Spoonacular) y devuelve la misma receta traducida naturalmente al español, preservando intactos los números, unidades y valores nutricionales:
+Traduce una receta `Recipe` en JSON al español manteniendo números, unidades y macros:
 
 ```bash
 curl -X POST http://localhost:8000/translate \
   -H "Content-Type: application/json" \
+  -H "X-Gemini-Api-Key: <TU_CLAVE_DE_GOOGLE_AI_STUDIO>" \
   -d @receta.json
 ```
 
 ### `POST /generate`
 
-Genera una receta estructurada en español usando `gemini-3.5-flash-lite` cuando una búsqueda (ej. `"ajiaco"` o `"salchicha"`) no arroja resultados en APIs externas:
+Genera una receta estructurada en español o inglés con caché aislado por búsqueda + despensa + idioma:
 
 ```bash
 curl -X POST http://localhost:8000/generate \
   -H "Content-Type: application/json" \
-  -d '{"query": "ajiaco", "pantryIngredients": ["pollo", "papa"]}'
+  -H "X-Gemini-Api-Key: <TU_CLAVE_DE_GOOGLE_AI_STUDIO>" \
+  -d '{"query": "ajiaco", "pantryIngredients": ["pollo", "papa"], "lang": "es"}'
+```
+
+### `POST /suggest`
+
+Genera hasta 5 variaciones distintas de la búsqueda activa (`query`) en una sola llamada a Gemini, evitando títulos ya mostrados (`excludeTitles`):
+
+```bash
+curl -X POST http://localhost:8000/suggest \
+  -H "Content-Type: application/json" \
+  -H "X-Gemini-Api-Key: <TU_CLAVE_DE_GOOGLE_AI_STUDIO>" \
+  -d '{"query": "ceviche de chicharrón", "count": 5, "excludeTitles": [], "lang": "es"}'
 ```
 
 ### `POST /adapt`
 
-Evalúa si una receta puede adaptarse culinariamente a una dieta (`keto`, `sin_azucar`, `vegetariana`, `vegana`, `alta_proteina`), devolviendo `feasible: true` con la receta adaptada, nutrición recalculada y `adaptationNote`, o `feasible: false` con un mensaje claro. Incluye caché persistente en `backend/cache/adapted_recipes.json`.
+Evalúa si una receta puede adaptarse culinariamente a una dieta (`keto`, `sin_azucar`, `vegetariana`, `vegana`, `alta_proteina`) con caché indexado por SHA-256 de la receta completa normalizada.
 
 ### Imágenes de Unsplash
 
-Configura `UNSPLASH_ACCESS_KEY` en `backend/.env` para que `POST /generate` adjunte automáticamente fotos reales (`urls.regular`, ping a `download_location` y atribución con UTM) con caché local en `backend/cache/unsplash_cache.json`.
+Configura `UNSPLASH_ACCESS_KEY` en `backend/.env` para que `/generate` y `/suggest` adjunten fotos reales (`urls.regular`, ping a `download_location` y atribución con UTM) con caché local en `backend/cache/unsplash_cache.json`.
 
-Para poblar progresivamente el catálogo semilla por tandas (respetando el límite Demo de 50/hora):
+## Pruebas unitarias del backend
 
 ```bash
-python scripts/populate_unsplash_images.py --limit 40 --delay 1.2
+python3 -m unittest discover -s backend/tests -v
 ```
 
 ## Despliegue en Render
 
-El repositorio incluye `backend/Procfile` y un Blueprint `render.yaml` en la raíz del proyecto listos para **Render**.
+El repositorio incluye `backend/Procfile` y `render.yaml` en la raíz del proyecto listos para **Render**.
 
-### Opción 1: Blueprint (`render.yaml`)
-1. En Render, crea un **New Blueprint Instance** conectando este repositorio.
-2. Render detectará `render.yaml` (`rootDir: backend`, `healthCheckPath: /health`).
-3. Completa las variables de entorno secretas en el panel:
-   - `GEMINI_API_KEY` (obligatoria)
-   - `UNSPLASH_ACCESS_KEY` (opcional, para fotos automáticas en `/generate`)
-
-### Opción 2: Web Service manual
 - **Root Directory**: `backend`
 - **Build Command**: `pip install -r requirements.txt`
 - **Start Command**: `uvicorn main:app --host 0.0.0.0 --port $PORT`
 - **Health Check Path**: `/health`
-- **Environment Variables**: `GEMINI_API_KEY`, `UNSPLASH_ACCESS_KEY` (no se requiere archivo `.env` físico).
+- **Environment Variables**: `UNSPLASH_ACCESS_KEY` (opcional, para fotos automáticas). **No** se configura `GEMINI_API_KEY` en Render porque el sistema es 100% BYOK.

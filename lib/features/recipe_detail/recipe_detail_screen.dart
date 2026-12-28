@@ -17,6 +17,7 @@ import '../../core/utils/recipe_scaling_converter.dart';
 import '../../core/utils/recipe_share_formatter.dart';
 import '../../core/widgets/gemini_key_onboarding_dialog.dart';
 import '../../core/widgets/platform_badge.dart';
+import '../../core/widgets/recipe_editor_modal.dart';
 import '../../core/widgets/recipe_image.dart';
 import '../../core/widgets/region_badge.dart';
 import '../explore/explore_providers.dart';
@@ -784,6 +785,49 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
         );
     }
 
+    final canEditOrDelete = isSaved || !RecipesNotifier.isBuiltIn(recipe.id);
+
+    Future<void> editCurrentRecipe() async {
+      final edited = await showRecipeEditorModal(context, recipe);
+      if (edited == null || !context.mounted) return;
+      ref.read(recipesProvider.notifier).updateRecipe(edited);
+      if (_adaptedRecipe != null && _adaptedRecipe!.id == edited.id) {
+        setState(() => _adaptedRecipe = edited);
+      }
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.fixed,
+            duration: const Duration(seconds: 2),
+            content: Text(context.l10n.recipeUpdatedSnack),
+          ),
+        );
+    }
+
+    Future<void> deleteCurrentRecipe() async {
+      final confirmed = await showDeleteRecipeConfirmDialog(context, recipe);
+      if (!confirmed || !context.mounted) return;
+      final title = recipe.title;
+      ref.read(recipesProvider.notifier).deleteRecipe(recipe.id);
+      if (!context.mounted) return;
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        await Navigator.of(context).maybePop();
+      }
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.fixed,
+            duration: const Duration(seconds: 2),
+            content: Text(l10n.recipeDeletedSnack(title)),
+          ),
+        );
+    }
+
     final totalSteps = recipe.instructions.length;
     final completedStepsCount = _completedSteps.length;
 
@@ -803,6 +847,27 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
               ),
             ),
             actions: [
+              if (canEditOrDelete) ...[
+                Padding(
+                  padding: const EdgeInsets.only(right: 4, top: 8, bottom: 8),
+                  child: _CircleHeaderButton(
+                    key: const Key('detail_edit_recipe_btn'),
+                    tooltip: l10n.recipeEditTooltip,
+                    icon: Icons.edit_outlined,
+                    onPressed: editCurrentRecipe,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 4, top: 8, bottom: 8),
+                  child: _CircleHeaderButton(
+                    key: const Key('detail_delete_recipe_btn'),
+                    tooltip: l10n.recipeDeleteTooltip,
+                    icon: Icons.delete_outline_rounded,
+                    iconColor: colorScheme.error,
+                    onPressed: deleteCurrentRecipe,
+                  ),
+                ),
+              ],
               Padding(
                 padding: const EdgeInsets.only(right: 4, top: 8, bottom: 8),
                 child: _CircleHeaderButton(
@@ -2014,6 +2079,7 @@ class _ServingsScalerCard extends StatelessWidget {
 
 class _CircleHeaderButton extends StatelessWidget {
   const _CircleHeaderButton({
+    super.key,
     required this.tooltip,
     required this.icon,
     required this.onPressed,

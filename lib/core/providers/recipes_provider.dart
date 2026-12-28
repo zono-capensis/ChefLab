@@ -24,6 +24,12 @@ class RemoteRecipesCacheNotifier extends Notifier<Map<String, Recipe>> {
     }
     state = Map<String, Recipe>.unmodifiable(next);
   }
+
+  void remove(String recipeId) {
+    if (!state.containsKey(recipeId)) return;
+    final next = Map<String, Recipe>.from(state)..remove(recipeId);
+    state = Map<String, Recipe>.unmodifiable(next);
+  }
 }
 
 final remoteRecipesCacheProvider =
@@ -34,11 +40,26 @@ final remoteRecipesCacheProvider =
 /// Holds all local recipes (persisted custom/imported/saved online recipes + built-in catalog).
 class RecipesNotifier extends Notifier<List<Recipe>> {
   static final Set<String> _builtInIds = mockRecipes.map((r) => r.id).toSet();
+  static final Map<String, Recipe> _builtInById = {
+    for (final r in mockRecipes) r.id: r,
+  };
+
+  /// Returns `true` when [id] belongs to the bundled catalog.
+  static bool isBuiltIn(String id) => _builtInIds.contains(id);
+
+  final Set<String> _overriddenBuiltInIds = <String>{};
 
   @override
   List<Recipe> build() {
     final storage = ref.watch(localStorageServiceProvider);
     final customRecipes = storage.loadCustomRecipes();
+    _overriddenBuiltInIds
+      ..clear()
+      ..addAll(
+        customRecipes
+            .map((r) => r.id)
+            .where((id) => _builtInIds.contains(id)),
+      );
     final customIds = customRecipes.map((r) => r.id).toSet();
     final builtInRemaining = mockRecipes
         .where((r) => !customIds.contains(r.id))
@@ -46,18 +67,72 @@ class RecipesNotifier extends Notifier<List<Recipe>> {
     return List<Recipe>.unmodifiable([...customRecipes, ...builtInRemaining]);
   }
 
+  void _persistCustom(List<Recipe> current) {
+    final customOnly = current
+        .where(
+          (item) =>
+              !_builtInIds.contains(item.id) ||
+              _overriddenBuiltInIds.contains(item.id),
+        )
+        .toList();
+    ref.read(localStorageServiceProvider).saveCustomRecipes(customOnly);
+  }
+
   /// Prepends a newly imported, created, or saved online recipe and persists it locally.
   void addRecipe(Recipe recipe) {
+    if (_builtInIds.contains(recipe.id)) {
+      _overriddenBuiltInIds.add(recipe.id);
+    }
     final withoutDuplicate = state
         .where((item) => item.id != recipe.id)
         .toList();
     final updated = [recipe, ...withoutDuplicate];
     state = List<Recipe>.unmodifiable(updated);
+    _persistCustom(updated);
+  }
 
-    final customOnly = updated
-        .where((item) => !_builtInIds.contains(item.id))
-        .toList();
-    ref.read(localStorageServiceProvider).saveCustomRecipes(customOnly);
+  /// Updates an existing recipe (custom, imported, or saved built-in) in place and persists locally.
+  void updateRecipe(Recipe recipe) {
+    if (_builtInIds.contains(recipe.id)) {
+      _overriddenBuiltInIds.add(recipe.id);
+    }
+    final index = state.indexWhere((item) => item.id == recipe.id);
+    final updated = List<Recipe>.from(state);
+    if (index >= 0) {
+      updated[index] = recipe;
+    } else {
+      updated.insert(0, recipe);
+    }
+    state = List<Recipe>.unmodifiable(updated);
+    _persistCustom(updated);
+
+    final remoteCache = ref.read(remoteRecipesCacheProvider);
+    if (remoteCache.containsKey(recipe.id)) {
+      ref.read(remoteRecipesCacheProvider.notifier).putAll([recipe]);
+    }
+  }
+
+  /// Deletes a saved/imported recipe: removes it from saved IDs, deletes custom recipes
+  /// from local storage, and clears any local override for built-in recipes.
+  void deleteRecipe(String recipeId) {
+    ref.read(savedRecipeIdsProvider.notifier).remove(recipeId);
+    ref.read(remoteRecipesCacheProvider.notifier).remove(recipeId);
+
+    if (_builtInIds.contains(recipeId)) {
+      _overriddenBuiltInIds.remove(recipeId);
+      final original = _builtInById[recipeId];
+      final updated = state.map((item) {
+        if (item.id == recipeId && original != null) return original;
+        return item;
+      }).toList();
+      state = List<Recipe>.unmodifiable(updated);
+      _persistCustom(updated);
+      return;
+    }
+
+    final updated = state.where((item) => item.id != recipeId).toList();
+    state = List<Recipe>.unmodifiable(updated);
+    _persistCustom(updated);
   }
 
   /// Restores recipes from a backup using [BackupImportMode.merge] (deduplicating by ID)
@@ -147,6 +222,13 @@ class SavedRecipeIdsNotifier extends Notifier<Set<String>> {
   void save(String recipeId) {
     if (state.contains(recipeId)) return;
     final next = {...state, recipeId};
+    state = next;
+    ref.read(localStorageServiceProvider).saveSavedRecipeIds(next);
+  }
+
+  void remove(String recipeId) {
+    if (!state.contains(recipeId)) return;
+    final next = Set<String>.from(state)..remove(recipeId);
     state = next;
     ref.read(localStorageServiceProvider).saveSavedRecipeIds(next);
   }
