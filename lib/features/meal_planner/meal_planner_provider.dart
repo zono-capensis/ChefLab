@@ -7,6 +7,7 @@ import '../../core/services/export_service.dart';
 import '../../core/services/local_storage_service.dart';
 import '../../core/utils/shopping_list_consolidator.dart';
 import '../pantry/pantry_provider.dart';
+import 'data/smart_meal_planner_service.dart';
 
 /// Holds the active weekly meal plan (Monday–Sunday) and saved reusable weekly plans.
 class MealPlannerState {
@@ -120,6 +121,48 @@ class MealPlannerNotifier extends Notifier<MealPlannerState> {
     if (state.entries.isEmpty) return;
     state = state.copyWith(entries: const []);
     ref.read(localStorageServiceProvider).saveMealPlanEntries(const []);
+  }
+
+  /// Applies a previewed [SmartWeeklyPlanDraft] (persisting any new AI recipes locally)
+  /// either replacing or merging with the current weekly meal plan.
+  int applySmartWeeklyPlan(
+    SmartWeeklyPlanDraft draft, {
+    required bool replaceCurrentWeek,
+  }) {
+    if (draft.items.isEmpty) return 0;
+
+    final existingLocalIds = ref
+        .read(recipesProvider)
+        .map((r) => r.id)
+        .toSet();
+    for (final newRecipe in draft.newRecipes) {
+      if (!existingLocalIds.contains(newRecipe.id)) {
+        ref.read(recipesProvider.notifier).addRecipe(newRecipe);
+        existingLocalIds.add(newRecipe.id);
+      }
+    }
+
+    final baseEntries = replaceCurrentWeek
+        ? <MealPlanEntry>[]
+        : List<MealPlanEntry>.from(state.entries);
+
+    for (final item in draft.items) {
+      baseEntries.add(
+        MealPlanEntry(
+          id: 'mp_${DateTime.now().microsecondsSinceEpoch}_${_idSeq++}',
+          dayOfWeek: item.dayOfWeek.clamp(1, 7),
+          slot: item.slot,
+          recipeId: item.recipe.id,
+          scaleFactor: 1.0,
+          recipeTitleFallback: item.recipe.title,
+        ),
+      );
+    }
+
+    final next = List<MealPlanEntry>.unmodifiable(baseEntries);
+    state = state.copyWith(entries: next);
+    ref.read(localStorageServiceProvider).saveMealPlanEntries(next);
+    return draft.items.length;
   }
 
   /// Saves the current weekly entries as a named reusable plan offline.

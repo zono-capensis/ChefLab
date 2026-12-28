@@ -12,7 +12,8 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v1.9.0-C85A28?style=flat-square" alt="Release v1.9.0" />
+  <img src="https://img.shields.io/badge/Release-v2.0.0-C85A28?style=flat-square" alt="Release v2.0.0" />
+  <img src="https://img.shields.io/github/actions/workflow/status/zono-capensis/ChefLab/ci.yml?branch=main&style=flat-square&label=CI" alt="GitHub Actions CI" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License: MIT" />
 </p>
 
@@ -26,7 +27,7 @@
 
 ## Overview
 
-**ChefLab** (`v1.9.0`) is an open-source mobile recipe management, weekly meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both client-side Vision OCR & Cook Mode Assistant and a lightweight **FastAPI** backend) and **Unsplash**.
+**ChefLab** (`v2.0.0`) is an open-source mobile recipe management, smart meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both direct client-side BYOK features and a lightweight **FastAPI** backend) and **Unsplash**.
 
 Designed around two core principles:
 
@@ -37,8 +38,13 @@ ChefLab is part of the **Lab** Android personal health suite alongside **FormLab
 
 ---
 
-## Key Features (`v1.9.0`)
+## Key Features (`v2.0.0`)
 
+- **Smart Pantry Rescue & AI Weekly Meal Planner (`v2.0.0`)**
+  - **"Cook with my pantry" / "¿Qué puedo cocinar con esto?"** (in **My Pantry**, **Explore**, and **Meal Planner**): First ranks your saved and catalog recipes by the **highest percentage of ingredients already at home** (clearly displaying missing counts), and offers a 1-tap BYOK button to generate **5 pantry-focused AI recipes** minimizing extra shopping.
+  - **AI Weekly Meal Planner**: Tap **"AI Weekly Plan" / "Generar semana con IA"** inside **Meal Planner** to choose optional diet filters, days, meal slots (`Breakfast`, `Lunch`, `Dinner`, `Snack`), pantry prioritization, and mixing with your saved recipes. Makes a **single client-side BYOK Gemini call**, validates every new recipe with `RecipeValidator.sanitize`, and opens an interactive **Preview** before merging or replacing your week.
+- **GitHub Actions CI (`v2.0.0`)**
+  - Automated workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) running `flutter pub get`, `flutter gen-l10n`, `flutter analyze`, `flutter test`, Python syntax verification, and `pytest backend/tests` on every push and pull request to `main`.
 - **Web & Blog Recipe Import — JSON-LD + BYOK Fallback (`v1.9.0`)**
   - Paste any public **recipe blog or website URL** (in addition to YouTube, Instagram, TikTok, and Facebook) in the **Import** tab—protected by strict SSRF hostname/credential validation.
   - **Zero-Quota Fast Path**: Fetches HTML with a short timeout and parses standard `<script type="application/ld+json">` (`@type: "Recipe"`) directly **without spending Gemini quota**.

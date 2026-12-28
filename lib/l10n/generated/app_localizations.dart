@@ -3100,6 +3100,174 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Configura tu clave gratuita en Ajustes → API Key de Gemini para hacer preguntas contextuales directamente desde tu dispositivo.'**
   String get cookingModeAssistantNoKeyBody;
+
+  /// No description provided for @pantryRescueBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Qué puedo cocinar con esto?'**
+  String get pantryRescueBtn;
+
+  /// No description provided for @pantryRescueTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Aprovechar mi despensa'**
+  String get pantryRescueTitle;
+
+  /// No description provided for @pantryRescueSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Recetas ordenadas por mayor coincidencia con lo que ya tienes en casa.'**
+  String get pantryRescueSubtitle;
+
+  /// No description provided for @pantryRescueLocalSection.
+  ///
+  /// In es, this message translates to:
+  /// **'En tu biblioteca y catálogo ({count})'**
+  String pantryRescueLocalSection(int count);
+
+  /// No description provided for @pantryRescueLocalEmpty.
+  ///
+  /// In es, this message translates to:
+  /// **'No encontramos coincidencias locales aún. Prueba pedir 5 ideas con IA usando tu despensa.'**
+  String get pantryRescueLocalEmpty;
+
+  /// No description provided for @pantryRescueHaveAllBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'¡Tienes todo!'**
+  String get pantryRescueHaveAllBadge;
+
+  /// No description provided for @pantryRescueMissingCount.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{Falta 1} other{Faltan {count}}}'**
+  String pantryRescueMissingCount(int count);
+
+  /// No description provided for @pantryRescueAiSectionTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'5 ideas con IA para tu despensa'**
+  String get pantryRescueAiSectionTitle;
+
+  /// No description provided for @pantryRescueAiBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Pedir 5 recetas con IA'**
+  String get pantryRescueAiBtn;
+
+  /// No description provided for @pantryRescueAiLoading.
+  ///
+  /// In es, this message translates to:
+  /// **'Creando 5 recetas con tus ingredientes...'**
+  String get pantryRescueAiLoading;
+
+  /// No description provided for @pantryRescueEmptyPantry.
+  ///
+  /// In es, this message translates to:
+  /// **'Agrega ingredientes en Mi despensa para descubrir qué puedes cocinar hoy.'**
+  String get pantryRescueEmptyPantry;
+
+  /// No description provided for @smartPlanBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Generar semana con IA'**
+  String get smartPlanBtn;
+
+  /// No description provided for @smartPlanDialogTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Menú semanal con IA'**
+  String get smartPlanDialogTitle;
+
+  /// No description provided for @smartPlanDialogSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Una sola llamada BYOK a Gemini para llenar tu semana según tus preferencias.'**
+  String get smartPlanDialogSubtitle;
+
+  /// No description provided for @smartPlanDaysLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Días a llenar'**
+  String get smartPlanDaysLabel;
+
+  /// No description provided for @smartPlanSlotsLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Comidas'**
+  String get smartPlanSlotsLabel;
+
+  /// No description provided for @smartPlanDietsLabel.
+  ///
+  /// In es, this message translates to:
+  /// **'Dietas (opcional)'**
+  String get smartPlanDietsLabel;
+
+  /// No description provided for @smartPlanPrioritizePantry.
+  ///
+  /// In es, this message translates to:
+  /// **'Priorizar Mi despensa'**
+  String get smartPlanPrioritizePantry;
+
+  /// No description provided for @smartPlanPrioritizePantrySub.
+  ///
+  /// In es, this message translates to:
+  /// **'Usa los {count} ingredientes que ya tienes en casa'**
+  String smartPlanPrioritizePantrySub(int count);
+
+  /// No description provided for @smartPlanMixSaved.
+  ///
+  /// In es, this message translates to:
+  /// **'Mezclar con Mis recetas guardadas'**
+  String get smartPlanMixSaved;
+
+  /// No description provided for @smartPlanGenerateAction.
+  ///
+  /// In es, this message translates to:
+  /// **'Generar menú'**
+  String get smartPlanGenerateAction;
+
+  /// No description provided for @smartPlanGenerating.
+  ///
+  /// In es, this message translates to:
+  /// **'Diseñando tu semana con IA...'**
+  String get smartPlanGenerating;
+
+  /// No description provided for @smartPlanPreviewTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Vista previa del menú ({count} comidas)'**
+  String smartPlanPreviewTitle(int count);
+
+  /// No description provided for @smartPlanSavedBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardada'**
+  String get smartPlanSavedBadge;
+
+  /// No description provided for @smartPlanNewAiBadge.
+  ///
+  /// In es, this message translates to:
+  /// **'Nueva IA'**
+  String get smartPlanNewAiBadge;
+
+  /// No description provided for @smartPlanReplaceBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Reemplazar semana'**
+  String get smartPlanReplaceBtn;
+
+  /// No description provided for @smartPlanMergeBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Combinar'**
+  String get smartPlanMergeBtn;
+
+  /// No description provided for @smartPlanAppliedSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Se aplicaron {count} comidas a tu plan semanal.'**
+  String smartPlanAppliedSnack(int count);
 }
 
 class _AppLocalizationsDelegate

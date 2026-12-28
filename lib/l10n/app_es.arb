@@ -925,5 +925,60 @@
   "cookingModeAssistantInputHint": "Escribe tu duda sobre este paso...",
   "cookingModeAssistantSendTooltip": "Enviar pregunta",
   "cookingModeAssistantThinking": "Consultando con tu asistente culinario...",
-  "cookingModeAssistantNoKeyBody": "Configura tu clave gratuita en Ajustes → API Key de Gemini para hacer preguntas contextuales directamente desde tu dispositivo."
+  "cookingModeAssistantNoKeyBody": "Configura tu clave gratuita en Ajustes → API Key de Gemini para hacer preguntas contextuales directamente desde tu dispositivo.",
+
+  "pantryRescueBtn": "¿Qué puedo cocinar con esto?",
+  "pantryRescueTitle": "Aprovechar mi despensa",
+  "pantryRescueSubtitle": "Recetas ordenadas por mayor coincidencia con lo que ya tienes en casa.",
+  "pantryRescueLocalSection": "En tu biblioteca y catálogo ({count})",
+  "@pantryRescueLocalSection": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "pantryRescueLocalEmpty": "No encontramos coincidencias locales aún. Prueba pedir 5 ideas con IA usando tu despensa.",
+  "pantryRescueHaveAllBadge": "¡Tienes todo!",
+  "pantryRescueMissingCount": "{count, plural, =1{Falta 1} other{Faltan {count}}}",
+  "@pantryRescueMissingCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "pantryRescueAiSectionTitle": "5 ideas con IA para tu despensa",
+  "pantryRescueAiBtn": "Pedir 5 recetas con IA",
+  "pantryRescueAiLoading": "Creando 5 recetas con tus ingredientes...",
+  "pantryRescueEmptyPantry": "Agrega ingredientes en Mi despensa para descubrir qué puedes cocinar hoy.",
+
+  "smartPlanBtn": "Generar semana con IA",
+  "smartPlanDialogTitle": "Menú semanal con IA",
+  "smartPlanDialogSubtitle": "Una sola llamada BYOK a Gemini para llenar tu semana según tus preferencias.",
+  "smartPlanDaysLabel": "Días a llenar",
+  "smartPlanSlotsLabel": "Comidas",
+  "smartPlanDietsLabel": "Dietas (opcional)",
+  "smartPlanPrioritizePantry": "Priorizar Mi despensa",
+  "smartPlanPrioritizePantrySub": "Usa los {count} ingredientes que ya tienes en casa",
+  "@smartPlanPrioritizePantrySub": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "smartPlanMixSaved": "Mezclar con Mis recetas guardadas",
+  "smartPlanGenerateAction": "Generar menú",
+  "smartPlanGenerating": "Diseñando tu semana con IA...",
+  "smartPlanPreviewTitle": "Vista previa del menú ({count} comidas)",
+  "@smartPlanPreviewTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "smartPlanSavedBadge": "Guardada",
+  "smartPlanNewAiBadge": "Nueva IA",
+  "smartPlanReplaceBtn": "Reemplazar semana",
+  "smartPlanMergeBtn": "Combinar",
+  "smartPlanAppliedSnack": "Se aplicaron {count} comidas a tu plan semanal.",
+  "@smartPlanAppliedSnack": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  }
 }

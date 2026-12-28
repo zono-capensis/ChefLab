@@ -12,6 +12,7 @@ import '../../core/widgets/recipe_card.dart';
 import '../../core/widgets/recipe_image.dart';
 import '../importer/data/recipe_import_service.dart';
 import '../pantry/pantry_provider.dart';
+import '../pantry/pantry_rescue_sheet.dart';
 import 'explore_providers.dart';
 
 class ExploreScreen extends ConsumerStatefulWidget {
@@ -625,6 +626,27 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ),
             )
           else if (hasPantryItems) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: ActionChip(
+                    key: const Key('explore_pantry_rescue_btn'),
+                    avatar: Icon(
+                      Icons.auto_awesome_rounded,
+                      size: 16,
+                      color: colorScheme.primary,
+                    ),
+                    label: Text(
+                      l10n.pantryRescueBtn,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    onPressed: () => showPantryRescueSheet(context, ref),
+                  ),
+                ),
+              ),
+            ),
             // Section A: "Con tus ingredientes"
             SliverToBoxAdapter(
               child: _SectionBannerHeader(

@@ -6,6 +6,7 @@ import '../../core/l10n/l10n_extension.dart';
 import '../../core/utils/text_normalizer.dart';
 import 'pantry_catalog.dart';
 import 'pantry_provider.dart';
+import 'pantry_rescue_sheet.dart';
 
 class PantryScreen extends ConsumerStatefulWidget {
   const PantryScreen({super.key});
@@ -121,8 +122,16 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
           ],
         ],
       ),
+      floatingActionButton: pantryItems.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              key: const Key('pantry_cook_with_this_btn'),
+              onPressed: () => showPantryRescueSheet(context, ref),
+              icon: const Icon(Icons.auto_awesome_rounded),
+              label: Text(l10n.pantryRescueBtn),
+            ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
           Container(
             padding: const EdgeInsets.all(14),

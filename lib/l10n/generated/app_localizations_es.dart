@@ -1779,4 +1779,109 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get cookingModeAssistantNoKeyBody =>
       'Configura tu clave gratuita en Ajustes → API Key de Gemini para hacer preguntas contextuales directamente desde tu dispositivo.';
+
+  @override
+  String get pantryRescueBtn => '¿Qué puedo cocinar con esto?';
+
+  @override
+  String get pantryRescueTitle => 'Aprovechar mi despensa';
+
+  @override
+  String get pantryRescueSubtitle =>
+      'Recetas ordenadas por mayor coincidencia con lo que ya tienes en casa.';
+
+  @override
+  String pantryRescueLocalSection(int count) {
+    return 'En tu biblioteca y catálogo ($count)';
+  }
+
+  @override
+  String get pantryRescueLocalEmpty =>
+      'No encontramos coincidencias locales aún. Prueba pedir 5 ideas con IA usando tu despensa.';
+
+  @override
+  String get pantryRescueHaveAllBadge => '¡Tienes todo!';
+
+  @override
+  String pantryRescueMissingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Faltan $count',
+      one: 'Falta 1',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pantryRescueAiSectionTitle => '5 ideas con IA para tu despensa';
+
+  @override
+  String get pantryRescueAiBtn => 'Pedir 5 recetas con IA';
+
+  @override
+  String get pantryRescueAiLoading =>
+      'Creando 5 recetas con tus ingredientes...';
+
+  @override
+  String get pantryRescueEmptyPantry =>
+      'Agrega ingredientes en Mi despensa para descubrir qué puedes cocinar hoy.';
+
+  @override
+  String get smartPlanBtn => 'Generar semana con IA';
+
+  @override
+  String get smartPlanDialogTitle => 'Menú semanal con IA';
+
+  @override
+  String get smartPlanDialogSubtitle =>
+      'Una sola llamada BYOK a Gemini para llenar tu semana según tus preferencias.';
+
+  @override
+  String get smartPlanDaysLabel => 'Días a llenar';
+
+  @override
+  String get smartPlanSlotsLabel => 'Comidas';
+
+  @override
+  String get smartPlanDietsLabel => 'Dietas (opcional)';
+
+  @override
+  String get smartPlanPrioritizePantry => 'Priorizar Mi despensa';
+
+  @override
+  String smartPlanPrioritizePantrySub(int count) {
+    return 'Usa los $count ingredientes que ya tienes en casa';
+  }
+
+  @override
+  String get smartPlanMixSaved => 'Mezclar con Mis recetas guardadas';
+
+  @override
+  String get smartPlanGenerateAction => 'Generar menú';
+
+  @override
+  String get smartPlanGenerating => 'Diseñando tu semana con IA...';
+
+  @override
+  String smartPlanPreviewTitle(int count) {
+    return 'Vista previa del menú ($count comidas)';
+  }
+
+  @override
+  String get smartPlanSavedBadge => 'Guardada';
+
+  @override
+  String get smartPlanNewAiBadge => 'Nueva IA';
+
+  @override
+  String get smartPlanReplaceBtn => 'Reemplazar semana';
+
+  @override
+  String get smartPlanMergeBtn => 'Combinar';
+
+  @override
+  String smartPlanAppliedSnack(int count) {
+    return 'Se aplicaron $count comidas a tu plan semanal.';
+  }
 }

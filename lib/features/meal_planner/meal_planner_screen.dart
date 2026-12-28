@@ -4,10 +4,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n_extension.dart';
 import '../../core/models/models.dart';
+import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
+import '../../core/providers/settings_provider.dart';
 import '../../core/utils/recipe_scaling_converter.dart';
 import '../../core/utils/text_normalizer.dart';
+import '../../core/widgets/gemini_key_onboarding_dialog.dart';
+import '../importer/data/recipe_import_service.dart';
+import '../pantry/pantry_provider.dart';
+import '../pantry/pantry_rescue_sheet.dart';
 import '../shopping_list/shopping_list_provider.dart';
+import 'data/smart_meal_planner_service.dart';
 import 'meal_planner_provider.dart';
 
 class MealPlannerScreen extends ConsumerStatefulWidget {
@@ -21,6 +28,92 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
   static const List<double> _scalePresets = [0.5, 1.0, 2.0, 3.0];
 
   int _selectedDay = DateTime.monday;
+  bool _isGeneratingAiWeek = false;
+
+  Future<void> _openAiWeeklyPlanFlow() async {
+    if (_isGeneratingAiWeek) return;
+    final pantryItems = ref.read(pantryProvider);
+
+    final prefs = await showDialog<SmartMealPlanPreferences>(
+      context: context,
+      builder: (_) => _AiWeeklyPlanPrefsDialog(pantryCount: pantryItems.length),
+    );
+    if (prefs == null || !mounted) return;
+
+    final keyReady = await ensureGeminiApiKeyConfigured(
+      context,
+      ref,
+      onOpenSettings: () => context.go('/settings'),
+    );
+    if (!mounted || !keyReady) return;
+
+    setState(() => _isGeneratingAiWeek = true);
+
+    final apiKey = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
+    if (!mounted) return;
+
+    final savedRecipes = ref.read(savedRecipesProvider);
+    final lang = ref.read(settingsProvider).effectiveLanguageCode;
+    final service = ref.read(smartMealPlannerServiceProvider);
+
+    SmartWeeklyPlanDraft? draft;
+    String? errorMsg;
+    try {
+      draft = await service.generateWeeklyPlan(
+        apiKey: apiKey,
+        preferences: prefs,
+        savedRecipes: savedRecipes,
+        pantryItems: pantryItems,
+        lang: lang,
+      );
+    } on RecipeImportException catch (error) {
+      errorMsg = mounted
+          ? (error.kind.localizedMessage(context.l10n) ?? error.message)
+          : error.message;
+    } catch (_) {
+      errorMsg = mounted ? context.l10n.backendWakingOrUnavailable : null;
+    }
+
+    if (!mounted) return;
+    setState(() => _isGeneratingAiWeek = false);
+
+    if (draft == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 4),
+            content: Text(errorMsg ?? context.l10n.backendWakingOrUnavailable),
+          ),
+        );
+      return;
+    }
+
+    final applyMode = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AiWeeklyPlanPreviewSheet(
+        draft: draft!,
+        hasExistingEntries: ref.read(mealPlannerProvider).entries.isNotEmpty,
+      ),
+    );
+    if (applyMode == null || !mounted) return;
+
+    final count = ref
+        .read(mealPlannerProvider.notifier)
+        .applySmartWeeklyPlan(draft, replaceCurrentWeek: applyMode);
+    if (!mounted) return;
+    setState(() => _selectedDay = draft!.items.first.dayOfWeek);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 3),
+          content: Text(context.l10n.smartPlanAppliedSnack(count)),
+        ),
+      );
+  }
 
   Future<void> _openRecipePicker({
     required int dayOfWeek,
@@ -468,6 +561,7 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final planner = ref.watch(mealPlannerProvider);
+    final pantryCount = ref.watch(pantryProvider.select((list) => list.length));
     final totalEntries = planner.entries.length;
 
     return Scaffold(
@@ -497,6 +591,46 @@ class _MealPlannerScreenState extends ConsumerState<MealPlannerScreen> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  key: const Key('meal_planner_ai_week_btn'),
+                  onPressed: _isGeneratingAiWeek ? null : _openAiWeeklyPlanFlow,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  icon: _isGeneratingAiWeek
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.auto_awesome_rounded, size: 18),
+                  label: Text(
+                    _isGeneratingAiWeek
+                        ? l10n.smartPlanGenerating
+                        : l10n.smartPlanBtn,
+                  ),
+                ),
+                if (pantryCount > 0)
+                  OutlinedButton.icon(
+                    key: const Key('meal_planner_pantry_rescue_btn'),
+                    onPressed: () => showPantryRescueSheet(context, ref),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                    icon: const Icon(Icons.kitchen_rounded, size: 17),
+                    label: Text(l10n.pantryRescueBtn),
+                  ),
+              ],
+            ),
+          ),
           SizedBox(
             height: 58,
             child: ListView.separated(
@@ -941,6 +1075,303 @@ class _RecipePickerSheetState extends State<_RecipePickerSheet> {
                     ],
                   ],
                 ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+class _AiWeeklyPlanPrefsDialog extends StatefulWidget {
+  const _AiWeeklyPlanPrefsDialog({required this.pantryCount});
+
+  final int pantryCount;
+
+  @override
+  State<_AiWeeklyPlanPrefsDialog> createState() =>
+      _AiWeeklyPlanPrefsDialogState();
+}
+
+class _AiWeeklyPlanPrefsDialogState extends State<_AiWeeklyPlanPrefsDialog> {
+  final Set<int> _days = {
+    DateTime.monday,
+    DateTime.tuesday,
+    DateTime.wednesday,
+    DateTime.thursday,
+    DateTime.friday,
+  };
+  final Set<MealSlot> _slots = {
+    MealSlot.breakfast,
+    MealSlot.lunch,
+    MealSlot.dinner,
+  };
+  final Set<String> _diets = {};
+  bool _prioritizePantry = true;
+  bool _mixSaved = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+
+    return AlertDialog(
+      key: const Key('ai_weekly_plan_dialog'),
+      title: Text(l10n.smartPlanDialogTitle),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l10n.smartPlanDialogSubtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.smartPlanDaysLabel,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (var day = 1; day <= 7; day++)
+                  FilterChip(
+                    key: Key('ai_plan_day_$day'),
+                    label: Text(localizedWeekdayShort(day, l10n)),
+                    selected: _days.contains(day),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (selected) {
+                      setState(() {
+                        if (selected) {
+                          _days.add(day);
+                        } else if (_days.length > 1) {
+                          _days.remove(day);
+                        }
+                      });
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.smartPlanSlotsLabel,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final slot in MealSlot.values)
+                  FilterChip(
+                    key: Key('ai_plan_slot_${slot.name}'),
+                    label: Text('${slot.emoji} ${slot.localizedLabel(l10n)}'),
+                    selected: _slots.contains(slot),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (selected) {
+                      setState(() {
+                        if (selected) {
+                          _slots.add(slot);
+                        } else if (_slots.length > 1) {
+                          _slots.remove(slot);
+                        }
+                      });
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.smartPlanDietsLabel,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final diet in DietTag.values)
+                  FilterChip(
+                    label: Text('${diet.emoji} ${diet.localizedLabel(l10n)}'),
+                    selected: _diets.contains(diet.key),
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (selected) {
+                      setState(() {
+                        if (selected) {
+                          _diets.add(diet.key);
+                        } else {
+                          _diets.remove(diet.key);
+                        }
+                      });
+                    },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.smartPlanPrioritizePantry),
+              subtitle: widget.pantryCount > 0
+                  ? Text(l10n.smartPlanPrioritizePantrySub(widget.pantryCount))
+                  : null,
+              value: _prioritizePantry,
+              onChanged: (v) => setState(() => _prioritizePantry = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.smartPlanMixSaved),
+              value: _mixSaved,
+              onChanged: (v) => setState(() => _mixSaved = v),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton.icon(
+          key: const Key('ai_weekly_plan_confirm_btn'),
+          onPressed: () {
+            Navigator.of(context).pop(
+              SmartMealPlanPreferences(
+                selectedDays: Set<int>.unmodifiable(_days),
+                selectedSlots: Set<MealSlot>.unmodifiable(_slots),
+                dietTags: Set<String>.unmodifiable(_diets),
+                prioritizePantry: _prioritizePantry,
+                mixSavedRecipes: _mixSaved,
+              ),
+            );
+          },
+          icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+          label: Text(l10n.smartPlanGenerateAction),
+        ),
+      ],
+    );
+  }
+}
+
+class _AiWeeklyPlanPreviewSheet extends StatelessWidget {
+  const _AiWeeklyPlanPreviewSheet({
+    required this.draft,
+    required this.hasExistingEntries,
+  });
+
+  final SmartWeeklyPlanDraft draft;
+  final bool hasExistingEntries;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.72,
+      maxChildSize: 0.92,
+      builder: (context, scrollController) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            key: const Key('ai_weekly_plan_preview_sheet'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.smartPlanPreviewTitle(draft.items.length),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: ListView.separated(
+                  controller: scrollController,
+                  itemCount: draft.items.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final item = draft.items[index];
+                    return Card(
+                      margin: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: Text(
+                          item.slot.emoji,
+                          style: const TextStyle(fontSize: 22),
+                        ),
+                        title: Text(
+                          item.recipe.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          '${localizedWeekdayFull(item.dayOfWeek, l10n)} · ${item.slot.localizedLabel(l10n)}',
+                        ),
+                        trailing: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: item.isFromSavedLibrary
+                                ? colorScheme.secondaryContainer
+                                : colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            item.isFromSavedLibrary
+                                ? l10n.smartPlanSavedBadge
+                                : l10n.smartPlanNewAiBadge,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: item.isFromSavedLibrary
+                                  ? colorScheme.onSecondaryContainer
+                                  : colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (hasExistingEntries) ...[
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const Key('ai_weekly_plan_merge_btn'),
+                        onPressed: () => Navigator.of(context).pop(false),
+                        child: Text(l10n.smartPlanMergeBtn),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const Key('ai_weekly_plan_replace_btn'),
+                      onPressed: () => Navigator.of(context).pop(true),
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: Text(l10n.smartPlanReplaceBtn),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
