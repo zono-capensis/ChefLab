@@ -22,7 +22,7 @@ val hasReleaseSigningConfig =
 
 android {
     namespace = "com.zonocapensis.cheflab"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
