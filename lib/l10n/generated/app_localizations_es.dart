@@ -1884,4 +1884,87 @@ class AppLocalizationsEs extends AppLocalizations {
   String smartPlanAppliedSnack(int count) {
     return 'Se aplicaron $count comidas a tu plan semanal.';
   }
+
+  @override
+  String get adaptTabDiet => 'Dieta';
+
+  @override
+  String get adaptTabSwap => 'Sustituir ingredientes';
+
+  @override
+  String get swapSheetSubtitle =>
+      'Selecciona uno o más ingredientes actuales y escribe por cuál deseas reemplazarlos. ChefLab ajustará pasos, tiempos y nutrición con IA.';
+
+  @override
+  String get swapReplacementHint =>
+      'Reemplazar por (ej. cerdo, pollo, berenjena)';
+
+  @override
+  String get swapConfirmBtn => 'Adaptar con sustituciones';
+
+  @override
+  String swapSelectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sustituciones listas',
+      one: '1 sustitución lista',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get swapAdaptedBannerTitle => 'Receta adaptada por sustitución';
+
+  @override
+  String get swapPreviewModalTitle => 'Revisar receta adaptada';
+
+  @override
+  String get swapPreviewEditHint =>
+      'Puedes ajustar el título, tiempos, ingredientes o pasos antes de guardar.';
+
+  @override
+  String get swapSaveAsNewBtn => 'Guardar como nueva versión';
+
+  @override
+  String get swapReplaceCurrentBtn => 'Reemplazar receta actual';
+
+  @override
+  String get swapReviewAndSaveBtn => 'Revisar y guardar';
+
+  @override
+  String get swapSavedAsNewSnack =>
+      'Nueva versión guardada en Mis recetas (original intacta).';
+
+  @override
+  String get swapReplacedCurrentSnack =>
+      'Receta actual actualizada con las sustituciones.';
+
+  @override
+  String get swapNeedOnePairError =>
+      'Selecciona al menos un ingrediente y escribe su reemplazo.';
+
+  @override
+  String get shoppingViewGrouped => 'Por pasillos';
+
+  @override
+  String get shoppingViewSimple => 'Lista simple';
+
+  @override
+  String get aisleProduce => 'Frutas y verduras';
+
+  @override
+  String get aisleMeatAndProtein => 'Carnes y proteínas';
+
+  @override
+  String get aisleDairyAndEggs => 'Lácteos y huevos';
+
+  @override
+  String get aislePantryAndGrains => 'Despensa y granos';
+
+  @override
+  String get aisleCondimentsAndOils => 'Condimentos y aceites';
+
+  @override
+  String get aisleOther => 'Otros';
 }

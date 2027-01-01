@@ -3268,6 +3268,144 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Se aplicaron {count} comidas a tu plan semanal.'**
   String smartPlanAppliedSnack(int count);
+
+  /// No description provided for @adaptTabDiet.
+  ///
+  /// In es, this message translates to:
+  /// **'Dieta'**
+  String get adaptTabDiet;
+
+  /// No description provided for @adaptTabSwap.
+  ///
+  /// In es, this message translates to:
+  /// **'Sustituir ingredientes'**
+  String get adaptTabSwap;
+
+  /// No description provided for @swapSheetSubtitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona uno o más ingredientes actuales y escribe por cuál deseas reemplazarlos. ChefLab ajustará pasos, tiempos y nutrición con IA.'**
+  String get swapSheetSubtitle;
+
+  /// No description provided for @swapReplacementHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Reemplazar por (ej. cerdo, pollo, berenjena)'**
+  String get swapReplacementHint;
+
+  /// No description provided for @swapConfirmBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Adaptar con sustituciones'**
+  String get swapConfirmBtn;
+
+  /// No description provided for @swapSelectedCount.
+  ///
+  /// In es, this message translates to:
+  /// **'{count, plural, =1{1 sustitución lista} other{{count} sustituciones listas}}'**
+  String swapSelectedCount(int count);
+
+  /// No description provided for @swapAdaptedBannerTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta adaptada por sustitución'**
+  String get swapAdaptedBannerTitle;
+
+  /// No description provided for @swapPreviewModalTitle.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisar receta adaptada'**
+  String get swapPreviewModalTitle;
+
+  /// No description provided for @swapPreviewEditHint.
+  ///
+  /// In es, this message translates to:
+  /// **'Puedes ajustar el título, tiempos, ingredientes o pasos antes de guardar.'**
+  String get swapPreviewEditHint;
+
+  /// No description provided for @swapSaveAsNewBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Guardar como nueva versión'**
+  String get swapSaveAsNewBtn;
+
+  /// No description provided for @swapReplaceCurrentBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Reemplazar receta actual'**
+  String get swapReplaceCurrentBtn;
+
+  /// No description provided for @swapReviewAndSaveBtn.
+  ///
+  /// In es, this message translates to:
+  /// **'Revisar y guardar'**
+  String get swapReviewAndSaveBtn;
+
+  /// No description provided for @swapSavedAsNewSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Nueva versión guardada en Mis recetas (original intacta).'**
+  String get swapSavedAsNewSnack;
+
+  /// No description provided for @swapReplacedCurrentSnack.
+  ///
+  /// In es, this message translates to:
+  /// **'Receta actual actualizada con las sustituciones.'**
+  String get swapReplacedCurrentSnack;
+
+  /// No description provided for @swapNeedOnePairError.
+  ///
+  /// In es, this message translates to:
+  /// **'Selecciona al menos un ingrediente y escribe su reemplazo.'**
+  String get swapNeedOnePairError;
+
+  /// No description provided for @shoppingViewGrouped.
+  ///
+  /// In es, this message translates to:
+  /// **'Por pasillos'**
+  String get shoppingViewGrouped;
+
+  /// No description provided for @shoppingViewSimple.
+  ///
+  /// In es, this message translates to:
+  /// **'Lista simple'**
+  String get shoppingViewSimple;
+
+  /// No description provided for @aisleProduce.
+  ///
+  /// In es, this message translates to:
+  /// **'Frutas y verduras'**
+  String get aisleProduce;
+
+  /// No description provided for @aisleMeatAndProtein.
+  ///
+  /// In es, this message translates to:
+  /// **'Carnes y proteínas'**
+  String get aisleMeatAndProtein;
+
+  /// No description provided for @aisleDairyAndEggs.
+  ///
+  /// In es, this message translates to:
+  /// **'Lácteos y huevos'**
+  String get aisleDairyAndEggs;
+
+  /// No description provided for @aislePantryAndGrains.
+  ///
+  /// In es, this message translates to:
+  /// **'Despensa y granos'**
+  String get aislePantryAndGrains;
+
+  /// No description provided for @aisleCondimentsAndOils.
+  ///
+  /// In es, this message translates to:
+  /// **'Condimentos y aceites'**
+  String get aisleCondimentsAndOils;
+
+  /// No description provided for @aisleOther.
+  ///
+  /// In es, this message translates to:
+  /// **'Otros'**
+  String get aisleOther;
 }
 
 class _AppLocalizationsDelegate

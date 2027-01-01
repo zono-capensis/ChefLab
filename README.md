@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v2.0.1-C85A28?style=flat-square" alt="Release v2.0.1" />
+  <img src="https://img.shields.io/badge/Release-v2.1.0-C85A28?style=flat-square" alt="Release v2.1.0" />
   <img src="https://img.shields.io/github/actions/workflow/status/zono-capensis/ChefLab/ci.yml?branch=main&style=flat-square&label=CI" alt="GitHub Actions CI" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License: MIT" />
 </p>
@@ -27,7 +27,7 @@
 
 ## Overview
 
-**ChefLab** (`v2.0.1`) is an open-source mobile recipe management, smart meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both direct client-side BYOK features and a lightweight **FastAPI** backend) and **Unsplash**.
+**ChefLab** (`v2.1.0`) is an open-source mobile recipe management, smart meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both direct client-side BYOK features and a lightweight **FastAPI** backend) and **Unsplash**.
 
 Designed around two core principles:
 
@@ -38,8 +38,16 @@ ChefLab is part of the **Lab** Android personal health suite alongside **FormLab
 
 ---
 
-## Key Features (`v2.0.1`)
+## Key Features (`v2.1.0`)
 
+- **Ingredient Swap Adaptation & Save as New Version (`v2.1.0`)**
+  - Inside **Recipe Detail → Adapt recipe**, switch to the new **"Swap ingredients" / "Sustituir ingredientes"** tab alongside existing diet adaptations.
+  - Pick one or more ingredients from the current recipe (e.g. *beef*, *mushrooms*) and enter desired replacements (e.g. *pork*, *chicken*, *eggplant*).
+  - Calls Google's Gemini API directly from Flutter via the unified **`GeminiClient` (100% BYOK, zero Render load)** to coherently update ingredient quantities, affected cooking steps, prep/cook times & food-safety doneness cues, differentiated title, and AI-estimated nutrition (clearly badged as **AI estimate**).
+  - Opens an editable preview validated with **`RecipeValidator.sanitize`** offering two explicit actions: **Save as new version** (keeps the original recipe completely intact) or **Replace current recipe**.
+- **Aisle-Grouped Shopping List (`v2.1.0`)**
+  - The consolidated **Shopping List** automatically groups pending items by grocery store aisle (*Produce*, *Meat & Protein*, *Dairy & Eggs*, *Pantry & Grains*, *Condiments & Oils*, and *Other*) using a pure, deterministic offline ES/EN keyword classifier (`classifyShoppingAisle`).
+  - Toggle anytime between **By aisle** and **Simple list** views while preserving check-off boxes, removal actions, and **My Pantry** cross-checking.
 - **Security Hardening, Reliable Backup Restore & Unified Gemini Client (`v2.0.1`)**
   - **Real DNS/IP SSRF & Redirect Protection**: The FastAPI extractor resolves hostnames with `socket.getaddrinfo` before every outbound HTTP request (blocking private, loopback, link-local, multicast, and reserved IPs, including `127.0.0.1.nip.io` and `127.1`) and fetches via `httpx` with `follow_redirects=False`, validating each redirect hop (up to 5 hops).
   - **Backend Hardening**: Anti-spoofing client IP extraction for rate limiting behind Render's reverse proxy, CORS without `allow_credentials=True` on wildcard origins, 7-day TTL + LRU max-entries eviction on recipe caches, strict Pydantic upper bounds, and bounded dependency versions.

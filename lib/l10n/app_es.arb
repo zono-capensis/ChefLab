@@ -980,5 +980,35 @@
     "placeholders": {
       "count": { "type": "int" }
     }
-  }
+  },
+
+  "adaptTabDiet": "Dieta",
+  "adaptTabSwap": "Sustituir ingredientes",
+  "swapSheetSubtitle": "Selecciona uno o más ingredientes actuales y escribe por cuál deseas reemplazarlos. ChefLab ajustará pasos, tiempos y nutrición con IA.",
+  "swapReplacementHint": "Reemplazar por (ej. cerdo, pollo, berenjena)",
+  "swapConfirmBtn": "Adaptar con sustituciones",
+  "swapSelectedCount": "{count, plural, =1{1 sustitución lista} other{{count} sustituciones listas}}",
+  "@swapSelectedCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "swapAdaptedBannerTitle": "Receta adaptada por sustitución",
+  "swapPreviewModalTitle": "Revisar receta adaptada",
+  "swapPreviewEditHint": "Puedes ajustar el título, tiempos, ingredientes o pasos antes de guardar.",
+  "swapSaveAsNewBtn": "Guardar como nueva versión",
+  "swapReplaceCurrentBtn": "Reemplazar receta actual",
+  "swapReviewAndSaveBtn": "Revisar y guardar",
+  "swapSavedAsNewSnack": "Nueva versión guardada en Mis recetas (original intacta).",
+  "swapReplacedCurrentSnack": "Receta actual actualizada con las sustituciones.",
+  "swapNeedOnePairError": "Selecciona al menos un ingrediente y escribe su reemplazo.",
+
+  "shoppingViewGrouped": "Por pasillos",
+  "shoppingViewSimple": "Lista simple",
+  "aisleProduce": "Frutas y verduras",
+  "aisleMeatAndProtein": "Carnes y proteínas",
+  "aisleDairyAndEggs": "Lácteos y huevos",
+  "aislePantryAndGrains": "Despensa y granos",
+  "aisleCondimentsAndOils": "Condimentos y aceites",
+  "aisleOther": "Otros"
 }

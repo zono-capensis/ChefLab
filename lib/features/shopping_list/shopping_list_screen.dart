@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/l10n_extension.dart';
+import '../../core/utils/shopping_aisle_classifier.dart';
 import '../pantry/pantry_provider.dart';
 import 'shopping_list_provider.dart';
 
@@ -15,6 +16,7 @@ class ShoppingListScreen extends ConsumerStatefulWidget {
 class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
   final TextEditingController _addController = TextEditingController();
   bool _hideItemsInPantry = false;
+  bool _groupByAisle = true;
 
   @override
   void dispose() {
@@ -46,6 +48,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         ? pendingAll.where((item) => !inPantry(item)).toList()
         : pendingAll;
     final completed = items.where((item) => item.checked).toList();
+    final aisleGroups = _groupByAisle
+        ? groupByShoppingAisle(pendingVisible, (item) => item.name)
+        : const <ShoppingAisleGroup<ShoppingListItem>>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -98,6 +103,34 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
               ),
             ],
           ),
+          if (pendingAll.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SegmentedButton<bool>(
+              key: const Key('shopping_view_mode_toggle'),
+              segments: [
+                ButtonSegment<bool>(
+                  value: true,
+                  icon: const Icon(Icons.storefront_outlined, size: 17),
+                  label: Text(
+                    l10n.shoppingViewGrouped,
+                    key: const Key('shopping_view_grouped_btn'),
+                  ),
+                ),
+                ButtonSegment<bool>(
+                  value: false,
+                  icon: const Icon(Icons.view_list_rounded, size: 17),
+                  label: Text(
+                    l10n.shoppingViewSimple,
+                    key: const Key('shopping_view_simple_btn'),
+                  ),
+                ),
+              ],
+              selected: {_groupByAisle},
+              onSelectionChanged: (selected) {
+                setState(() => _groupByAisle = selected.first);
+              },
+            ),
+          ],
           if (pendingInPantryCount > 0) ...[
             const SizedBox(height: 12),
             Container(
@@ -181,26 +214,54 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
             )
           else ...[
             if (pendingVisible.isNotEmpty) ...[
-              _ListSectionTitle(
-                title: l10n.shoppingListToBuy,
-                count: pendingVisible.length,
-              ),
-              const SizedBox(height: 8),
-              Card(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: pendingVisible.length,
-                  separatorBuilder: (context, index) => const Divider(),
-                  itemBuilder: (context, index) {
-                    final item = pendingVisible[index];
-                    return _ShoppingItemRow(
-                      item: item,
-                      isInPantry: inPantry(item),
-                    );
-                  },
+              if (_groupByAisle) ...[
+                for (final group in aisleGroups) ...[
+                  _AisleSectionHeader(
+                    key: Key('shopping_aisle_header_${group.aisle.name}'),
+                    emoji: group.aisle.emoji,
+                    title: group.aisle.localizedLabel(l10n),
+                    count: group.items.length,
+                  ),
+                  const SizedBox(height: 6),
+                  Card(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: group.items.length,
+                      separatorBuilder: (context, index) => const Divider(),
+                      itemBuilder: (context, index) {
+                        final item = group.items[index];
+                        return _ShoppingItemRow(
+                          item: item,
+                          isInPantry: inPantry(item),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+              ] else ...[
+                _ListSectionTitle(
+                  title: l10n.shoppingListToBuy,
+                  count: pendingVisible.length,
                 ),
-              ),
+                const SizedBox(height: 8),
+                Card(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: pendingVisible.length,
+                    separatorBuilder: (context, index) => const Divider(),
+                    itemBuilder: (context, index) {
+                      final item = pendingVisible[index];
+                      return _ShoppingItemRow(
+                        item: item,
+                        isInPantry: inPantry(item),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ] else if (pendingAll.isNotEmpty && _hideItemsInPantry) ...[
               Card(
                 color: colorScheme.surfaceContainerLow,
@@ -242,6 +303,52 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _AisleSectionHeader extends StatelessWidget {
+  const _AisleSectionHeader({
+    super.key,
+    required this.emoji,
+    required this.title,
+    required this.count,
+  });
+
+  final String emoji;
+  final String title;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    return Row(
+      children: [
+        Text(emoji, style: const TextStyle(fontSize: 17)),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            '$count',
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

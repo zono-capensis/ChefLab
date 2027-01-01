@@ -18,6 +18,8 @@ import '../../core/providers/settings_provider.dart';
 import '../../core/utils/macrolab_link_builder.dart';
 import '../../core/utils/recipe_scaling_converter.dart';
 import '../../core/utils/recipe_share_formatter.dart';
+import '../../core/utils/recipe_validator.dart';
+import '../../core/widgets/adapted_recipe_preview_modal.dart';
 import '../../core/widgets/collection_dialogs.dart';
 import '../../core/widgets/gemini_key_onboarding_dialog.dart';
 import '../../core/widgets/platform_badge.dart';
@@ -32,8 +34,25 @@ import '../pantry/pantry_provider.dart';
 import '../shopping_list/shopping_list_provider.dart';
 import 'cooking_mode_screen.dart';
 import 'data/cooking_assistant_service.dart';
+import 'data/ingredient_swap_service.dart';
 
 enum _NutritionBasis { perServing, per100g }
+
+sealed class _AdaptSheetSelection {
+  const _AdaptSheetSelection();
+}
+
+final class _DietAdaptSelection extends _AdaptSheetSelection {
+  const _DietAdaptSelection(this.diet);
+
+  final DietTag diet;
+}
+
+final class _IngredientSwapSelection extends _AdaptSheetSelection {
+  const _IngredientSwapSelection(this.swaps);
+
+  final List<IngredientSwapPair> swaps;
+}
 
 class RecipeDetailScreen extends ConsumerStatefulWidget {
   const RecipeDetailScreen({
@@ -193,66 +212,196 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   Future<void> _openAdaptSheet(Recipe baseRecipe) async {
     if (_isAdapting) return;
 
-    final selectedDiet = await showModalBottomSheet<DietTag>(
+    final selection = await showModalBottomSheet<_AdaptSheetSelection>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (sheetContext) {
-        final theme = Theme.of(sheetContext);
-        final colorScheme = theme.colorScheme;
-        final l10n = sheetContext.l10n;
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.detailAdaptSheetTitle,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  l10n.detailAdaptSheetSubtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                for (final diet in DietTag.values)
-                  ListTile(
-                    dense: true,
-                    leading: Text(
-                      diet.emoji,
-                      style: const TextStyle(fontSize: 22),
-                    ),
-                    title: Text(
-                      diet.localizedLabel(l10n),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: baseRecipe.dietTags.contains(diet.key)
-                        ? Text(l10n.detailAlreadyMatchesDiet)
-                        : null,
-                    trailing: baseRecipe.dietTags.contains(diet.key)
-                        ? Icon(
-                            Icons.check_circle_rounded,
-                            color: colorScheme.secondary,
-                          )
-                        : const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Navigator.of(sheetContext).pop(diet),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (sheetContext) => _AdaptRecipeBottomSheet(
+        baseRecipe: baseRecipe,
+      ),
     );
 
-    if (selectedDiet == null || !mounted) return;
-    await _runRecipeAdaptation(baseRecipe: baseRecipe, targetDiet: selectedDiet);
+    if (selection == null || !mounted) return;
+    switch (selection) {
+      case _DietAdaptSelection(:final diet):
+        await _runRecipeAdaptation(baseRecipe: baseRecipe, targetDiet: diet);
+      case _IngredientSwapSelection(:final swaps):
+        await _runIngredientSwapAdaptation(
+          baseRecipe: baseRecipe,
+          swaps: swaps,
+        );
+    }
+  }
+
+  Future<void> _runIngredientSwapAdaptation({
+    required Recipe baseRecipe,
+    required List<IngredientSwapPair> swaps,
+  }) async {
+    final keyReady = await ensureGeminiApiKeyConfigured(context, ref);
+    if (!mounted || !keyReady) return;
+
+    final apiKey = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
+    if (!mounted) return;
+
+    setState(() {
+      _isAdapting = true;
+      _isAiBackendWaking = false;
+      _infeasibleDiet = null;
+      _infeasibleMessage = null;
+    });
+
+    final lang = ref.read(settingsProvider).effectiveLanguageCode;
+    final swapService = ref.read(ingredientSwapServiceProvider);
+
+    try {
+      final result = await swapService.adaptByIngredientSwap(
+        apiKey: apiKey,
+        recipe: baseRecipe,
+        swaps: swaps,
+        lang: lang,
+      );
+      if (!mounted) return;
+
+      final adapted = result.adaptedRecipe;
+      ref.read(remoteRecipesCacheProvider.notifier).putAll([adapted]);
+
+      setState(() {
+        _isAdapting = false;
+        _isAiBackendWaking = false;
+        _adaptedRecipe = adapted;
+        _adaptedDiet = null;
+        _adaptationNote = result.summaryNote;
+        _scaleMultiplier = 1.0;
+        _checkedIngredients.clear();
+        _completedSteps.clear();
+      });
+
+      await _openAdaptedPreviewAndSave(
+        originalRecipe: baseRecipe,
+        adaptedRecipe: adapted,
+        adaptationNote: result.summaryNote,
+      );
+    } on RecipeImportException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isAdapting = false;
+        _isAiBackendWaking = false;
+      });
+      if (error.isAuthError) {
+        final saved = await showGeminiKeyOnboardingDialog(
+          context,
+          isInvalidKey: error.kind == RecipeImportErrorKind.invalidApiKey,
+        );
+        if (saved && mounted) {
+          await _runIngredientSwapAdaptation(
+            baseRecipe: baseRecipe,
+            swaps: swaps,
+          );
+        }
+        return;
+      }
+      final displayMessage =
+          error.kind.localizedMessage(context.l10n) ?? error.message;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.fixed,
+            duration: const Duration(seconds: 4),
+            content: Text(displayMessage),
+          ),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isAdapting = false;
+        _isAiBackendWaking = false;
+      });
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.fixed,
+            duration: const Duration(seconds: 4),
+            content: Text(context.l10n.detailAdaptError),
+          ),
+        );
+    }
+  }
+
+  Future<void> _openAdaptedPreviewAndSave({
+    required Recipe originalRecipe,
+    required Recipe adaptedRecipe,
+    String? adaptationNote,
+  }) async {
+    final lang = ref.read(settingsProvider).effectiveLanguageCode;
+    final saveResult = await showAdaptedRecipePreviewModal(
+      context,
+      adaptedRecipe: adaptedRecipe,
+      adaptationNote: adaptationNote,
+      fallbackLang: lang,
+    );
+    if (saveResult == null || !mounted) return;
+
+    final l10n = context.l10n;
+    if (saveResult.action == AdaptedRecipeSaveAction.saveAsNewVersion) {
+      final uniqueId = saveResult.recipe.id == originalRecipe.id
+          ? 'swap_${originalRecipe.id}_${DateTime.now().millisecondsSinceEpoch}'
+          : saveResult.recipe.id;
+      final sanitizedNew = RecipeValidator.sanitize(
+        saveResult.recipe.copyWith(id: uniqueId),
+        markNutritionEstimatedByAi: true,
+        fallbackLang: lang,
+      );
+      ref.read(recipesProvider.notifier).addRecipe(sanitizedNew);
+      ref.read(savedRecipeIdsProvider.notifier).save(sanitizedNew.id);
+      ref.read(remoteRecipesCacheProvider.notifier).putAll([sanitizedNew]);
+      setState(() {
+        _adaptedRecipe = sanitizedNew;
+        _scaleMultiplier = 1.0;
+        _checkedIngredients.clear();
+        _completedSteps.clear();
+      });
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.fixed,
+            duration: const Duration(seconds: 3),
+            content: Text(l10n.swapSavedAsNewSnack),
+          ),
+        );
+      return;
+    }
+
+    // Replace current recipe in place while keeping originalRecipe.id.
+    final sanitizedReplacement = RecipeValidator.sanitize(
+      saveResult.recipe.copyWith(id: originalRecipe.id),
+      markNutritionEstimatedByAi: true,
+      fallbackLang: lang,
+    );
+    ref.read(recipesProvider.notifier).updateRecipe(sanitizedReplacement);
+    ref.read(savedRecipeIdsProvider.notifier).save(sanitizedReplacement.id);
+    ref.read(remoteRecipesCacheProvider.notifier).putAll([
+      sanitizedReplacement,
+    ]);
+    setState(() {
+      _adaptedRecipe = null;
+      _adaptedDiet = null;
+      _adaptationNote = null;
+      _scaleMultiplier = 1.0;
+      _checkedIngredients.clear();
+      _completedSteps.clear();
+    });
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.fixed,
+          duration: const Duration(seconds: 3),
+          content: Text(l10n.swapReplacedCurrentSnack),
+        ),
+      );
   }
 
   Future<void> _runRecipeAdaptation({
@@ -1306,17 +1455,30 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                       ),
                     ),
                   ],
-                  if (_adaptedRecipe != null && _adaptedDiet != null) ...[
+                  if (_adaptedRecipe != null) ...[
                     const SizedBox(height: 14),
                     _AdaptedNoticeCard(
-                      diet: _adaptedDiet!,
+                      diet: _adaptedDiet,
                       note:
                           _adaptationNote ??
-                          l10n.detailAdaptedBannerTitle(
-                            _adaptedDiet!.localizedLabel(l10n),
-                          ),
+                          (_adaptedDiet != null
+                              ? l10n.detailAdaptedBannerTitle(
+                                  _adaptedDiet!.localizedLabel(l10n),
+                                )
+                              : l10n.swapAdaptedBannerTitle),
                       isSaved: isSaved,
-                      onSaveAdapted: toggleSave,
+                      onSaveAdapted: _adaptedDiet != null
+                          ? toggleSave
+                          : () => _openAdaptedPreviewAndSave(
+                              originalRecipe: originalRecipe,
+                              adaptedRecipe: _adaptedRecipe!,
+                              adaptationNote: _adaptationNote,
+                            ),
+                      onReviewAndSave: () => _openAdaptedPreviewAndSave(
+                        originalRecipe: originalRecipe,
+                        adaptedRecipe: _adaptedRecipe!,
+                        adaptationNote: _adaptationNote,
+                      ),
                       onRestoreOriginal: () {
                         setState(() {
                           _adaptedRecipe = null;
@@ -1942,25 +2104,285 @@ class _UnsplashAttributionLine extends StatelessWidget {
   }
 }
 
+class _AdaptRecipeBottomSheet extends StatefulWidget {
+  const _AdaptRecipeBottomSheet({required this.baseRecipe});
+
+  final Recipe baseRecipe;
+
+  @override
+  State<_AdaptRecipeBottomSheet> createState() =>
+      _AdaptRecipeBottomSheetState();
+}
+
+class _AdaptRecipeBottomSheetState extends State<_AdaptRecipeBottomSheet> {
+  int _selectedTab = 0; // 0 = Diet, 1 = Swap ingredients
+  final Set<int> _selectedIndices = <int>{};
+  late final List<TextEditingController> _replacementControllers;
+
+  @override
+  void initState() {
+    super.initState();
+    _replacementControllers = List<TextEditingController>.generate(
+      widget.baseRecipe.ingredients.length,
+      (_) => TextEditingController(),
+    );
+  }
+
+  @override
+  void dispose() {
+    for (final controller in _replacementControllers) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  List<IngredientSwapPair> _collectValidSwaps() {
+    final pairs = <IngredientSwapPair>[];
+    for (final index in _selectedIndices) {
+      if (index < 0 || index >= widget.baseRecipe.ingredients.length) continue;
+      final replacement = _replacementControllers[index].text.trim();
+      if (replacement.isEmpty) continue;
+      pairs.add(
+        IngredientSwapPair(
+          originalIngredient: widget.baseRecipe.ingredients[index].name,
+          replacementIngredient: replacement,
+        ),
+      );
+    }
+    return IngredientSwapService.normalizeSwaps(pairs);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final l10n = context.l10n;
+    final validSwaps = _collectValidSwaps();
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.82,
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.detailAdaptSheetTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<int>(
+                    segments: [
+                      ButtonSegment<int>(
+                        value: 0,
+                        icon: const Icon(Icons.spa_outlined, size: 18),
+                        label: Text(
+                          l10n.adaptTabDiet,
+                          key: const Key('adapt_tab_diet'),
+                        ),
+                      ),
+                      ButtonSegment<int>(
+                        value: 1,
+                        icon: const Icon(Icons.swap_horiz_rounded, size: 18),
+                        label: Text(
+                          l10n.adaptTabSwap,
+                          key: const Key('adapt_tab_swap'),
+                        ),
+                      ),
+                    ],
+                    selected: {_selectedTab},
+                    onSelectionChanged: (selected) {
+                      setState(() => _selectedTab = selected.first);
+                    },
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (_selectedTab == 0) ...[
+                  Text(
+                    l10n.detailAdaptSheetSubtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (final diet in DietTag.values)
+                    ListTile(
+                      dense: true,
+                      leading: Text(
+                        diet.emoji,
+                        style: const TextStyle(fontSize: 22),
+                      ),
+                      title: Text(
+                        diet.localizedLabel(l10n),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      subtitle: widget.baseRecipe.dietTags.contains(diet.key)
+                          ? Text(l10n.detailAlreadyMatchesDiet)
+                          : null,
+                      trailing: widget.baseRecipe.dietTags.contains(diet.key)
+                          ? Icon(
+                              Icons.check_circle_rounded,
+                              color: colorScheme.secondary,
+                            )
+                          : const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pop(_DietAdaptSelection(diet)),
+                    ),
+                ] else ...[
+                  Text(
+                    l10n.swapSheetSubtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (var i = 0; i < widget.baseRecipe.ingredients.length; i++)
+                    Builder(
+                      builder: (context) {
+                        final ingredient = widget.baseRecipe.ingredients[i];
+                        final isChecked = _selectedIndices.contains(i);
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          color: isChecked
+                              ? colorScheme.primaryContainer.withValues(
+                                  alpha: 0.35,
+                                )
+                              : null,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                CheckboxListTile(
+                                  key: Key('swap_ingredient_check_$i'),
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  value: isChecked,
+                                  title: Text(
+                                    ingredient.name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    ingredient.metricAmount > 0
+                                        ? '${ingredient.amount} ${ingredient.unit} '
+                                              '(${ingredient.metricAmount.round()} ${ingredient.metricUnit})'
+                                        : '${ingredient.amount} ${ingredient.unit}',
+                                  ),
+                                  onChanged: (checked) {
+                                    setState(() {
+                                      if (checked == true) {
+                                        _selectedIndices.add(i);
+                                      } else {
+                                        _selectedIndices.remove(i);
+                                      }
+                                    });
+                                  },
+                                ),
+                                if (isChecked)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      0,
+                                      8,
+                                      10,
+                                    ),
+                                    child: TextField(
+                                      key: Key('swap_replacement_field_$i'),
+                                      controller: _replacementControllers[i],
+                                      textInputAction: TextInputAction.next,
+                                      onChanged: (_) => setState(() {}),
+                                      decoration: InputDecoration(
+                                        isDense: true,
+                                        prefixIcon: const Icon(
+                                          Icons.swap_horiz_rounded,
+                                          size: 18,
+                                        ),
+                                        hintText: l10n.swapReplacementHint,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  const SizedBox(height: 8),
+                  if (validSwaps.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        l10n.swapSelectedCount(validSwaps.length),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: const Key('swap_confirm_btn'),
+                      onPressed: validSwaps.isEmpty
+                          ? null
+                          : () => Navigator.of(
+                              context,
+                            ).pop(_IngredientSwapSelection(validSwaps)),
+                      icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                      label: Text(l10n.swapConfirmBtn),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _AdaptedNoticeCard extends StatelessWidget {
   const _AdaptedNoticeCard({
     required this.diet,
     required this.note,
     required this.isSaved,
     required this.onSaveAdapted,
+    required this.onReviewAndSave,
     required this.onRestoreOriginal,
   });
 
-  final DietTag diet;
+  final DietTag? diet;
   final String note;
   final bool isSaved;
   final VoidCallback onSaveAdapted;
+  final VoidCallback onReviewAndSave;
   final VoidCallback onRestoreOriginal;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final l10n = context.l10n;
 
     return Card(
       color: colorScheme.secondaryContainer.withValues(alpha: 0.7),
@@ -1971,13 +2393,22 @@ class _AdaptedNoticeCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(diet.emoji, style: const TextStyle(fontSize: 18)),
+                if (diet != null)
+                  Text(diet!.emoji, style: const TextStyle(fontSize: 18))
+                else
+                  Icon(
+                    Icons.swap_horiz_rounded,
+                    size: 20,
+                    color: colorScheme.onSecondaryContainer,
+                  ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    context.l10n.detailAdaptedBannerTitle(
-                      diet.localizedLabel(context.l10n),
-                    ),
+                    diet != null
+                        ? l10n.detailAdaptedBannerTitle(
+                            diet!.localizedLabel(l10n),
+                          )
+                        : l10n.swapAdaptedBannerTitle,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: colorScheme.onSecondaryContainer,
@@ -2012,13 +2443,24 @@ class _AdaptedNoticeCard extends StatelessWidget {
                   ),
                   label: Text(
                     isSaved
-                        ? context.l10n.detailAdaptedSavedBadge
-                        : context.l10n.detailSaveAdapted,
+                        ? l10n.detailAdaptedSavedBadge
+                        : (diet != null
+                              ? l10n.detailSaveAdapted
+                              : l10n.swapReviewAndSaveBtn),
                   ),
                 ),
+                if (diet != null && !isSaved)
+                  OutlinedButton.icon(
+                    onPressed: onReviewAndSave,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 38),
+                    ),
+                    icon: const Icon(Icons.edit_note_rounded, size: 18),
+                    label: Text(l10n.swapReviewAndSaveBtn),
+                  ),
                 TextButton(
                   onPressed: onRestoreOriginal,
-                  child: Text(context.l10n.detailViewOriginal),
+                  child: Text(l10n.detailViewOriginal),
                 ),
               ],
             ),

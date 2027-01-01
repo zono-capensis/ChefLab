@@ -555,5 +555,30 @@
   "smartPlanNewAiBadge": "New AI",
   "smartPlanReplaceBtn": "Replace week",
   "smartPlanMergeBtn": "Merge",
-  "smartPlanAppliedSnack": "Applied {count} meals to your weekly plan."
+  "smartPlanAppliedSnack": "Applied {count} meals to your weekly plan.",
+
+  "adaptTabDiet": "Diet",
+  "adaptTabSwap": "Swap ingredients",
+  "swapSheetSubtitle": "Select one or more current ingredients and enter your desired replacements. ChefLab will adjust steps, cooking times, and AI-estimated nutrition.",
+  "swapReplacementHint": "Replace with (e.g. pork, chicken, eggplant)",
+  "swapConfirmBtn": "Adapt with swaps",
+  "swapSelectedCount": "{count, plural, =1{1 swap ready} other{{count} swaps ready}}",
+  "swapAdaptedBannerTitle": "Adapted with ingredient swaps",
+  "swapPreviewModalTitle": "Review adapted recipe",
+  "swapPreviewEditHint": "You can adjust the title, times, ingredients, or steps before saving.",
+  "swapSaveAsNewBtn": "Save as new version",
+  "swapReplaceCurrentBtn": "Replace current recipe",
+  "swapReviewAndSaveBtn": "Review & save",
+  "swapSavedAsNewSnack": "New version saved to My Recipes (original kept intact).",
+  "swapReplacedCurrentSnack": "Current recipe updated with your ingredient swaps.",
+  "swapNeedOnePairError": "Select at least one ingredient and enter a replacement.",
+
+  "shoppingViewGrouped": "By aisle",
+  "shoppingViewSimple": "Simple list",
+  "aisleProduce": "Produce",
+  "aisleMeatAndProtein": "Meat & Protein",
+  "aisleDairyAndEggs": "Dairy & Eggs",
+  "aislePantryAndGrains": "Pantry & Grains",
+  "aisleCondimentsAndOils": "Condiments & Oils",
+  "aisleOther": "Other"
 }
