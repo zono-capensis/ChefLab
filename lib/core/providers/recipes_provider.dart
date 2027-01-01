@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/mock_recipes.dart';
@@ -46,6 +48,12 @@ class RecipesNotifier extends Notifier<List<Recipe>> {
 
   /// Returns `true` when [id] belongs to the bundled catalog.
   static bool isBuiltIn(String id) => _builtInIds.contains(id);
+
+  static bool _isEditedBuiltIn(Recipe recipe) {
+    final original = _builtInById[recipe.id];
+    if (original == null) return false;
+    return jsonEncode(recipe.toJson()) != jsonEncode(original.toJson());
+  }
 
   final Set<String> _overriddenBuiltInIds = <String>{};
 
@@ -137,6 +145,9 @@ class RecipesNotifier extends Notifier<List<Recipe>> {
 
   /// Restores recipes from a backup using [BackupImportMode.merge] (deduplicating by ID)
   /// or [BackupImportMode.replace] (replacing custom recipes while keeping built-in catalog).
+  ///
+  /// Preserves user-edited overrides of built-in catalog recipes across restarts via
+  /// [_overriddenBuiltInIds] and [_persistCustom].
   void restoreFromBackup(
     List<Recipe> incoming, {
     required BackupImportMode mode,
@@ -147,33 +158,55 @@ class RecipesNotifier extends Notifier<List<Recipe>> {
     };
 
     if (mode == BackupImportMode.replace) {
-      final customOnly = incomingById.values
-          .where((r) => !_builtInIds.contains(r.id))
-          .toList();
+      _overriddenBuiltInIds.clear();
+      for (final recipe in incomingById.values) {
+        if (_builtInIds.contains(recipe.id) && _isEditedBuiltIn(recipe)) {
+          _overriddenBuiltInIds.add(recipe.id);
+        }
+      }
       final builtInRemaining = mockRecipes
           .where((r) => !incomingById.containsKey(r.id))
           .toList();
-      state = List<Recipe>.unmodifiable([
-        ...incomingById.values,
-        ...builtInRemaining,
-      ]);
-      ref.read(localStorageServiceProvider).saveCustomRecipes(customOnly);
+      final updated = [...incomingById.values, ...builtInRemaining];
+      state = List<Recipe>.unmodifiable(updated);
+      _persistCustom(updated);
       return;
     }
 
-    // Merge mode: preserve existing items and prepend any missing recipes by ID.
+    // Merge mode: preserve existing custom recipes and local built-in overrides,
+    // prepend missing custom recipes, and restore edited built-in overrides when
+    // the local catalog entry has not been overridden yet.
     final existingIds = state.map((r) => r.id).toSet();
-    final newOnes = incomingById.values
-        .where((r) => !existingIds.contains(r.id))
-        .toList();
-    if (newOnes.isEmpty) return;
+    final updated = List<Recipe>.from(state);
+    final newCustom = <Recipe>[];
+    var changed = false;
 
-    final merged = [...newOnes, ...state];
-    state = List<Recipe>.unmodifiable(merged);
-    final customOnly = merged
-        .where((item) => !_builtInIds.contains(item.id))
-        .toList();
-    ref.read(localStorageServiceProvider).saveCustomRecipes(customOnly);
+    for (final recipe in incomingById.values) {
+      if (_builtInIds.contains(recipe.id)) {
+        if (_isEditedBuiltIn(recipe) &&
+            !_overriddenBuiltInIds.contains(recipe.id)) {
+          final existingIndex = updated.indexWhere((r) => r.id == recipe.id);
+          if (existingIndex >= 0) {
+            updated[existingIndex] = recipe;
+          } else {
+            updated.insert(0, recipe);
+          }
+          _overriddenBuiltInIds.add(recipe.id);
+          changed = true;
+        }
+      } else if (!existingIds.contains(recipe.id)) {
+        newCustom.add(recipe);
+        changed = true;
+      }
+    }
+
+    if (!changed) return;
+
+    if (newCustom.isNotEmpty) {
+      updated.insertAll(0, newCustom);
+    }
+    state = List<Recipe>.unmodifiable(updated);
+    _persistCustom(updated);
   }
 }
 

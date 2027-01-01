@@ -2,17 +2,28 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import threading
+import time
 import unicodedata
+from collections import OrderedDict
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 from schemas import AdaptResponse, RecipeSchema
 
 DEFAULT_CACHE_PATH = Path(__file__).resolve().parent / "cache" / "generated_recipes.json"
 DEFAULT_ADAPT_CACHE_PATH = (
     Path(__file__).resolve().parent / "cache" / "adapted_recipes.json"
+)
+
+# 7 días de TTL y tope de entradas con evicción LRU para acotar disco y memoria.
+DEFAULT_CACHE_TTL_SECONDS: float = float(
+    os.getenv("RECIPE_CACHE_TTL_SECONDS", str(7 * 24 * 60 * 60))
+)
+DEFAULT_CACHE_MAX_ENTRIES: int = max(
+    1, int(os.getenv("RECIPE_CACHE_MAX_ENTRIES", "256"))
 )
 
 
@@ -72,28 +83,90 @@ def hash_recipe_payload(recipe: RecipeSchema | dict[str, Any]) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-class GeneratedRecipeCache:
-    """Lightweight persistent JSON cache for `POST /generate` responses keyed by query, pantry hash, and lang."""
+class _BoundedJsonLruCache:
+    """Thread-safe persistent JSON cache with TTL expiration and LRU entry cap."""
 
-    def __init__(self, cache_path: Path = DEFAULT_CACHE_PATH) -> None:
+    def __init__(
+        self,
+        *,
+        cache_path: Path,
+        ttl_seconds: float = DEFAULT_CACHE_TTL_SECONDS,
+        max_entries: int = DEFAULT_CACHE_MAX_ENTRIES,
+        time_fn: Callable[[], float] = time.time,
+    ) -> None:
         self._path = cache_path
+        self._ttl_seconds = max(1.0, float(ttl_seconds))
+        self._max_entries = max(1, int(max_entries))
+        self._time_fn = time_fn
         self._lock = threading.Lock()
-        self._store: dict[str, dict] = {}
+        self._store: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._load_from_disk()
+
+    def _is_expired(self, entry: dict[str, Any], now: float) -> bool:
+        cached_at = entry.get("cached_at")
+        if not isinstance(cached_at, (int, float)):
+            return True
+        return (now - float(cached_at)) > self._ttl_seconds
+
+    def _prune_expired_locked(self, now: float) -> bool:
+        expired_keys = [
+            key
+            for key, entry in self._store.items()
+            if self._is_expired(entry, now)
+        ]
+        for key in expired_keys:
+            self._store.pop(key, None)
+        return bool(expired_keys)
+
+    def _evict_overflow_locked(self) -> bool:
+        evicted = False
+        while len(self._store) > self._max_entries:
+            self._store.popitem(last=False)
+            evicted = True
+        return evicted
 
     def _load_from_disk(self) -> None:
         if not self._path.exists():
             return
         try:
             raw = json.loads(self._path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                self._store = {
-                    str(k): v for k, v in raw.items() if isinstance(v, dict)
-                }
         except (OSError, json.JSONDecodeError):
-            self._store = {}
+            self._store = OrderedDict()
+            return
 
-    def _save_to_disk(self) -> None:
+        if not isinstance(raw, dict):
+            self._store = OrderedDict()
+            return
+
+        now = self._time_fn()
+        try:
+            fallback_ts = float(self._path.stat().st_mtime)
+        except OSError:
+            fallback_ts = now
+
+        loaded: OrderedDict[str, dict[str, Any]] = OrderedDict()
+        for k, v in raw.items():
+            if not isinstance(v, dict):
+                continue
+            if (
+                "cached_at" in v
+                and "data" in v
+                and isinstance(v["cached_at"], (int, float))
+                and isinstance(v["data"], dict)
+            ):
+                entry = {"cached_at": float(v["cached_at"]), "data": v["data"]}
+            else:
+                # Retrocompatibilidad con entradas heredadas sin envoltura TTL.
+                entry = {"cached_at": fallback_ts, "data": v}
+            if not self._is_expired(entry, now):
+                loaded[str(k)] = entry
+
+        while len(loaded) > self._max_entries:
+            loaded.popitem(last=False)
+
+        self._store = loaded
+
+    def _save_to_disk_locked(self) -> None:
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             tmp_path = self._path.with_suffix(".json.tmp")
@@ -105,6 +178,63 @@ class GeneratedRecipeCache:
         except OSError:
             # En entornos efímeros o de solo lectura mantenemos el caché en memoria.
             pass
+
+    def _get_raw(self, key: str) -> dict[str, Any] | None:
+        if not key:
+            return None
+        now = self._time_fn()
+        with self._lock:
+            entry = self._store.get(key)
+            if entry is None:
+                return None
+            if self._is_expired(entry, now):
+                self._store.pop(key, None)
+                self._save_to_disk_locked()
+                return None
+            # Actualiza recencia LRU.
+            self._store.move_to_end(key)
+            payload = entry.get("data")
+            return payload if isinstance(payload, dict) else None
+
+    def _delete_key(self, key: str) -> None:
+        with self._lock:
+            if key in self._store:
+                self._store.pop(key, None)
+                self._save_to_disk_locked()
+
+    def _put_raw(self, key: str, data: dict[str, Any]) -> None:
+        if not key:
+            return
+        now = self._time_fn()
+        with self._lock:
+            self._prune_expired_locked(now)
+            self._store[key] = {"cached_at": now, "data": data}
+            self._store.move_to_end(key)
+            self._evict_overflow_locked()
+            self._save_to_disk_locked()
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._store)
+
+
+class GeneratedRecipeCache(_BoundedJsonLruCache):
+    """Bounded TTL + LRU persistent JSON cache for `POST /generate` responses."""
+
+    def __init__(
+        self,
+        cache_path: Path = DEFAULT_CACHE_PATH,
+        *,
+        ttl_seconds: float = DEFAULT_CACHE_TTL_SECONDS,
+        max_entries: int = DEFAULT_CACHE_MAX_ENTRIES,
+        time_fn: Callable[[], float] = time.time,
+    ) -> None:
+        super().__init__(
+            cache_path=cache_path,
+            ttl_seconds=ttl_seconds,
+            max_entries=max_entries,
+            time_fn=time_fn,
+        )
 
     @staticmethod
     def build_key(
@@ -146,17 +276,14 @@ class GeneratedRecipeCache:
             pantry_ingredients=pantry_ingredients,
             lang=lang,
         )
-        if not key:
+        cached = self._get_raw(key)
+        if cached is None:
             return None
-        with self._lock:
-            cached = self._store.get(key)
-            if cached is None:
-                return None
-            try:
-                return RecipeSchema.model_validate(cached)
-            except Exception:  # noqa: BLE001
-                self._store.pop(key, None)
-                return None
+        try:
+            return RecipeSchema.model_validate(cached)
+        except Exception:  # noqa: BLE001
+            self._delete_key(key)
+            return None
 
     def put(
         self,
@@ -171,46 +298,26 @@ class GeneratedRecipeCache:
             pantry_ingredients=pantry_ingredients,
             lang=lang,
         )
-        if not key:
-            return
-        with self._lock:
-            self._store[key] = recipe.model_dump(mode="json")
-            self._save_to_disk()
+        self._put_raw(key, recipe.model_dump(mode="json"))
 
 
-class AdaptedRecipeCache:
-    """Persistent JSON cache for `POST /adapt` keyed by full recipe SHA-256 hash + diet + lang."""
+class AdaptedRecipeCache(_BoundedJsonLruCache):
+    """Bounded TTL + LRU persistent JSON cache for `POST /adapt` keyed by full recipe SHA-256."""
 
-    def __init__(self, cache_path: Path = DEFAULT_ADAPT_CACHE_PATH) -> None:
-        self._path = cache_path
-        self._lock = threading.Lock()
-        self._store: dict[str, dict] = {}
-        self._load_from_disk()
-
-    def _load_from_disk(self) -> None:
-        if not self._path.exists():
-            return
-        try:
-            raw = json.loads(self._path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                self._store = {
-                    str(k): v for k, v in raw.items() if isinstance(v, dict)
-                }
-        except (OSError, json.JSONDecodeError):
-            self._store = {}
-
-    def _save_to_disk(self) -> None:
-        try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            tmp_path = self._path.with_suffix(".json.tmp")
-            tmp_path.write_text(
-                json.dumps(self._store, ensure_ascii=False, indent=2),
-                encoding="utf-8",
-            )
-            tmp_path.replace(self._path)
-        except OSError:
-            # En entornos efímeros o de solo lectura mantenemos el caché en memoria.
-            pass
+    def __init__(
+        self,
+        cache_path: Path = DEFAULT_ADAPT_CACHE_PATH,
+        *,
+        ttl_seconds: float = DEFAULT_CACHE_TTL_SECONDS,
+        max_entries: int = DEFAULT_CACHE_MAX_ENTRIES,
+        time_fn: Callable[[], float] = time.time,
+    ) -> None:
+        super().__init__(
+            cache_path=cache_path,
+            ttl_seconds=ttl_seconds,
+            max_entries=max_entries,
+            time_fn=time_fn,
+        )
 
     @staticmethod
     def build_key(
@@ -235,17 +342,14 @@ class AdaptedRecipeCache:
         lang: str = "es",
     ) -> AdaptResponse | None:
         key = self.build_key(recipe, target_diet, lang=lang)
-        if not key:
+        cached = self._get_raw(key)
+        if cached is None:
             return None
-        with self._lock:
-            cached = self._store.get(key)
-            if cached is None:
-                return None
-            try:
-                return AdaptResponse.model_validate(cached)
-            except Exception:  # noqa: BLE001
-                self._store.pop(key, None)
-                return None
+        try:
+            return AdaptResponse.model_validate(cached)
+        except Exception:  # noqa: BLE001
+            self._delete_key(key)
+            return None
 
     def put(
         self,
@@ -256,8 +360,4 @@ class AdaptedRecipeCache:
         lang: str = "es",
     ) -> None:
         key = self.build_key(recipe, target_diet, lang=lang)
-        if not key:
-            return
-        with self._lock:
-            self._store[key] = response.model_dump(mode="json")
-            self._save_to_disk()
+        self._put_raw(key, response.model_dump(mode="json"))

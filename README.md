@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v2.0.0-C85A28?style=flat-square" alt="Release v2.0.0" />
+  <img src="https://img.shields.io/badge/Release-v2.0.1-C85A28?style=flat-square" alt="Release v2.0.1" />
   <img src="https://img.shields.io/github/actions/workflow/status/zono-capensis/ChefLab/ci.yml?branch=main&style=flat-square&label=CI" alt="GitHub Actions CI" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License: MIT" />
 </p>
@@ -27,7 +27,7 @@
 
 ## Overview
 
-**ChefLab** (`v2.0.0`) is an open-source mobile recipe management, smart meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both direct client-side BYOK features and a lightweight **FastAPI** backend) and **Unsplash**.
+**ChefLab** (`v2.0.1`) is an open-source mobile recipe management, smart meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both direct client-side BYOK features and a lightweight **FastAPI** backend) and **Unsplash**.
 
 Designed around two core principles:
 
@@ -38,8 +38,13 @@ ChefLab is part of the **Lab** Android personal health suite alongside **FormLab
 
 ---
 
-## Key Features (`v2.0.0`)
+## Key Features (`v2.0.1`)
 
+- **Security Hardening, Reliable Backup Restore & Unified Gemini Client (`v2.0.1`)**
+  - **Real DNS/IP SSRF & Redirect Protection**: The FastAPI extractor resolves hostnames with `socket.getaddrinfo` before every outbound HTTP request (blocking private, loopback, link-local, multicast, and reserved IPs, including `127.0.0.1.nip.io` and `127.1`) and fetches via `httpx` with `follow_redirects=False`, validating each redirect hop (up to 5 hops).
+  - **Backend Hardening**: Anti-spoofing client IP extraction for rate limiting behind Render's reverse proxy, CORS without `allow_credentials=True` on wildcard origins, 7-day TTL + LRU max-entries eviction on recipe caches, strict Pydantic upper bounds, and bounded dependency versions.
+  - **Catalog Edit Backup Persistence**: `RecipesNotifier.restoreFromBackup` now persists user-edited overrides of bundled catalog recipes across both Merge and Replace restores and full app restarts.
+  - **Unified Flutter `GeminiClient`**: Consolidates Photo OCR, Cook Mode Assistant, and AI Weekly Meal Planner onto a single `GeminiClient` defaulting to `gemini-3.5-flash-lite` (overridable via `--dart-define=GEMINI_MODEL=...`) with automatic transient retries and consistent error mapping.
 - **Smart Pantry Rescue & AI Weekly Meal Planner (`v2.0.0`)**
   - **"Cook with my pantry" / "¿Qué puedo cocinar con esto?"** (in **My Pantry**, **Explore**, and **Meal Planner**): First ranks your saved and catalog recipes by the **highest percentage of ingredients already at home** (clearly displaying missing counts), and offers a 1-tap BYOK button to generate **5 pantry-focused AI recipes** minimizing extra shopping.
   - **AI Weekly Meal Planner**: Tap **"AI Weekly Plan" / "Generar semana con IA"** inside **Meal Planner** to choose optional diet filters, days, meal slots (`Breakfast`, `Lunch`, `Dinner`, `Snack`), pantry prioritization, and mixing with your saved recipes. Makes a **single client-side BYOK Gemini call**, validates every new recipe with `RecipeValidator.sanitize`, and opens an interactive **Preview** before merging or replacing your week.
@@ -98,14 +103,6 @@ ChefLab is part of the **Lab** Android personal health suite alongside **FormLab
   - Video recipe extraction from **YouTube, Instagram, TikTok, and Facebook** (`POST /extract` + Android Share Intent), AI generation (`POST /generate`), hybrid culinary-feasibility diet adaptation (`POST /adapt`), Spanish translation (`POST /translate`), Unsplash photography with attribution, and guided in-app BYOK onboarding (no raw `401` errors).
 - **Offline Fallback & EN / ES Localization**
   - Full **System | Español | English** real-time switcher (`flutter_localizations`) and Render free-tier cold-start resilience (60–90 s timeouts, waking-up status notice, retryable error states).
-
----
-
-## Screenshots
-
-| Explore & Local Recipes | Video & Photo OCR Importer | BYOK Gemini Onboarding |
-| :---: | :---: | :---: |
-| ![Explore & Local Recipes](docs/screenshots/recipes.png) | ![Video & Photo OCR Importer](docs/screenshots/import.png) | ![BYOK Gemini Onboarding](docs/screenshots/byok.png) |
 
 ---
 

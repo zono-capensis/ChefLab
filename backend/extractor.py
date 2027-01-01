@@ -4,14 +4,14 @@ import html
 import ipaddress
 import json
 import re
+import socket
 import unicodedata
-import urllib.error
-import urllib.request
 import uuid
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
+import httpx
 import yt_dlp
 
 from schemas import (
@@ -41,6 +41,8 @@ _PREFERRED_LANG_PREFIXES: tuple[str, ...] = (
 _PREFERRED_SUB_FORMATS: tuple[str, ...] = ("json3", "vtt", "srv3", "srv1", "ttml")
 _MAX_SUBTITLE_BYTES = 512_000
 _MAX_HTML_BYTES = 1_000_000
+_MAX_REDIRECTS = 5
+_REDIRECT_STATUS_CODES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
 _MAX_TRANSCRIPT_CHARS = 12_000
 _MAX_DESCRIPTION_CHARS = 6_000
 
@@ -148,30 +150,139 @@ class ExtractedVideoMetadata:
         return combined_len >= 15
 
 
-def _is_safe_public_http_url(raw_url: str) -> bool:
-    """Validates an HTTP(S) URL without userinfo credentials or loopback/private IP literals."""
+def _is_public_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Returns True only for globally routable unicast public IP addresses."""
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    if (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    ):
+        return False
+    return ip.is_global
+
+
+def _parse_ip_literal(
+    host: str,
+) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    """Parses strict IPv4/IPv6 literals as well as shorthand IPv4 forms like `127.1`."""
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    try:
+        packed = socket.inet_aton(host)
+    except OSError:
+        return None
+    return ipaddress.IPv4Address(packed)
+
+
+def _validate_url_syntax(raw_url: str) -> tuple[str, str, int] | None:
+    """Validates HTTP(S) scheme, absence of URL credentials, and non-private literal hosts."""
     cleaned = raw_url.strip()
     if not cleaned:
-        return False
+        return None
     try:
         parsed = urlparse(cleaned)
     except ValueError:
-        return False
+        return None
 
-    if parsed.scheme.lower() not in ("http", "https"):
-        return False
+    scheme = parsed.scheme.lower()
+    if scheme not in ("http", "https"):
+        return None
     if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
-        return False
+        return None
 
     host = (parsed.hostname or "").strip().lower().rstrip(".")
-    if not host or host == "localhost" or host.endswith(".local"):
-        return False
+    if (
+        not host
+        or host == "localhost"
+        or host.endswith(".localhost")
+        or host.endswith(".local")
+        or host.endswith(".internal")
+    ):
+        return None
 
     try:
-        ip = ipaddress.ip_address(host)
+        port = parsed.port or (443 if scheme == "https" else 80)
     except ValueError:
+        return None
+
+    literal_ip = _parse_ip_literal(host)
+    if literal_ip is not None and not _is_public_ip(literal_ip):
+        return None
+
+    return cleaned, host, port
+
+
+def _resolve_and_validate_host(host: str, port: int) -> list[str]:
+    """Resolves DNS via `socket.getaddrinfo` and rejects any non-public IP address."""
+    try:
+        addrinfos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except OSError as exc:
+        raise UnsupportedPlatformError(
+            "No pudimos resolver el dominio del enlace o no está permitido por seguridad."
+        ) from exc
+
+    if not addrinfos:
+        raise UnsupportedPlatformError(
+            "No se encontró una dirección IP válida para el enlace proporcionado."
+        )
+
+    resolved_ips: list[str] = []
+    for entry in addrinfos:
+        sockaddr = entry[4]
+        if not sockaddr:
+            continue
+        raw_ip = str(sockaddr[0]).split("%", 1)[0]
+        try:
+            ip = ipaddress.ip_address(raw_ip)
+        except ValueError as exc:
+            raise UnsupportedPlatformError(
+                "El dominio devolvió una dirección IP inválida."
+            ) from exc
+        if not _is_public_ip(ip):
+            raise UnsupportedPlatformError(
+                "La URL apunta a una dirección IP privada, local o reservada y fue bloqueada por seguridad."
+            )
+        resolved_ips.append(raw_ip)
+
+    if not resolved_ips:
+        raise UnsupportedPlatformError(
+            "No se encontró una dirección IP pública válida para el enlace proporcionado."
+        )
+    return resolved_ips
+
+
+def validate_safe_request_url(raw_url: str) -> str:
+    """Validates an HTTP(S) URL syntax, credentials, and resolved DNS IPs before any request."""
+    validated = _validate_url_syntax(raw_url)
+    if validated is None:
+        raise UnsupportedPlatformError(
+            "La URL no es válida o no está permitida por seguridad."
+        )
+    cleaned, host, port = validated
+    _resolve_and_validate_host(host, port)
+    return cleaned
+
+
+def _is_safe_public_http_url(raw_url: str, *, resolve_dns: bool = False) -> bool:
+    """Validates an HTTP(S) URL without userinfo credentials or private/loopback IPs."""
+    validated = _validate_url_syntax(raw_url)
+    if validated is None:
+        return False
+    if not resolve_dns:
         return True
-    return ip.is_global
+    _, host, port = validated
+    try:
+        _resolve_and_validate_host(host, port)
+    except UnsupportedPlatformError:
+        return False
+    return True
 
 
 def detect_platform(raw_url: str) -> SourcePlatform | None:
@@ -213,6 +324,7 @@ def extract_video_content(raw_url: str) -> ExtractedVideoMetadata:
             "La URL no es válida o no pertenece a una plataforma compatible "
             "(YouTube, Instagram, TikTok o Facebook)."
         )
+    validate_safe_request_url(url)
 
     ydl_opts: dict[str, Any] = {
         "skip_download": True,
@@ -357,17 +469,97 @@ def _pick_subtitle_track(
     return None
 
 
-def _download_and_clean_subtitle(url: str, ext: str) -> str:
-    if not _is_safe_public_http_url(url):
-        return ""
+def _fetch_public_bytes(
+    raw_url: str,
+    *,
+    headers: dict[str, str],
+    timeout: float,
+    max_bytes: int,
+    max_redirects: int = _MAX_REDIRECTS,
+    client: httpx.Client | None = None,
+) -> tuple[bytes, str, str]:
+    """Fetches an external HTTP(S) URL with `follow_redirects=False` and per-hop DNS/IP SSRF checks."""
+    current_url = raw_url.strip()
+    owns_client = client is None
+    active_client = (
+        client
+        if client is not None
+        else httpx.Client(follow_redirects=False, timeout=timeout)
+    )
+
     try:
-        req = urllib.request.Request(
-            url,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; ChefLab/1.0)"},
+        for hop in range(max_redirects + 1):
+            safe_url = validate_safe_request_url(current_url)
+            try:
+                with active_client.stream(
+                    "GET",
+                    safe_url,
+                    headers=headers,
+                    follow_redirects=False,
+                ) as response:
+                    if response.status_code in _REDIRECT_STATUS_CODES:
+                        location = (response.headers.get("location") or "").strip()
+                        if not location:
+                            raise VideoExtractionError(
+                                "La página devolvió una redirección sin destino válido."
+                            )
+                        if hop >= max_redirects:
+                            raise VideoExtractionError(
+                                "Demasiadas redirecciones al intentar acceder a la página web."
+                            )
+                        current_url = urljoin(safe_url, location)
+                        continue
+
+                    if response.status_code >= 400:
+                        raise VideoExtractionError(
+                            "No pudimos acceder a la página web. Verifica que el enlace sea público e inténtalo de nuevo."
+                        )
+
+                    chunks = bytearray()
+                    for chunk in response.iter_bytes():
+                        if not chunk:
+                            continue
+                        remaining = max_bytes - len(chunks)
+                        if remaining <= 0:
+                            break
+                        chunks.extend(chunk[:remaining])
+                        if len(chunks) >= max_bytes:
+                            break
+
+                    charset = response.encoding or "utf-8"
+                    return bytes(chunks), charset, safe_url
+            except UnsupportedPlatformError:
+                raise
+            except VideoExtractionError:
+                raise
+            except (httpx.HTTPError, TimeoutError, OSError) as exc:
+                raise VideoExtractionError(
+                    "No pudimos acceder a la página web. Verifica que el enlace sea público e inténtalo de nuevo."
+                ) from exc
+
+        raise VideoExtractionError(
+            "Demasiadas redirecciones al intentar acceder a la página web."
         )
-        with urllib.request.urlopen(req, timeout=8) as response:
-            raw_bytes = response.read(_MAX_SUBTITLE_BYTES)
-    except (urllib.error.URLError, TimeoutError, OSError):
+    finally:
+        if owns_client:
+            active_client.close()
+
+
+def _download_and_clean_subtitle(
+    url: str,
+    ext: str,
+    *,
+    client: httpx.Client | None = None,
+) -> str:
+    try:
+        raw_bytes, _, _ = _fetch_public_bytes(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (compatible; ChefLab/2.0)"},
+            timeout=8.0,
+            max_bytes=_MAX_SUBTITLE_BYTES,
+            client=client,
+        )
+    except (UnsupportedPlatformError, VideoExtractionError):
         return ""
 
     raw_text = raw_bytes.decode("utf-8", errors="ignore").strip()
@@ -448,18 +640,23 @@ def _friendly_ytdlp_error(raw_error: str) -> str:
     )
 
 
-def validate_web_recipe_url(raw_url: str) -> str | None:
-    """Validates a public HTTP(S) web/blog URL using SSRF-safe hostname & credential checks."""
-    cleaned = raw_url.strip()
-    if not _is_safe_public_http_url(cleaned):
+def validate_web_recipe_url(
+    raw_url: str,
+    *,
+    resolve_dns: bool = False,
+) -> str | None:
+    """Validates a public HTTP(S) web/blog URL using SSRF-safe hostname, credential, and optional DNS checks."""
+    validated = _validate_url_syntax(raw_url)
+    if validated is None:
         return None
-    try:
-        parsed = urlparse(cleaned)
-    except ValueError:
+    cleaned, host, port = validated
+    if "." not in host:
         return None
-    host = (parsed.hostname or "").strip().lower().rstrip(".")
-    if not host or "." not in host:
-        return None
+    if resolve_dns:
+        try:
+            _resolve_and_validate_host(host, port)
+        except UnsupportedPlatformError:
+            return None
     return cleaned
 
 
@@ -468,41 +665,35 @@ def fetch_web_page_html(
     *,
     timeout: float = 10.0,
     max_bytes: int = _MAX_HTML_BYTES,
+    max_redirects: int = _MAX_REDIRECTS,
+    client: httpx.Client | None = None,
 ) -> str:
-    """Downloads HTML from a validated public web URL with short timeout and size cap."""
+    """Downloads HTML from a validated public web URL using httpx without auto-redirects and with per-hop DNS/IP checks."""
     safe_url = validate_web_recipe_url(raw_url)
     if safe_url is None:
         raise UnsupportedPlatformError(
             "La URL no es válida o no está permitida por seguridad."
         )
 
-    req = urllib.request.Request(
+    raw_bytes, charset, _ = _fetch_public_bytes(
         safe_url,
         headers={
             "User-Agent": (
-                "Mozilla/5.0 (compatible; ChefLabBot/1.9; +https://github.com/zono-capensis/ChefLab)"
+                "Mozilla/5.0 (compatible; ChefLabBot/2.0; +https://github.com/zono-capensis/ChefLab)"
             ),
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "es-CO,es;q=0.9,en;q=0.8",
         },
+        timeout=timeout,
+        max_bytes=max_bytes,
+        max_redirects=max_redirects,
+        client=client,
     )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
-            final_url = response.geturl()
-            if final_url and not _is_safe_public_http_url(final_url):
-                raise UnsupportedPlatformError(
-                    "La redirección apunta a un destino no permitido."
-                )
-            raw_bytes = response.read(max_bytes)
-            charset = response.headers.get_content_charset() or "utf-8"
-    except UnsupportedPlatformError:
-        raise
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise VideoExtractionError(
-            "No pudimos acceder a la página web. Verifica que el enlace sea público e inténtalo de nuevo."
-        ) from exc
 
-    return raw_bytes.decode(charset, errors="ignore")
+    try:
+        return raw_bytes.decode(charset, errors="ignore")
+    except LookupError:
+        return raw_bytes.decode("utf-8", errors="ignore")
 
 
 def _parse_iso_duration_minutes(raw: Any) -> int:
@@ -614,10 +805,10 @@ def _parse_ingredient_line(raw_line: str) -> IngredientSchema | None:
         name = cleaned
 
     return IngredientSchema(
-        name=name,
-        amount=round(amount, 2) if amount > 0 else 1.0,
-        unit=unit,
-        metricAmount=max(0.0, metric_amount),
+        name=name[:150],
+        amount=min(round(amount, 2) if amount > 0 else 1.0, 10_000.0),
+        unit=unit[:50],
+        metricAmount=min(max(0.0, metric_amount), 100_000.0),
         metricUnit="ml" if metric_unit == "ml" else "g",
         optional=optional,
     )
@@ -678,13 +869,13 @@ def _parse_jsonld_nutrition(raw: Any) -> NutritionInfoSchema:
             sodiumMg=0,
         )
     return NutritionInfoSchema(
-        calories=int(round(_parse_nutrition_number(raw.get("calories")))),
-        proteinG=round(_parse_nutrition_number(raw.get("proteinContent")), 1),
-        carbsG=round(_parse_nutrition_number(raw.get("carbohydrateContent")), 1),
-        fatG=round(_parse_nutrition_number(raw.get("fatContent")), 1),
-        fiberG=round(_parse_nutrition_number(raw.get("fiberContent")), 1),
-        sugarG=round(_parse_nutrition_number(raw.get("sugarContent")), 1),
-        sodiumMg=int(round(_parse_nutrition_number(raw.get("sodiumContent")))),
+        calories=min(int(round(_parse_nutrition_number(raw.get("calories")))), 10_000),
+        proteinG=min(round(_parse_nutrition_number(raw.get("proteinContent")), 1), 500.0),
+        carbsG=min(round(_parse_nutrition_number(raw.get("carbohydrateContent")), 1), 1000.0),
+        fatG=min(round(_parse_nutrition_number(raw.get("fatContent")), 1), 500.0),
+        fiberG=min(round(_parse_nutrition_number(raw.get("fiberContent")), 1), 250.0),
+        sugarG=min(round(_parse_nutrition_number(raw.get("sugarContent")), 1), 500.0),
+        sodiumMg=min(int(round(_parse_nutrition_number(raw.get("sodiumContent")))), 25_000),
     )
 
 
@@ -770,7 +961,7 @@ def parse_jsonld_recipe_from_html(
     if not description:
         description = f"Receta importada desde {urlparse(source_url).hostname or 'la web'}."
 
-    prep_min = _parse_iso_duration_minutes(recipe_node.get("prepTime"))
+    prep_min = min(_parse_iso_duration_minutes(recipe_node.get("prepTime")), 600)
     cook_min = _parse_iso_duration_minutes(recipe_node.get("cookTime"))
     if prep_min == 0 and cook_min == 0:
         total_min = _parse_iso_duration_minutes(recipe_node.get("totalTime"))
@@ -778,31 +969,35 @@ def parse_jsonld_recipe_from_html(
 
     servings = _parse_servings(recipe_node.get("recipeYield"))
     category = _map_jsonld_category(recipe_node.get("recipeCategory"))
-    image_url = _extract_image_url(recipe_node.get("image"))
+    image_url = _extract_image_url(recipe_node.get("image"))[:2048]
     nutrition = _parse_jsonld_nutrition(recipe_node.get("nutrition"))
 
     raw_cuisine = recipe_node.get("recipeCuisine")
     if isinstance(raw_cuisine, list) and raw_cuisine:
         raw_cuisine = raw_cuisine[0]
-    region = str(raw_cuisine).strip() if isinstance(raw_cuisine, str) and raw_cuisine.strip() else None
+    region = (
+        str(raw_cuisine).strip()[:80]
+        if isinstance(raw_cuisine, str) and raw_cuisine.strip()
+        else None
+    )
 
     slug = re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_")[:24] or "web"
     recipe_id = f"web_{slug}_{uuid.uuid4().hex[:6]}"
 
     return RecipeSchema(
         id=recipe_id,
-        title=title,
-        description=description,
+        title=title[:160],
+        description=description[:1000],
         imageUrl=image_url,
-        sourceUrl=source_url.strip(),
+        sourceUrl=source_url.strip()[:2048],
         sourcePlatform=SourcePlatform.web,
         servings=servings,
         prepTimeMinutes=prep_min,
         cookTimeMinutes=cook_min,
         category=category,
         region=region,
-        ingredients=ingredients,
-        instructions=instructions,
+        ingredients=ingredients[:80],
+        instructions=[step[:1000] for step in instructions[:60]],
         nutrition=nutrition,
         nutritionEstimatedByAi=False,
     )

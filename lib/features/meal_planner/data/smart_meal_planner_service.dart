@@ -1,9 +1,8 @@
-import 'dart:convert';
-
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/models.dart';
+import '../../../core/services/gemini_client.dart';
 import '../../../core/utils/recipe_validator.dart';
 import '../../importer/data/recipe_import_service.dart';
 
@@ -71,45 +70,22 @@ class SmartWeeklyPlanDraft {
   }
 }
 
-/// Generates a structured weekly meal plan in ONE SINGLE client-side BYOK Gemini call,
-/// optionally mixing the user's saved recipes with new validated AI recipes and
-/// prioritizing pantry ingredients.
+/// Generates a structured weekly meal plan in ONE SINGLE client-side BYOK Gemini call
+/// via [GeminiClient], optionally mixing the user's saved recipes with new validated
+/// AI recipes and prioritizing pantry ingredients.
 class SmartMealPlannerService {
   SmartMealPlannerService({
+    GeminiClient? client,
     Dio? dio,
     String? model,
     DateTime Function()? clock,
-  }) : _model = (model != null && model.trim().isNotEmpty)
-           ? model.trim()
-           : defaultPlannerModel,
-       _clock = clock ?? DateTime.now,
-       _dio =
-           dio ??
-           Dio(
-             BaseOptions(
-               connectTimeout: const Duration(seconds: 30),
-               sendTimeout: const Duration(seconds: 35),
-               receiveTimeout: const Duration(seconds: 75),
-               headers: const {
-                 'Content-Type': 'application/json',
-                 'Accept': 'application/json',
-               },
-             ),
-           );
+  }) : _client = client ?? GeminiClient(dio: dio, model: model),
+       _clock = clock ?? DateTime.now;
 
-  static const String defaultPlannerModel = String.fromEnvironment(
-    'GEMINI_PLANNER_MODEL',
-    defaultValue: 'gemini-2.5-flash',
-  );
-
-  static const String _geminiApiBase =
-      'https://generativelanguage.googleapis.com/v1beta/models';
-
-  final Dio _dio;
-  final String _model;
+  final GeminiClient _client;
   final DateTime Function() _clock;
 
-  String get endpointUrl => '$_geminiApiBase/$_model:generateContent';
+  String get endpointUrl => _client.endpointUrl;
 
   /// Calls Gemini directly from Flutter (100% BYOK) in a single structured JSON request.
   Future<SmartWeeklyPlanDraft> generateWeeklyPlan({
@@ -143,52 +119,26 @@ class SmartMealPlannerService {
       lang: normalizedLang,
     );
 
-    final requestBody = <String, dynamic>{
-      'contents': [
-        {
-          'parts': [
-            {'text': prompt},
-          ],
-        },
+    final data = await _client.generateContent(
+      apiKey: cleanedKey,
+      parts: [
+        {'text': prompt},
       ],
-      'generationConfig': {
+      generationConfig: const {
         'temperature': 0.55,
         'responseMimeType': 'application/json',
       },
-    };
+      sendTimeout: const Duration(seconds: 35),
+      receiveTimeout: const Duration(seconds: 75),
+    );
 
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        endpointUrl,
-        data: requestBody,
-        options: Options(headers: {'x-goog-api-key': cleanedKey}),
-      );
-
-      final data = response.data;
-      if (data == null || data.isEmpty) {
-        throw const RecipeImportException(
-          'La respuesta de Gemini llegó vacía.',
-          kind: RecipeImportErrorKind.malformedResponse,
-        );
-      }
-
-      return parseGeminiWeeklyPlanResponse(
-        data,
-        savedRecipes: savedRecipes,
-        allowedDays: preferences.selectedDays,
-        allowedSlots: preferences.selectedSlots,
-        lang: normalizedLang,
-      );
-    } on RecipeImportException {
-      rethrow;
-    } on DioException catch (error) {
-      throw _mapDioError(error);
-    } catch (_) {
-      throw const RecipeImportException(
-        'No pudimos interpretar el menú semanal generado. Intenta de nuevo.',
-        kind: RecipeImportErrorKind.malformedResponse,
-      );
-    }
+    return parseGeminiWeeklyPlanResponse(
+      data,
+      savedRecipes: savedRecipes,
+      allowedDays: preferences.selectedDays,
+      allowedSlots: preferences.selectedSlots,
+      lang: normalizedLang,
+    );
   }
 
   /// Builds a single-call prompt requesting strict JSON for the chosen days & meal slots.
@@ -306,23 +256,8 @@ Devuelve ÚNICAMENTE JSON válido:
     required Set<MealSlot> allowedSlots,
     String lang = 'es',
   }) {
-    final rawText = _extractResponseText(responseJson);
-    if (rawText.isEmpty) {
-      throw const RecipeImportException(
-        'La respuesta de Gemini llegó vacía.',
-        kind: RecipeImportErrorKind.malformedResponse,
-      );
-    }
-
-    final dynamic decoded;
-    try {
-      decoded = jsonDecode(_stripFences(rawText));
-    } catch (_) {
-      throw const RecipeImportException(
-        'La respuesta de Gemini no tiene formato JSON válido.',
-        kind: RecipeImportErrorKind.malformedResponse,
-      );
-    }
+    final rawText = GeminiClient.extractText(responseJson);
+    final decoded = GeminiClient.decodeJsonText(rawText);
 
     final List<dynamic> rawPlan;
     if (decoded is Map<String, dynamic> && decoded['plan'] is List) {
@@ -409,7 +344,9 @@ Devuelve ÚNICAMENTE JSON válido:
       return a.slot.index.compareTo(b.slot.index);
     });
 
-    return SmartWeeklyPlanDraft(items: List<GeneratedMealSlotDraft>.unmodifiable(items));
+    return SmartWeeklyPlanDraft(
+      items: List<GeneratedMealSlotDraft>.unmodifiable(items),
+    );
   }
 
   static MealSlot? _parseSlot(String? raw) {
@@ -422,69 +359,8 @@ Devuelve ÚNICAMENTE JSON válido:
       _ => null,
     };
   }
-
-  static String _extractResponseText(Map<String, dynamic> data) {
-    final candidates = data['candidates'];
-    if (candidates is! List || candidates.isEmpty) return '';
-    final first = candidates.first;
-    final content = first is Map<String, dynamic> ? first['content'] : null;
-    final parts = content is Map<String, dynamic> ? content['parts'] : null;
-    if (parts is! List) return '';
-    final buf = StringBuffer();
-    for (final part in parts) {
-      if (part is Map<String, dynamic> && part['text'] is String) {
-        buf.write(part['text'] as String);
-      }
-    }
-    return buf.toString().trim();
-  }
-
-  static String _stripFences(String raw) {
-    var text = raw.trim();
-    if (text.startsWith('```')) {
-      text = text.replaceFirst(RegExp(r'^```(?:json)?\s*', caseSensitive: false), '');
-      text = text.replaceFirst(RegExp(r'\s*```$'), '');
-    }
-    return text.trim();
-  }
-
-  static RecipeImportException _mapDioError(DioException error) {
-    final isNetworkFailure =
-        error.type == DioExceptionType.connectionError ||
-        error.type == DioExceptionType.connectionTimeout ||
-        error.type == DioExceptionType.sendTimeout ||
-        error.type == DioExceptionType.receiveTimeout;
-    if (isNetworkFailure) {
-      return const RecipeImportException(
-        'No pudimos conectar con Gemini. Verifica tu conexión a internet e inténtalo de nuevo.',
-        isConnectionError: true,
-        kind: RecipeImportErrorKind.ocrNetworkError,
-      );
-    }
-    final statusCode = error.response?.statusCode;
-    if (statusCode == 401 || statusCode == 403) {
-      return RecipeImportException(
-        'Tu API key de Gemini no es válida o venció. Revísala en Ajustes.',
-        statusCode: statusCode,
-        isAuthError: true,
-        kind: RecipeImportErrorKind.invalidApiKey,
-      );
-    }
-    if (statusCode == 429) {
-      return const RecipeImportException(
-        'Se alcanzó temporalmente el límite de solicitudes de Gemini. Intenta en unos segundos.',
-        statusCode: 429,
-        kind: RecipeImportErrorKind.rateLimited,
-      );
-    }
-    return RecipeImportException(
-      'No pudimos generar el menú semanal en este momento. Intenta de nuevo.',
-      statusCode: statusCode,
-      kind: RecipeImportErrorKind.unknown,
-    );
-  }
 }
 
 final smartMealPlannerServiceProvider = Provider<SmartMealPlannerService>(
-  (ref) => SmartMealPlannerService(),
+  (ref) => SmartMealPlannerService(client: ref.watch(geminiClientProvider)),
 );

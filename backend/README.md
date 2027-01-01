@@ -45,10 +45,13 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
 ## Seguridad y caché
 
-- **Protección SSRF en URLs (`extractor.py`):** Valida `urlparse(url).hostname` en minúsculas, exige esquema `http`/`https` y rechaza cualquier URL con credenciales (`username`/`password` o `@` en `netloc`, ej. `http://youtube.com:80@example.org/x`).
-- **Aislamiento de caché en `/generate`:** La llave de caché incluye la consulta normalizada, el idioma y un hash SHA-256 de los `pantryIngredients` normalizados y ordenados para evitar mezclar recetas de distintos usuarios.
-- **Protección contra envenenamiento de caché en `/adapt`:** La llave de caché incluye un hash SHA-256 de la receta completa normalizada junto con la dieta objetivo y el idioma.
-- **Rate limiting en memoria (`rate_limiter.py`):** Limita solicitudes por IP de cliente en todos los endpoints de IA y scraping (excluyendo `/health`).
+- **Protección SSRF real por DNS/IP y redirecciones (`extractor.py`):**
+  - Valida esquema `http`/`https`, rechaza URLs con credenciales (`username`/`password` o `@` en `netloc`, ej. `http://youtube.com:80@example.org/x`) y resuelve el hostname con `socket.getaddrinfo` antes de cada petición HTTP externa, rechazando IPs privadas, loopback, link-local, multicast, no especificadas o reservadas (bloqueando casos como `127.0.0.1.nip.io` y `127.1`).
+  - Usa `httpx` con `follow_redirects=False` y valida manualmente cada salto de redirección (máximo 5 saltos) con las mismas reglas de esquema, credenciales y DNS/IP antes de seguirlo.
+- **Rate limiting resistente a spoofing (`rate_limiter.py`):** Limita solicitudes por IP de cliente en todos los endpoints de IA y scraping (excluyendo `/health`). `extract_client_ip` no confía ciegamente en el primer valor de `X-Forwarded-For`: si la conexión directa proviene de una IP pública usa el socket peer; detrás del proxy inverso de Render (socket privado/loopback) toma el último salto público confiable desde la derecha (configurable con `TRUSTED_PROXY_HOPS`).
+- **CORS endurecido (`main.py`):** `CORSMiddleware` no habilita `allow_credentials=True` con orígenes comodín (`*`), ya que la autenticación BYOK usa únicamente el header `X-Gemini-Api-Key`.
+- **Caché acotado con TTL y evicción LRU (`recipe_cache.py`):** Tanto `GeneratedRecipeCache` (aislado por búsqueda + idioma + SHA-256 de despensa) como `AdaptedRecipeCache` (SHA-256 de la receta completa + dieta + idioma) aplican un TTL de **7 días** (`RECIPE_CACHE_TTL_SECONDS`) y tope máximo de entradas con evicción **LRU** (`RECIPE_CACHE_MAX_ENTRIES`, por defecto `256`).
+- **Validación estricta de esquemas (`schemas.py`):** Aplica límites máximos razonables en tiempos de preparación (`<= 600` min), cocción (`<= 1440` min), porciones (`1–24`), cantidades, macros y longitudes de texto/listas.
 
 ## Endpoints
 
@@ -132,7 +135,7 @@ Configura `UNSPLASH_ACCESS_KEY` en `backend/.env` para que `/generate` y `/sugge
 ## Pruebas unitarias del backend
 
 ```bash
-python3 -m unittest discover -s backend/tests -v
+pytest backend/tests -v
 ```
 
 ## Despliegue en Render

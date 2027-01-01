@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import '../../../core/models/models.dart';
+import '../../../core/services/gemini_client.dart';
 import '../../../core/utils/recipe_scaling_converter.dart';
 import '../../../core/utils/recipe_validator.dart';
 import 'recipe_import_service.dart';
@@ -11,44 +12,20 @@ import 'recipe_import_service.dart';
 /// Client-side Gemini Vision OCR client (100% BYOK).
 ///
 /// Sends Base64 `inline_data` directly from the Flutter device to Google's
-/// Gemini REST API—never uploading images to ChefLab's Render backend.
+/// Gemini REST API via [GeminiClient]—never uploading images to ChefLab's Render backend.
 class GeminiVisionService {
   GeminiVisionService({
+    GeminiClient? client,
     Dio? dio,
     String? model,
     DateTime Function()? clock,
-  }) : _model = (model != null && model.trim().isNotEmpty)
-           ? model.trim()
-           : defaultVisionModel,
-       _clock = clock ?? DateTime.now,
-       _dio =
-           dio ??
-           Dio(
-             BaseOptions(
-               connectTimeout: const Duration(seconds: 30),
-               sendTimeout: const Duration(seconds: 45),
-               receiveTimeout: const Duration(seconds: 60),
-               headers: const {
-                 'Content-Type': 'application/json',
-                 'Accept': 'application/json',
-               },
-             ),
-           );
+  }) : _client = client ?? GeminiClient(dio: dio, model: model),
+       _clock = clock ?? DateTime.now;
 
-  /// Default Gemini Vision model (overridable via `--dart-define=GEMINI_VISION_MODEL=...`).
-  static const String defaultVisionModel = String.fromEnvironment(
-    'GEMINI_VISION_MODEL',
-    defaultValue: 'gemini-2.5-flash',
-  );
-
-  static const String _geminiApiBase =
-      'https://generativelanguage.googleapis.com/v1beta/models';
-
-  final Dio _dio;
-  final String _model;
+  final GeminiClient _client;
   final DateTime Function() _clock;
 
-  String get endpointUrl => '$_geminiApiBase/$_model:generateContent';
+  String get endpointUrl => _client.endpointUrl;
 
   /// Extracts a structured [Recipe] from [imageBytes] directly via Gemini Vision REST API.
   ///
@@ -80,54 +57,26 @@ class GeminiVisionService {
     final safeMime = mimeType.trim().isNotEmpty ? mimeType.trim() : 'image/jpeg';
     final base64Image = base64Encode(imageBytes);
 
-    final requestBody = <String, dynamic>{
-      'contents': [
+    final data = await _client.generateContent(
+      apiKey: cleanedKey,
+      parts: [
+        {'text': buildPrompt(lang: normalizedLang)},
         {
-          'parts': [
-            {'text': buildPrompt(lang: normalizedLang)},
-            {
-              'inline_data': {
-                'mime_type': safeMime,
-                'data': base64Image,
-              },
-            },
-          ],
+          'inline_data': {
+            'mime_type': safeMime,
+            'data': base64Image,
+          },
         },
       ],
-      'generationConfig': {
+      generationConfig: const {
         'temperature': 0.2,
         'responseMimeType': 'application/json',
       },
-    };
+      sendTimeout: const Duration(seconds: 45),
+      receiveTimeout: const Duration(seconds: 60),
+    );
 
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        endpointUrl,
-        data: requestBody,
-        options: Options(
-          headers: {'x-goog-api-key': cleanedKey},
-        ),
-      );
-
-      final data = response.data;
-      if (data == null || data.isEmpty) {
-        throw const RecipeImportException(
-          'La respuesta de Gemini llegó vacía.',
-          kind: RecipeImportErrorKind.malformedResponse,
-        );
-      }
-
-      return parseGeminiResponse(data, lang: normalizedLang);
-    } on RecipeImportException {
-      rethrow;
-    } on DioException catch (error) {
-      throw _mapDioError(error);
-    } catch (_) {
-      throw const RecipeImportException(
-        'La respuesta de Gemini llegó incompleta o con formato inválido. Inténtalo de nuevo.',
-        kind: RecipeImportErrorKind.malformedResponse,
-      );
-    }
+    return parseGeminiResponse(data, lang: normalizedLang);
   }
 
   /// Builds a strict JSON extraction prompt in Spanish (`es`) or English (`en`).
@@ -234,50 +183,8 @@ Devuelve ÚNICAMENTE JSON válido (sin bloques markdown ni texto extra) con esta
     Map<String, dynamic> responseJson, {
     String lang = 'es',
   }) {
-    final candidates = responseJson['candidates'];
-    if (candidates is! List || candidates.isEmpty) {
-      throw const RecipeImportException(
-        'La respuesta de Gemini llegó incompleta o sin contenido.',
-        kind: RecipeImportErrorKind.malformedResponse,
-      );
-    }
-
-    final firstCandidate = candidates.first;
-    final content = firstCandidate is Map<String, dynamic>
-        ? firstCandidate['content']
-        : null;
-    final parts = content is Map<String, dynamic> ? content['parts'] : null;
-    if (parts is! List || parts.isEmpty) {
-      throw const RecipeImportException(
-        'La respuesta de Gemini llegó sin texto estructurado.',
-        kind: RecipeImportErrorKind.malformedResponse,
-      );
-    }
-
-    final textBuffer = StringBuffer();
-    for (final part in parts) {
-      if (part is Map<String, dynamic> && part['text'] is String) {
-        textBuffer.write(part['text'] as String);
-      }
-    }
-
-    final rawText = _stripMarkdownFences(textBuffer.toString().trim());
-    if (rawText.isEmpty) {
-      throw const RecipeImportException(
-        'La respuesta de Gemini llegó vacía.',
-        kind: RecipeImportErrorKind.malformedResponse,
-      );
-    }
-
-    final dynamic decoded;
-    try {
-      decoded = jsonDecode(rawText);
-    } catch (_) {
-      throw const RecipeImportException(
-        'La respuesta de Gemini no tiene un formato JSON válido.',
-        kind: RecipeImportErrorKind.malformedResponse,
-      );
-    }
+    final rawText = GeminiClient.extractText(responseJson);
+    final decoded = GeminiClient.decodeJsonText(rawText);
 
     if (decoded is! Map<String, dynamic>) {
       throw const RecipeImportException(
@@ -431,81 +338,6 @@ Devuelve ÚNICAMENTE JSON válido (sin bloques markdown ni texto extra) con esta
         kind: RecipeImportErrorKind.malformedResponse,
       );
     }
-  }
-
-  static RecipeImportException _mapDioError(DioException error) {
-    final isNetworkFailure =
-        error.type == DioExceptionType.connectionError ||
-        error.type == DioExceptionType.connectionTimeout ||
-        error.type == DioExceptionType.sendTimeout ||
-        error.type == DioExceptionType.receiveTimeout;
-
-    if (isNetworkFailure) {
-      return const RecipeImportException(
-        'No pudimos conectar con Gemini Vision. Verifica tu conexión a internet e inténtalo de nuevo.',
-        isConnectionError: true,
-        kind: RecipeImportErrorKind.ocrNetworkError,
-      );
-    }
-
-    final statusCode = error.response?.statusCode;
-    final apiErrorMessage = _extractGeminiErrorMessage(error.response?.data);
-    final lowerMsg = (apiErrorMessage ?? '').toLowerCase();
-
-    if (statusCode == 401 ||
-        statusCode == 403 ||
-        (statusCode == 400 && lowerMsg.contains('api key'))) {
-      return RecipeImportException(
-        'Tu API key de Gemini no es válida o venció. Revísala en Ajustes.',
-        statusCode: statusCode,
-        isAuthError: true,
-        kind: RecipeImportErrorKind.invalidApiKey,
-      );
-    }
-
-    if (statusCode == 429) {
-      return const RecipeImportException(
-        'Se alcanzó temporalmente el límite de solicitudes de Gemini. Intenta en unos segundos.',
-        statusCode: 429,
-        kind: RecipeImportErrorKind.rateLimited,
-      );
-    }
-
-    if (statusCode != null && statusCode >= 500) {
-      return RecipeImportException(
-        'Gemini Vision no está disponible en este momento. Intenta en unos segundos.',
-        statusCode: statusCode,
-        isConnectionError: true,
-        kind: RecipeImportErrorKind.ocrNetworkError,
-      );
-    }
-
-    return RecipeImportException(
-      apiErrorMessage ??
-          'La respuesta de Gemini llegó con un error. Inténtalo nuevamente.',
-      statusCode: statusCode,
-      kind: RecipeImportErrorKind.malformedResponse,
-    );
-  }
-
-  static String? _extractGeminiErrorMessage(dynamic data) {
-    if (data is Map<String, dynamic>) {
-      final err = data['error'];
-      if (err is Map<String, dynamic> && err['message'] is String) {
-        final msg = (err['message'] as String).trim();
-        if (msg.isNotEmpty) return msg;
-      }
-    }
-    return null;
-  }
-
-  static String _stripMarkdownFences(String text) {
-    var cleaned = text.trim();
-    if (cleaned.startsWith('```')) {
-      cleaned = cleaned.replaceFirst(RegExp(r'^```(?:json)?\s*', caseSensitive: false), '');
-      cleaned = cleaned.replaceFirst(RegExp(r'\s*```$'), '');
-    }
-    return cleaned.trim();
   }
 
   static double? _toDouble(dynamic value) {

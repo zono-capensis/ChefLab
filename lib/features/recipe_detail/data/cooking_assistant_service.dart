@@ -2,45 +2,23 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/models/models.dart';
+import '../../../core/services/gemini_client.dart';
 import '../../importer/data/recipe_import_service.dart';
 
 /// Direct client-side BYOK Gemini contextual assistant for Cook Mode.
 ///
 /// Sends ONLY the active recipe's title, ingredients, current step, and user
-/// question directly to Google's Gemini REST API (never touching Render).
+/// question directly to Google's Gemini REST API via [GeminiClient] (never touching Render).
 class CookingAssistantService {
   CookingAssistantService({
+    GeminiClient? client,
     Dio? dio,
     String? model,
-  }) : _model = (model != null && model.trim().isNotEmpty)
-           ? model.trim()
-           : defaultAssistantModel,
-       _dio =
-           dio ??
-           Dio(
-             BaseOptions(
-               connectTimeout: const Duration(seconds: 25),
-               sendTimeout: const Duration(seconds: 30),
-               receiveTimeout: const Duration(seconds: 45),
-               headers: const {
-                 'Content-Type': 'application/json',
-                 'Accept': 'application/json',
-               },
-             ),
-           );
+  }) : _client = client ?? GeminiClient(dio: dio, model: model);
 
-  static const String defaultAssistantModel = String.fromEnvironment(
-    'GEMINI_ASSISTANT_MODEL',
-    defaultValue: 'gemini-2.5-flash',
-  );
+  final GeminiClient _client;
 
-  static const String _geminiApiBase =
-      'https://generativelanguage.googleapis.com/v1beta/models';
-
-  final Dio _dio;
-  final String _model;
-
-  String get endpointUrl => '$_geminiApiBase/$_model:generateContent';
+  String get endpointUrl => _client.endpointUrl;
 
   /// Builds a concise prompt strictly scoped to [recipe], its ingredients,
   /// the active [currentStepIndex], and the user's [question].
@@ -132,117 +110,25 @@ ${question.trim()}
       lang: normalizedLang,
     );
 
-    final requestBody = <String, dynamic>{
-      'contents': [
-        {
-          'parts': [
-            {'text': prompt},
-          ],
-        },
+    return _client.generateText(
+      apiKey: cleanedKey,
+      parts: [
+        {'text': prompt},
       ],
-      'generationConfig': {
+      generationConfig: const {
         'temperature': 0.35,
         'maxOutputTokens': 420,
       },
-    };
-
-    try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        endpointUrl,
-        data: requestBody,
-        options: Options(headers: {'x-goog-api-key': cleanedKey}),
-      );
-
-      final text = _extractText(response.data);
-      if (text.isEmpty) {
-        throw const RecipeImportException(
-          'El asistente devolvió una respuesta vacía. Intenta de nuevo.',
-          kind: RecipeImportErrorKind.malformedResponse,
-        );
-      }
-      return text;
-    } on RecipeImportException {
-      rethrow;
-    } on DioException catch (error) {
-      throw _mapDioError(error);
-    } catch (_) {
-      throw const RecipeImportException(
-        'No pudimos obtener una respuesta del asistente. Intenta de nuevo.',
-        kind: RecipeImportErrorKind.unknown,
-      );
-    }
-  }
-
-  static String _extractText(Map<String, dynamic>? data) {
-    if (data == null) return '';
-    final candidates = data['candidates'];
-    if (candidates is! List || candidates.isEmpty) return '';
-    final first = candidates.first;
-    final content = first is Map<String, dynamic> ? first['content'] : null;
-    final parts = content is Map<String, dynamic> ? content['parts'] : null;
-    if (parts is! List) return '';
-    final buffer = StringBuffer();
-    for (final part in parts) {
-      if (part is Map<String, dynamic> && part['text'] is String) {
-        buffer.write(part['text'] as String);
-      }
-    }
-    return buffer.toString().trim();
-  }
-
-  static RecipeImportException _mapDioError(DioException error) {
-    final isNetworkFailure =
-        error.type == DioExceptionType.connectionError ||
-        error.type == DioExceptionType.connectionTimeout ||
-        error.type == DioExceptionType.sendTimeout ||
-        error.type == DioExceptionType.receiveTimeout;
-    if (isNetworkFailure) {
-      return const RecipeImportException(
-        'No pudimos conectar con Gemini. Verifica tu conexión a internet e inténtalo de nuevo.',
-        isConnectionError: true,
-        kind: RecipeImportErrorKind.ocrNetworkError,
-      );
-    }
-    final statusCode = error.response?.statusCode;
-    final errMsg = _extractErrorMsg(error.response?.data);
-    final lower = (errMsg ?? '').toLowerCase();
-    if (statusCode == 401 ||
-        statusCode == 403 ||
-        (statusCode == 400 && lower.contains('api key'))) {
-      return RecipeImportException(
-        'Tu API key de Gemini no es válida o venció. Revísala en Ajustes.',
-        statusCode: statusCode,
-        isAuthError: true,
-        kind: RecipeImportErrorKind.invalidApiKey,
-      );
-    }
-    if (statusCode == 429) {
-      return const RecipeImportException(
-        'Se alcanzó temporalmente el límite de solicitudes de Gemini. Intenta en unos segundos.',
-        statusCode: 429,
-        kind: RecipeImportErrorKind.rateLimited,
-      );
-    }
-    return RecipeImportException(
-      errMsg ?? 'No pudimos obtener una respuesta del asistente.',
-      statusCode: statusCode,
-      kind: RecipeImportErrorKind.unknown,
+      sendTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 45),
     );
-  }
-
-  static String? _extractErrorMsg(dynamic data) {
-    if (data is Map<String, dynamic>) {
-      final err = data['error'];
-      if (err is Map<String, dynamic> && err['message'] is String) {
-        return (err['message'] as String).trim();
-      }
-    }
-    return null;
   }
 }
 
-final defaultCookingAssistantService = CookingAssistantService();
+final defaultCookingAssistantService = CookingAssistantService(
+  client: defaultGeminiClient,
+);
 
 final cookingAssistantServiceProvider = Provider<CookingAssistantService>(
-  (ref) => defaultCookingAssistantService,
+  (ref) => CookingAssistantService(client: ref.watch(geminiClientProvider)),
 );

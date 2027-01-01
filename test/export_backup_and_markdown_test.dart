@@ -354,4 +354,133 @@ void main() {
       );
     },
   );
+
+  group('RecipesNotifier.restoreFromBackup catalog edit round-trip', () {
+    for (final mode in BackupImportMode.values) {
+      test(
+        'preserves user-edited built-in catalog recipe across backup round-trip and restart (${mode.name})',
+        () async {
+          const builtInId = 'tacos-al-pastor-caseros';
+
+          // 1. Start with clean storage and edit a built-in catalog recipe.
+          SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
+          final initialPrefs = await SharedPreferences.getInstance();
+          final sourceContainer = ProviderContainer(
+            overrides: [sharedPreferencesProvider.overrideWithValue(initialPrefs)],
+          );
+          addTearDown(sourceContainer.dispose);
+
+          final original = sourceContainer.read(recipeByIdProvider(builtInId))!;
+          final edited = original.copyWith(
+            title: 'Tacos al Pastor Editados por Usuario',
+            servings: 6,
+            instructions: [
+              ...original.instructions,
+              'Servir con salsa verde casera extra.',
+            ],
+          );
+          sourceContainer.read(recipesProvider.notifier).updateRecipe(edited);
+          sourceContainer.read(savedRecipeIdsProvider.notifier).save(builtInId);
+
+          // 2. Export backup JSON.
+          final exportedBackup = exportService.createBackup(
+            savedRecipes: sourceContainer.read(savedRecipesProvider),
+            savedRecipeIds: sourceContainer.read(savedRecipeIdsProvider),
+            mealPlanEntries: const [],
+            savedWeeklyPlans: const [],
+            pantryItems: const [],
+          );
+          final backupJson = exportService.serializeBackup(exportedBackup);
+
+          // 3. Clear state completely (simulating fresh install / wiped storage).
+          SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
+          final freshPrefs = await SharedPreferences.getInstance();
+          final restoreContainer = ProviderContainer(
+            overrides: [sharedPreferencesProvider.overrideWithValue(freshPrefs)],
+          );
+          addTearDown(restoreContainer.dispose);
+
+          // Confirm built-in recipe is back to its original unedited title.
+          expect(
+            restoreContainer.read(recipeByIdProvider(builtInId))?.title,
+            original.title,
+          );
+
+          // 4. Restore backup JSON in the tested mode.
+          final parsed = exportService.parseBackup(backupJson);
+          restoreContainer
+              .read(recipesProvider.notifier)
+              .restoreFromBackup(parsed.savedRecipes, mode: mode);
+          restoreContainer
+              .read(savedRecipeIdsProvider.notifier)
+              .restoreFromBackup(parsed.savedRecipeIds, mode: mode);
+
+          expect(
+            restoreContainer.read(recipeByIdProvider(builtInId))?.title,
+            'Tacos al Pastor Editados por Usuario',
+          );
+
+          // 5. Simulate full app restart (new ProviderContainer reading persisted storage).
+          final restartedContainer = ProviderContainer(
+            overrides: [sharedPreferencesProvider.overrideWithValue(freshPrefs)],
+          );
+          addTearDown(restartedContainer.dispose);
+
+          final restoredAfterRestart = restartedContainer.read(
+            recipeByIdProvider(builtInId),
+          );
+          expect(restoredAfterRestart, isNotNull);
+          expect(
+            restoredAfterRestart!.title,
+            'Tacos al Pastor Editados por Usuario',
+          );
+          expect(restoredAfterRestart.servings, 6);
+          expect(
+            restoredAfterRestart.instructions.last,
+            'Servir con salsa verde casera extra.',
+          );
+        },
+      );
+    }
+
+    test(
+      'merge restore of custom recipes does not wipe existing local built-in edits on restart',
+      () async {
+        const builtInId = 'tacos-al-pastor-caseros';
+
+        SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
+        final prefs = await SharedPreferences.getInstance();
+        final container = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(container.dispose);
+
+        final original = container.read(recipeByIdProvider(builtInId))!;
+        container.read(recipesProvider.notifier).updateRecipe(
+          original.copyWith(title: 'Mi Edición Local de Tacos'),
+        );
+
+        // Merge an incoming backup containing only a custom recipe.
+        container.read(recipesProvider.notifier).restoreFromBackup(
+          const [_backupRecipe],
+          mode: BackupImportMode.merge,
+        );
+
+        // Restart and verify BOTH the custom recipe and the local built-in edit survived.
+        final restarted = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(restarted.dispose);
+
+        expect(
+          restarted.read(recipeByIdProvider(_backupRecipe.id))?.title,
+          _backupRecipe.title,
+        );
+        expect(
+          restarted.read(recipeByIdProvider(builtInId))?.title,
+          'Mi Edición Local de Tacos',
+        );
+      },
+    );
+  });
 }

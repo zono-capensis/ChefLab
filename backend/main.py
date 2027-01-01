@@ -107,13 +107,12 @@ def _require_gemini_api_key(x_gemini_api_key: str | None) -> str:
 app = FastAPI(
     title="ChefLab API",
     description="Microservicio de ChefLab para extraer, generar, sugerir, adaptar y traducir recetas estructuradas desde YouTube, Instagram, TikTok, Facebook, sitios web/blogs y APIs externas.",
-    version="2.0.0",
+    version="2.0.1",
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )

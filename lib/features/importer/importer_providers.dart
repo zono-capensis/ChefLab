@@ -7,6 +7,7 @@ import '../../core/models/models.dart';
 import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/services/gemini_client.dart';
 import 'data/gemini_vision_service.dart';
 import 'data/recipe_image_picker.dart';
 import 'data/recipe_import_service.dart';
@@ -20,7 +21,7 @@ final recipeImportServiceProvider = Provider<RecipeImportService>(
 
 /// Provider for direct client-side Gemini Vision OCR (100% BYOK, bypasses Render).
 final geminiVisionServiceProvider = Provider<GeminiVisionService>(
-  (ref) => GeminiVisionService(),
+  (ref) => GeminiVisionService(client: ref.watch(geminiClientProvider)),
 );
 
 /// Provider for Camera / Gallery image picking (overridable in widget tests).
