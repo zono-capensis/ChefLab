@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cheflab/core/data/mock_recipes.dart';
 import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/gemini_client.dart';
 import 'package:cheflab/core/services/local_storage_service.dart';
 import 'package:cheflab/core/services/secure_storage_service.dart';
 import 'package:cheflab/core/utils/recipe_share_formatter.dart';
@@ -10,7 +11,6 @@ import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
 import 'package:cheflab/features/explore/data/remote_recipe_repository.dart';
 import 'package:cheflab/features/explore/explore_providers.dart';
 import 'package:cheflab/features/importer/data/recipe_import_service.dart';
-import 'package:cheflab/features/importer/importer_providers.dart';
 import 'package:cheflab/features/recipe_detail/recipe_detail_screen.dart';
 import 'package:cheflab/main.dart';
 import 'package:dio/dio.dart';
@@ -52,15 +52,15 @@ class _EmptySearchRepo implements RecipeSearchRepository {
   }) async => const [];
 }
 
-class _FakeGenerateService extends RecipeImportService {
-  _FakeGenerateService(this.generatedRecipe);
+class _FakeGenerateGeminiClient extends GeminiClient {
+  _FakeGenerateGeminiClient(this.generatedRecipe);
 
   final Recipe generatedRecipe;
   String? lastGeneratedQuery;
 
   @override
   Future<Recipe> generateRecipe({
-    required String baseUrl,
+    required String? apiKey,
     required String query,
     List<String> pantryIngredients = const [],
     String lang = 'es',
@@ -71,7 +71,7 @@ class _FakeGenerateService extends RecipeImportService {
 
   @override
   Future<List<Recipe>> suggestRecipes({
-    required String baseUrl,
+    required String? apiKey,
     String? query,
     String? category,
     Set<String> dietTags = const {},
@@ -299,7 +299,7 @@ void main() {
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
-      final fakeGenerate = _FakeGenerateService(_aiAjiacoRecipe);
+      final fakeGenerate = _FakeGenerateGeminiClient(_aiAjiacoRecipe);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -309,7 +309,7 @@ void main() {
               InMemorySecureKeyStorage(initialKey: 'test_gemini_key'),
             ),
             recipeSearchRepositoryProvider.overrideWithValue(_EmptySearchRepo()),
-            recipeImportServiceProvider.overrideWithValue(fakeGenerate),
+            geminiClientProvider.overrideWithValue(fakeGenerate),
           ],
           child: const ChefIaApp(),
         ),
@@ -358,7 +358,7 @@ void main() {
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
-      final fakeGenerate = _FakeGenerateService(_aiAjiacoRecipe);
+      final fakeGenerate = _FakeGenerateGeminiClient(_aiAjiacoRecipe);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -368,7 +368,7 @@ void main() {
               InMemorySecureKeyStorage(initialKey: 'test_gemini_key'),
             ),
             recipeSearchRepositoryProvider.overrideWithValue(_EmptySearchRepo()),
-            recipeImportServiceProvider.overrideWithValue(fakeGenerate),
+            geminiClientProvider.overrideWithValue(fakeGenerate),
           ],
           child: const ChefIaApp(),
         ),

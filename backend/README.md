@@ -1,12 +1,14 @@
 # ChefLab Backend API
 
-Microservicio en **FastAPI** que extrae metadatos y subtítulos de videos públicos de **YouTube, Instagram, TikTok y Facebook** usando `yt-dlp` (sin descargar el archivo de video) y estructura, genera, sugiere, adapta o traduce recetas con **Google Gemini** compatible 1:1 con el modelo `Recipe` de la app Flutter **ChefLab**.
+Microservicio en **FastAPI** desplegado en **Render** encargado de la **importación de recetas desde URLs (`POST /extract`)**: extrae metadatos y subtítulos de videos públicos de **YouTube, Instagram, TikTok y Facebook** usando `yt-dlp` (sin descargar el archivo de video) y analiza páginas web/blogs con **JSON-LD** (`@type: "Recipe"` sin cuota de Gemini) o fallback BYOK.
+
+> **Arquitectura desde `v2.2.0`:** Todas las funciones puramente de IA (**generar/sugerir 5 recetas**, **adaptar por dieta**, **sustituir ingredientes**, **traducir recetas**, **OCR de fotos**, **asistente en Modo Cocina** y **planificador semanal IA**) ahora se ejecutan **100% en el cliente Flutter mediante `GeminiClient` (BYOK)** sin tocar Render. El backend en Render **solo es necesario para la importación desde URLs (`/extract`)** (y mantiene los endpoints antiguos marcados como `deprecated=True` para compatibilidad con APKs anteriores a `v2.2.0`).
 
 ## Modelo 100% BYOK (`X-Gemini-Api-Key`)
 
 Este backend **no almacena ni requiere ninguna API key global de Gemini en el servidor**:
 
-- Cada petición a un endpoint de IA (`/extract`, `/translate`, `/generate`, `/suggest`, `/adapt`, `/validate-key`) debe incluir la clave personal del usuario en el header HTTP **`X-Gemini-Api-Key`**.
+- Las peticiones a `/extract` (para videos o blogs sin JSON-LD), `/validate-key` y los endpoints legacy (`deprecated=True`) deben incluir la clave personal del usuario en el header HTTP **`X-Gemini-Api-Key`**.
 - El servidor valida el formato básico del header **antes de responder (incluso cuando hay hit de caché)**, nunca registra ni persiste la clave, y aplica límites de tasa en memoria por IP (`429 Too Many Requests`).
 - La única variable de entorno opcional en el servidor es **`UNSPLASH_ACCESS_KEY`** para adjuntar fotografías de Unsplash con atribución.
 
@@ -91,42 +93,21 @@ Respuestas esperadas:
 - `422 Unprocessable Entity`: Video privado/no disponible o el contenido no corresponde a una receta clara.
 - `429 Too Many Requests`: Límite temporal de solicitudes excedido.
 
-### `POST /translate`
+### `POST /translate` *(Deprecated en `v2.2.0` — ejecutado en cliente Flutter)*
 
-Traduce una receta `Recipe` en JSON al español manteniendo números, unidades y macros:
+Mantenido únicamente por compatibilidad con APKs anteriores a `v2.2.0`. En `v2.2+`, la traducción ES ↔ EN corre directamente en `GeminiClient.translateRecipe` (BYOK, sin pasar por Render).
 
-```bash
-curl -X POST http://localhost:8000/translate \
-  -H "Content-Type: application/json" \
-  -H "X-Gemini-Api-Key: <TU_CLAVE_DE_GOOGLE_AI_STUDIO>" \
-  -d @receta.json
-```
+### `POST /generate` *(Deprecated en `v2.2.0` — ejecutado en cliente Flutter)*
 
-### `POST /generate`
+Mantenido únicamente por compatibilidad con APKs anteriores a `v2.2.0`. En `v2.2+`, la generación corre directamente en `GeminiClient.generateRecipe` (BYOK, sin pasar por Render).
 
-Genera una receta estructurada en español o inglés con caché aislado por búsqueda + despensa + idioma:
+### `POST /suggest` *(Deprecated en `v2.2.0` — ejecutado en cliente Flutter)*
 
-```bash
-curl -X POST http://localhost:8000/generate \
-  -H "Content-Type: application/json" \
-  -H "X-Gemini-Api-Key: <TU_CLAVE_DE_GOOGLE_AI_STUDIO>" \
-  -d '{"query": "ajiaco", "pantryIngredients": ["pollo", "papa"], "lang": "es"}'
-```
+Mantenido únicamente por compatibilidad con APKs anteriores a `v2.2.0`. En `v2.2+`, las 5 variaciones por búsqueda y Pantry Rescue corren directamente en `GeminiClient.suggestRecipes` (BYOK, sin pasar por Render).
 
-### `POST /suggest`
+### `POST /adapt` *(Deprecated en `v2.2.0` — ejecutado en cliente Flutter)*
 
-Genera hasta 5 variaciones distintas de la búsqueda activa (`query`) en una sola llamada a Gemini, evitando títulos ya mostrados (`excludeTitles`):
-
-```bash
-curl -X POST http://localhost:8000/suggest \
-  -H "Content-Type: application/json" \
-  -H "X-Gemini-Api-Key: <TU_CLAVE_DE_GOOGLE_AI_STUDIO>" \
-  -d '{"query": "ceviche de chicharrón", "count": 5, "excludeTitles": [], "lang": "es"}'
-```
-
-### `POST /adapt`
-
-Evalúa si una receta puede adaptarse culinariamente a una dieta (`keto`, `sin_azucar`, `vegetariana`, `vegana`, `alta_proteina`) con caché indexado por SHA-256 de la receta completa normalizada.
+Mantenido únicamente por compatibilidad con APKs anteriores a `v2.2.0`. En `v2.2+`, la adaptación por dieta y la sustitución de ingredientes corren directamente en el cliente Flutter (BYOK, sin pasar por Render).
 
 ### Imágenes de Unsplash
 

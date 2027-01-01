@@ -699,7 +699,7 @@ void main() {
     },
   );
 
-  testWidgets('Settings About ChefLab displays v2.1.0', (WidgetTester tester) async {
+  testWidgets('Settings About ChefLab displays v2.2.0', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
     final prefs = await SharedPreferences.getInstance();
 
@@ -728,10 +728,10 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(
-      find.text('v2.1.0'),
+      find.text('v2.2.0'),
       250,
       scrollable: settingsScrollable,
     );
-    expect(find.text('v2.1.0'), findsOneWidget);
+    expect(find.text('v2.2.0'), findsOneWidget);
   });
 }

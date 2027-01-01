@@ -460,6 +460,28 @@ class RateLimiterCorsAndSchemaTests(unittest.TestCase):
         kwargs = cors_middlewares[0].kwargs
         self.assertFalse(kwargs.get("allow_credentials", False))
 
+    def test_legacy_ai_endpoints_marked_deprecated_while_extract_stays_active(self) -> None:
+        from fastapi.routing import APIRoute
+        from main import app
+
+        routes_by_path = {
+            route.path: route
+            for route in app.routes
+            if isinstance(route, APIRoute)
+        }
+        for deprecated_path in ("/translate", "/generate", "/suggest", "/adapt"):
+            self.assertIn(deprecated_path, routes_by_path)
+            self.assertTrue(
+                routes_by_path[deprecated_path].deprecated,
+                msg=f"{deprecated_path} should be marked deprecated=True",
+            )
+        for active_path in ("/health", "/extract"):
+            self.assertIn(active_path, routes_by_path)
+            self.assertFalse(
+                bool(routes_by_path[active_path].deprecated),
+                msg=f"{active_path} must remain active (not deprecated)",
+            )
+
     def test_schema_enforces_reasonable_upper_bounds(self) -> None:
         base = _sample_recipe().model_dump()
 

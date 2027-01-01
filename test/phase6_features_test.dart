@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/gemini_client.dart';
 import 'package:cheflab/core/services/local_storage_service.dart';
 import 'package:cheflab/core/services/secure_storage_service.dart';
 import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
 import 'package:cheflab/features/explore/explore_providers.dart';
 import 'package:cheflab/features/importer/data/recipe_import_service.dart';
-import 'package:cheflab/features/importer/importer_providers.dart';
 import 'package:cheflab/features/recipe_detail/cooking_mode_screen.dart';
 import 'package:cheflab/features/recipe_detail/recipe_detail_screen.dart';
 import 'package:cheflab/features/shopping_list/shopping_list_screen.dart';
@@ -60,16 +60,17 @@ class _FixedSearchRepo implements RecipeSearchRepository {
   }) async => recipes;
 }
 
-class _FakeTranslateImportService extends RecipeImportService {
-  _FakeTranslateImportService(this.translatedRecipe);
+class _FakeTranslateGeminiClient extends GeminiClient {
+  _FakeTranslateGeminiClient(this.translatedRecipe);
 
   final Recipe translatedRecipe;
   int translateCalls = 0;
 
   @override
   Future<Recipe> translateRecipe({
-    required String baseUrl,
+    required String? apiKey,
     required Recipe recipe,
+    String targetLang = 'es',
   }) async {
     translateCalls += 1;
     return translatedRecipe;
@@ -191,7 +192,7 @@ void main() {
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
-      final fakeService = _FakeTranslateImportService(_spanishTranslatedRecipe);
+      final fakeService = _FakeTranslateGeminiClient(_spanishTranslatedRecipe);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -203,7 +204,7 @@ void main() {
             recipeSearchRepositoryProvider.overrideWithValue(
               const _FixedSearchRepo([_englishApiRecipe]),
             ),
-            recipeImportServiceProvider.overrideWithValue(fakeService),
+            geminiClientProvider.overrideWithValue(fakeService),
           ],
           child: const ChefIaApp(),
         ),

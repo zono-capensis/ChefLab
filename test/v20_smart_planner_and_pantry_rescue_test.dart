@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/gemini_client.dart';
 import 'package:cheflab/core/services/local_storage_service.dart';
 import 'package:cheflab/core/services/secure_storage_service.dart';
 import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
 import 'package:cheflab/features/explore/explore_providers.dart';
 import 'package:cheflab/features/importer/data/recipe_import_service.dart';
-import 'package:cheflab/features/importer/importer_providers.dart';
 import 'package:cheflab/features/meal_planner/data/smart_meal_planner_service.dart';
 import 'package:cheflab/features/meal_planner/meal_planner_screen.dart';
 import 'package:cheflab/features/pantry/pantry_rescue_service.dart';
@@ -60,13 +60,13 @@ class _FixedSearchRepo implements RecipeSearchRepository {
   }) async => recipes;
 }
 
-class _FakePantrySuggestService extends RecipeImportService {
+class _FakePantrySuggestClient extends GeminiClient {
   List<String> lastPantryIngredients = const [];
   int callCount = 0;
 
   @override
   Future<List<Recipe>> suggestRecipes({
-    required String baseUrl,
+    required String? apiKey,
     String? query,
     String? category,
     Set<String> dietTags = const {},
@@ -448,7 +448,7 @@ void main() {
         ],
       });
       final prefs = await SharedPreferences.getInstance();
-      final fakeSuggest = _FakePantrySuggestService();
+      final fakeSuggest = _FakePantrySuggestClient();
 
       await tester.pumpWidget(
         ProviderScope(
@@ -460,7 +460,7 @@ void main() {
             recipeSearchRepositoryProvider.overrideWithValue(
               const _FixedSearchRepo([]),
             ),
-            recipeImportServiceProvider.overrideWithValue(fakeSuggest),
+            geminiClientProvider.overrideWithValue(fakeSuggest),
           ],
           child: const ChefIaApp(),
         ),

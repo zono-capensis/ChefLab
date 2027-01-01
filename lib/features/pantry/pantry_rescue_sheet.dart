@@ -7,9 +7,9 @@ import '../../core/models/models.dart';
 import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
+import '../../core/services/gemini_client.dart';
 import '../../core/widgets/gemini_key_onboarding_dialog.dart';
 import '../importer/data/recipe_import_service.dart';
-import '../importer/importer_providers.dart';
 import 'pantry_provider.dart';
 import 'pantry_rescue_service.dart';
 
@@ -57,6 +57,9 @@ class _PantryRescueSheetState extends ConsumerState<_PantryRescueSheet> {
     );
     if (!mounted || !keyReady) return;
 
+    final apiKey = await ref.read(geminiApiKeyProvider.notifier).ensureLoaded();
+    if (!mounted) return;
+
     setState(() {
       _isLoadingAi = true;
       _aiError = null;
@@ -65,11 +68,11 @@ class _PantryRescueSheetState extends ConsumerState<_PantryRescueSheet> {
 
     final settings = ref.read(settingsProvider);
     final lang = settings.effectiveLanguageCode;
-    final service = ref.read(recipeImportServiceProvider);
+    final geminiClient = ref.read(geminiClientProvider);
 
     try {
-      final fetched = await service.suggestRecipes(
-        baseUrl: settings.importApiBaseUrl,
+      final fetched = await geminiClient.suggestRecipes(
+        apiKey: apiKey,
         query: buildPantryRescueQuery(pantryItems, lang: lang),
         pantryIngredients: pantryItems,
         excludeTitles: List<String>.unmodifiable(_excludedTitles),

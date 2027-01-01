@@ -106,8 +106,8 @@ def _require_gemini_api_key(x_gemini_api_key: str | None) -> str:
 
 app = FastAPI(
     title="ChefLab API",
-    description="Microservicio de ChefLab para extraer, generar, sugerir, adaptar y traducir recetas estructuradas desde YouTube, Instagram, TikTok, Facebook, sitios web/blogs y APIs externas.",
-    version="2.0.1",
+    description="Microservicio de ChefLab dedicado principalmente a la extracción de recetas desde URLs (YouTube, Instagram, TikTok, Facebook y blogs web con JSON-LD). A partir de v2.2.0, las operaciones de IA (generación, sugerencias, adaptación y traducción) se ejecutan directamente en el cliente Flutter con GeminiClient (BYOK).",
+    version="2.2.0",
 )
 
 app.add_middleware(
@@ -299,15 +299,16 @@ async def extract_recipe(
 @app.post(
     "/translate",
     response_model=RecipeSchema,
-    tags=["Recetas"],
-    summary="Traducir una receta existente al español manteniendo números, unidades y macros",
+    tags=["Recetas (Legacy)"],
+    summary="[Deprecated] Traducir receta — migrado al cliente Flutter (GeminiClient BYOK en v2.2+)",
+    deprecated=True,
     dependencies=[Depends(_limit_ai)],
 )
 async def translate_recipe(
     recipe: RecipeSchema,
     x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
 ) -> RecipeSchema:
-    """Recibe una receta completa en JSON y la devuelve traducida naturalmente al español."""
+    """Endpoint heredado para compatibilidad con APKs < v2.2.0; en v2.2+ se ejecuta en el cliente con GeminiClient."""
     user_api_key = _require_gemini_api_key(x_gemini_api_key)
 
     try:
@@ -336,15 +337,16 @@ async def translate_recipe(
 @app.post(
     "/generate",
     response_model=RecipeSchema,
-    tags=["Recetas"],
-    summary="Generar una receta estructurada en español con Gemini a partir de una búsqueda",
+    tags=["Recetas (Legacy)"],
+    summary="[Deprecated] Generar receta — migrado al cliente Flutter (GeminiClient BYOK en v2.2+)",
+    deprecated=True,
     dependencies=[Depends(_limit_ai)],
 )
 async def generate_recipe(
     payload: GenerateRequest,
     x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
 ) -> RecipeSchema:
-    """Devuelve la receta desde caché persistente si existe; si no, la genera con Gemini y la guarda."""
+    """Endpoint heredado para compatibilidad con APKs < v2.2.0; en v2.2+ se ejecuta en el cliente con GeminiClient."""
     user_api_key = _require_gemini_api_key(x_gemini_api_key)
 
     cached = generated_recipe_cache.get(
@@ -396,15 +398,16 @@ async def generate_recipe(
 @app.post(
     "/suggest",
     response_model=SuggestResponse,
-    tags=["Recetas"],
-    summary="Sugerir hasta 5 recetas distintas con IA en una sola llamada (BYOK)",
+    tags=["Recetas (Legacy)"],
+    summary="[Deprecated] Sugerir 5 recetas — migrado al cliente Flutter (GeminiClient BYOK en v2.2+)",
+    deprecated=True,
     dependencies=[Depends(_limit_ai)],
 )
 async def suggest_recipes(
     payload: SuggestRequest,
     x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
 ) -> SuggestResponse:
-    """Devuelve 5 recetas distintas según filtros activos, evitando títulos ya mostrados en sesión."""
+    """Endpoint heredado para compatibilidad con APKs < v2.2.0; en v2.2+ se ejecuta en el cliente con GeminiClient."""
     user_api_key = _require_gemini_api_key(x_gemini_api_key)
 
     try:
@@ -441,15 +444,16 @@ async def suggest_recipes(
 @app.post(
     "/adapt",
     response_model=AdaptResponse,
-    tags=["Recetas"],
-    summary="Evaluar y adaptar una receta a una dieta específica con Gemini",
+    tags=["Recetas (Legacy)"],
+    summary="[Deprecated] Adaptar receta por dieta — migrado al cliente Flutter (GeminiClient BYOK en v2.2+)",
+    deprecated=True,
     dependencies=[Depends(_limit_ai)],
 )
 async def adapt_recipe(
     payload: AdaptRequest,
     x_gemini_api_key: str | None = Header(default=None, alias="X-Gemini-Api-Key"),
 ) -> AdaptResponse:
-    """Evalúa si la receta es adaptable a la dieta solicitada, usando caché persistente."""
+    """Endpoint heredado para compatibilidad con APKs < v2.2.0; en v2.2+ se ejecuta en el cliente con GeminiClient."""
     user_api_key = _require_gemini_api_key(x_gemini_api_key)
 
     cached = adapted_recipe_cache.get(

@@ -1,12 +1,12 @@
 import 'dart:convert';
 
 import 'package:cheflab/core/models/models.dart';
+import 'package:cheflab/core/services/gemini_client.dart';
 import 'package:cheflab/core/services/local_storage_service.dart';
 import 'package:cheflab/core/services/secure_storage_service.dart';
 import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
 import 'package:cheflab/features/explore/explore_providers.dart';
 import 'package:cheflab/features/importer/data/recipe_import_service.dart';
-import 'package:cheflab/features/importer/importer_providers.dart';
 import 'package:cheflab/features/recipe_detail/recipe_detail_screen.dart';
 import 'package:cheflab/main.dart';
 import 'package:dio/dio.dart';
@@ -49,15 +49,15 @@ class _EmptySearchRepo implements RecipeSearchRepository {
   }) async => const [];
 }
 
-class _FakeAdaptService extends RecipeImportService {
-  _FakeAdaptService(this.result);
+class _FakeAdaptGeminiClient extends GeminiClient {
+  _FakeAdaptGeminiClient(this.result);
 
   RecipeAdaptationResult result;
   DietTag? lastTargetDiet;
 
   @override
   Future<RecipeAdaptationResult> adaptRecipe({
-    required String baseUrl,
+    required String? apiKey,
     required Recipe recipe,
     required DietTag targetDiet,
     String lang = 'es',
@@ -247,7 +247,7 @@ void main() {
     (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
-      final fakeAdapt = _FakeAdaptService(
+      final fakeAdapt = _FakeAdaptGeminiClient(
         const RecipeAdaptationResult(
           feasible: true,
           message: 'Adaptación lista.',
@@ -264,7 +264,7 @@ void main() {
               InMemorySecureKeyStorage(initialKey: 'test_gemini_key'),
             ),
             recipeSearchRepositoryProvider.overrideWithValue(_EmptySearchRepo()),
-            recipeImportServiceProvider.overrideWithValue(fakeAdapt),
+            geminiClientProvider.overrideWithValue(fakeAdapt),
           ],
           child: const ChefIaApp(),
         ),

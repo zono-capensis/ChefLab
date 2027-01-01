@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.x-02569B?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
   <img src="https://img.shields.io/badge/AI-BYOK%20Gemini-4285F4?style=flat-square&logo=googlegemini&logoColor=white" alt="BYOK Gemini" />
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Platform: Android" />
-  <img src="https://img.shields.io/badge/Release-v2.1.0-C85A28?style=flat-square" alt="Release v2.1.0" />
+  <img src="https://img.shields.io/badge/Release-v2.2.0-C85A28?style=flat-square" alt="Release v2.2.0" />
   <img src="https://img.shields.io/github/actions/workflow/status/zono-capensis/ChefLab/ci.yml?branch=main&style=flat-square&label=CI" alt="GitHub Actions CI" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License: MIT" />
 </p>
@@ -27,7 +27,7 @@
 
 ## Overview
 
-**ChefLab** (`v2.1.0`) is an open-source mobile recipe management, smart meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with optional AI capabilities powered by **Google Gemini** (both direct client-side BYOK features and a lightweight **FastAPI** backend) and **Unsplash**.
+**ChefLab** (`v2.2.0`) is an open-source mobile recipe management, smart meal planning, and culinary assistant built with **Flutter**, focused on Colombian, Latin American, and everyday home cooking. It combines a fast offline-first local library with **100% client-side BYOK Google Gemini AI** (`GeminiClient`) and a lightweight **FastAPI** backend dedicated solely to URL recipe extraction (`yt-dlp` videos & web/blog JSON-LD).
 
 Designed around two core principles:
 
@@ -38,8 +38,12 @@ ChefLab is part of the **Lab** Android personal health suite alongside **FormLab
 
 ---
 
-## Key Features (`v2.1.0`)
+## Key Features (`v2.2.0`)
 
+- **100% Client-Side BYOK AI via `GeminiClient` (`v2.2.0`)**
+  - All AI recipe workflows—**5-variation search suggestions** (`suggestRecipes` / `generateRecipes`), **single-dish generation** (`generateRecipe`), **Pantry Rescue AI**, **diet adaptation** (`adaptRecipe`), **ingredient swap adaptation**, **ES ↔ EN recipe translation** (`translateRecipe`), **Photo/Screenshot OCR**, **Cook Mode Assistant**, and **AI Weekly Meal Planner**—now call Google's Gemini REST API **directly from the Flutter client** via the unified `GeminiClient` (`gemini-3.5-flash-lite`, configurable via `--dart-define=GEMINI_MODEL=...`).
+  - Eliminates Render cold-start latency and server load for every AI action; all responses pass through `RecipeValidator.sanitize`, with automatic exponential-backoff retries on transient `429`/`5xx`/timeouts and guided onboarding to **Settings → Gemini API Key** when no key is configured.
+  - The Render FastAPI backend is now **only needed for URL recipe imports (`POST /extract`)**; legacy AI routes (`/generate`, `/suggest`, `/adapt`, `/translate`) remain marked `deprecated=True` for backward compatibility with older APKs (`< v2.2.0`).
 - **Ingredient Swap Adaptation & Save as New Version (`v2.1.0`)**
   - Inside **Recipe Detail → Adapt recipe**, switch to the new **"Swap ingredients" / "Sustituir ingredientes"** tab alongside existing diet adaptations.
   - Pick one or more ingredients from the current recipe (e.g. *beef*, *mushrooms*) and enter desired replacements (e.g. *pork*, *chicken*, *eggplant*).
@@ -173,17 +177,35 @@ See [`backend/README.md`](backend/README.md) for backend details. Every push to 
 
 #### Backend Endpoints
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| `GET` | `/health` | Service health check (`{"status": "ok"}`). |
-| `POST` | `/extract` | Extracts a recipe from YouTube/Instagram/TikTok/Facebook (`yt-dlp`) or any public web/blog URL (zero-quota JSON-LD `@type: "Recipe"` first, BYOK Gemini fallback). |
-| `POST` | `/generate` | Generates a complete recipe (`lang`: `"es"` / `"en"`) with Unsplash photo and cache. |
-| `POST` | `/suggest` | Generates 5 distinct variations strictly matching `query` (and active filters) in a single BYOK Gemini call, excluding session `excludeTitles`. |
-| `POST` | `/adapt` | Checks culinary feasibility and adapts a recipe to a target diet. |
-| `POST` | `/translate` | Translates English recipes into Spanish while preserving macros and units. |
-| `POST` | `/validate-key` | Validates a user-supplied `X-Gemini-Api-Key` header without storing it. |
+> **Note (`v2.2.0`):** Render is now **only required for URL recipe imports (`POST /extract`)**. All pure AI recipe operations run directly from the Flutter client via `GeminiClient` (100% BYOK).
 
-*(Note: Photo/Screenshot OCR calls Google's Gemini Vision REST API directly from the Flutter client and does not use Render.)*
+| Method | Endpoint | Status | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Active | Service health check (`{"status": "ok"}`). |
+| `POST` | `/extract` | Active | Extracts a recipe from YouTube/Instagram/TikTok/Facebook (`yt-dlp`) or any public web/blog URL (zero-quota JSON-LD `@type: "Recipe"` first, BYOK Gemini fallback). |
+| `POST` | `/validate-key` | Active | Validates a user-supplied `X-Gemini-Api-Key` header without storing it. |
+| `POST` | `/generate` | Deprecated | Legacy fallback for APKs `< v2.2.0`; runs client-side in `GeminiClient.generateRecipe`. |
+| `POST` | `/suggest` | Deprecated | Legacy fallback for APKs `< v2.2.0`; runs client-side in `GeminiClient.suggestRecipes`. |
+| `POST` | `/adapt` | Deprecated | Legacy fallback for APKs `< v2.2.0`; runs client-side in `GeminiClient.adaptRecipe`. |
+| `POST` | `/translate` | Deprecated | Legacy fallback for APKs `< v2.2.0`; runs client-side in `GeminiClient.translateRecipe`. |
+
+---
+
+## Test Suite
+
+Automated tests run on every push and pull request via [GitHub Actions CI](.github/workflows/ci.yml):
+
+| Suite | Test Files | Tests Passing | Command | Coverage Highlights |
+| --- | :---: | :---: | --- | --- |
+| **Flutter (Unit & Widget)** | 24 | 128 | `flutter test` | `GeminiClient` BYOK workflows & retries, Ingredient Swap + Save as New Version, Aisle-Grouped Shopping List (ES/EN), Cook Mode & multi-timers, portion scaling & unit conversion, JSON backup/restore round-trip, `RecipeValidator`, Pantry Rescue, AI Weekly Planner, FormLab/MacroLab deep links, ES/EN localization. |
+| **Backend (FastAPI / Python)** | 2 | 24 | `pytest backend/tests` | DNS/IP SSRF blocking (`127.0.0.1.nip.io`, `127.1`, private/reserved/multicast), `httpx` manual redirect validation, anti-spoofing rate-limit IP extraction, CORS hardening, TTL + LRU cache eviction, Pydantic bounds, JSON-LD parsing, deprecated route verification. |
+| **Total** | **26** | **152** | `flutter analyze` · `flutter test` · `pytest` | Zero analyzer warnings (`flutter analyze`) and 100% passing suite. |
+
+---
+
+## Screenshots
+
+Release screenshots will be published in [`docs/screenshots/`](docs/screenshots/) (Explore & Pantry Rescue, Ingredient Swap Preview, Cook Mode Multi-Timers, and Aisle-Grouped Shopping List) once captured from a production build.
 
 ---
 

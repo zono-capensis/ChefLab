@@ -3,12 +3,12 @@ import 'dart:typed_data';
 
 import 'package:cheflab/core/models/models.dart';
 import 'package:cheflab/core/providers/recipes_provider.dart';
+import 'package:cheflab/core/services/gemini_client.dart';
 import 'package:cheflab/core/services/local_storage_service.dart';
 import 'package:cheflab/core/services/secure_storage_service.dart';
 import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
 import 'package:cheflab/features/explore/explore_providers.dart';
 import 'package:cheflab/features/importer/data/recipe_import_service.dart';
-import 'package:cheflab/features/importer/importer_providers.dart';
 import 'package:cheflab/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,8 +92,8 @@ Recipe _makeRecipe(String id, String title) {
   );
 }
 
-class _BatchSuggestImportService extends RecipeImportService {
-  _BatchSuggestImportService();
+class _BatchSuggestGeminiClient extends GeminiClient {
+  _BatchSuggestGeminiClient();
 
   int callCount = 0;
   final List<String?> recordedQueries = [];
@@ -102,7 +102,7 @@ class _BatchSuggestImportService extends RecipeImportService {
 
   @override
   Future<List<Recipe>> suggestRecipes({
-    required String baseUrl,
+    required String? apiKey,
     String? query,
     String? category,
     Set<String> dietTags = const {},
@@ -237,14 +237,14 @@ void main() {
       () async {
         SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
         final prefs = await SharedPreferences.getInstance();
-        final fakeService = _BatchSuggestImportService();
+        final fakeService = _BatchSuggestGeminiClient();
         final container = ProviderContainer(
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             secureKeyStorageProvider.overrideWithValue(
               InMemorySecureKeyStorage(initialKey: 'AIzaTestSessionKey'),
             ),
-            recipeImportServiceProvider.overrideWithValue(fakeService),
+            geminiClientProvider.overrideWithValue(fakeService),
           ],
         );
         addTearDown(container.dispose);
@@ -313,7 +313,7 @@ void main() {
         SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
         final prefs = await SharedPreferences.getInstance();
         final searchRepo = _CountingSearchRepo();
-        final fakeService = _BatchSuggestImportService();
+        final fakeService = _BatchSuggestGeminiClient();
 
         await tester.pumpWidget(
           ProviderScope(
@@ -323,7 +323,7 @@ void main() {
                 InMemorySecureKeyStorage(),
               ),
               recipeSearchRepositoryProvider.overrideWithValue(searchRepo),
-              recipeImportServiceProvider.overrideWithValue(fakeService),
+              geminiClientProvider.overrideWithValue(fakeService),
             ],
             child: const ChefIaApp(),
           ),
@@ -383,7 +383,7 @@ void main() {
         SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
         final prefs = await SharedPreferences.getInstance();
         final searchRepo = _CountingSearchRepo();
-        final fakeService = _BatchSuggestImportService();
+        final fakeService = _BatchSuggestGeminiClient();
 
         await tester.pumpWidget(
           ProviderScope(
@@ -393,7 +393,7 @@ void main() {
                 InMemorySecureKeyStorage(initialKey: 'AIzaValidKeyForExplore'),
               ),
               recipeSearchRepositoryProvider.overrideWithValue(searchRepo),
-              recipeImportServiceProvider.overrideWithValue(fakeService),
+              geminiClientProvider.overrideWithValue(fakeService),
             ],
             child: const ChefIaApp(),
           ),

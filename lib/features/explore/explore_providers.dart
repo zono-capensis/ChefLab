@@ -3,15 +3,14 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/constants/api_config.dart';
 import '../../core/models/models.dart';
 import '../../core/providers/gemini_key_provider.dart';
 import '../../core/providers/recipes_provider.dart';
 import '../../core/providers/settings_provider.dart';
 import '../../core/services/deep_link_handler.dart';
+import '../../core/services/gemini_client.dart';
 import '../../core/utils/text_normalizer.dart';
 import '../importer/data/recipe_import_service.dart';
-import '../importer/importer_providers.dart';
 import '../pantry/pantry_provider.dart';
 import 'data/latam_recipe_catalog.dart';
 import 'data/recipe_api_mapper.dart';
@@ -314,8 +313,8 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
     }
   }
 
-  /// Generates a complete Spanish recipe via ChefLab backend (`POST /generate`)
-  /// when external recipe APIs return no matches for a dish or ingredient.
+  /// Generates a complete structured recipe directly via [GeminiClient] (100% BYOK)
+  /// when local/external recipe catalogs return no matches for a dish or ingredient.
   Future<Recipe?> generateRecipeForQuery(String rawQuery) async {
     final trimmed = rawQuery.trim();
     if (trimmed.length < 2 || state.isGeneratingAi || _disposed) return null;
@@ -342,20 +341,14 @@ class ExploreRemoteNotifier extends Notifier<ExploreRemoteState> {
       clearGenerateError: true,
     );
 
-    _generateColdStartTimer = Timer(ApiConfig.coldStartNoticeDelay, () {
-      if (_disposed || !state.isGeneratingAi) return;
-      state = state.copyWith(isGeneratingSlow: true);
-    });
-
     final settings = ref.read(settingsProvider);
-    final baseUrl = settings.importApiBaseUrl;
     final lang = settings.effectiveLanguageCode;
     final pantryItems = ref.read(pantryProvider);
-    final importService = ref.read(recipeImportServiceProvider);
+    final geminiClient = ref.read(geminiClientProvider);
 
     try {
-      final generated = await importService.generateRecipe(
-        baseUrl: baseUrl,
+      final generated = await geminiClient.generateRecipe(
+        apiKey: userApiKey,
         query: trimmed,
         pantryIngredients: pantryItems,
         lang: lang,
@@ -561,7 +554,7 @@ class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
     final filter = ref.read(exploreFilterProvider);
     final pantryItems = ref.read(pantryProvider);
     final settings = ref.read(settingsProvider);
-    final importService = ref.read(recipeImportServiceProvider);
+    final geminiClient = ref.read(geminiClientProvider);
     final excludedForRequest = List<String>.unmodifiable(currentExcludes);
 
     state = state.copyWith(
@@ -573,16 +566,9 @@ class AiSuggestionsNotifier extends Notifier<AiSuggestionsState> {
       clearError: true,
     );
 
-    _coldStartTimer = Timer(ApiConfig.coldStartNoticeDelay, () {
-      if (_disposed || requestId != _activeRequestId || !state.isLoading) {
-        return;
-      }
-      state = state.copyWith(isSlowWait: true);
-    });
-
     try {
-      final fetched = await importService.suggestRecipes(
-        baseUrl: settings.importApiBaseUrl,
+      final fetched = await geminiClient.suggestRecipes(
+        apiKey: apiKey,
         query: trimmed,
         category: filter.selectedCategory == 'Todas'
             ? null

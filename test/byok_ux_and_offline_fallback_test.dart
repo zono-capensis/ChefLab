@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:cheflab/core/constants/api_config.dart';
 import 'package:cheflab/core/models/models.dart';
 import 'package:cheflab/core/services/deep_link_handler.dart';
+import 'package:cheflab/core/services/gemini_client.dart';
 import 'package:cheflab/core/services/local_storage_service.dart';
 import 'package:cheflab/core/services/secure_storage_service.dart';
 import 'package:cheflab/features/explore/data/recipe_search_repository.dart';
@@ -82,14 +83,11 @@ class _EmptySearchRepo implements RecipeSearchRepository {
 class _TrackingImportService extends RecipeImportService {
   _TrackingImportService({
     this.extractCompleter,
-    this.generatedRecipe,
   });
 
   final Completer<Recipe>? extractCompleter;
-  final Recipe? generatedRecipe;
 
   int extractCalls = 0;
-  int generateCalls = 0;
 
   @override
   Future<Recipe> extractRecipe({
@@ -100,10 +98,17 @@ class _TrackingImportService extends RecipeImportService {
     if (extractCompleter != null) return extractCompleter!.future;
     return _generatedDemoRecipe;
   }
+}
+
+class _TrackingGeminiClient extends GeminiClient {
+  _TrackingGeminiClient({this.generatedRecipe});
+
+  final Recipe? generatedRecipe;
+  int generateCalls = 0;
 
   @override
   Future<Recipe> generateRecipe({
-    required String baseUrl,
+    required String? apiKey,
     required String query,
     List<String> pantryIngredients = const [],
     String lang = 'es',
@@ -114,7 +119,7 @@ class _TrackingImportService extends RecipeImportService {
 
   @override
   Future<List<Recipe>> suggestRecipes({
-    required String baseUrl,
+    required String? apiKey,
     String? query,
     String? category,
     Set<String> dietTags = const {},
@@ -330,7 +335,7 @@ void main() {
       SharedPreferences.setMockInitialValues({'chefia_locale_code_v1': 'es'});
       final prefs = await SharedPreferences.getInstance();
       final secureStorage = InMemorySecureKeyStorage();
-      final trackingService = _TrackingImportService(
+      final trackingClient = _TrackingGeminiClient(
         generatedRecipe: _generatedDemoRecipe,
       );
 
@@ -340,7 +345,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
             secureKeyStorageProvider.overrideWithValue(secureStorage),
             recipeSearchRepositoryProvider.overrideWithValue(_EmptySearchRepo()),
-            recipeImportServiceProvider.overrideWithValue(trackingService),
+            geminiClientProvider.overrideWithValue(trackingClient),
           ],
           child: const ChefIaApp(),
         ),
@@ -364,8 +369,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      // Must NOT have called backend yet; must show friendly onboarding dialog.
-      expect(trackingService.generateCalls, 0);
+      // Must NOT have called Gemini yet; must show friendly onboarding dialog.
+      expect(trackingClient.generateCalls, 0);
       expect(find.byKey(const Key('byok_onboarding_dialog')), findsOneWidget);
       expect(find.text('Privacidad total'), findsOneWidget);
       expect(find.text('Costo cero'), findsOneWidget);
@@ -378,7 +383,7 @@ void main() {
         find.text('Pega tu clave de Gemini antes de guardar.'),
         findsOneWidget,
       );
-      expect(trackingService.generateCalls, 0);
+      expect(trackingClient.generateCalls, 0);
 
       // Paste/enter key and save -> persists locally and immediately generates 5 variations.
       await tester.enterText(
@@ -391,7 +396,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       expect(await secureStorage.readGeminiApiKey(), 'AIzaSyOnboardedKey123');
-      expect(trackingService.generateCalls, 1);
+      expect(trackingClient.generateCalls, 1);
       expect(
         find.byKey(const Key('explore_ai_suggestions_list')),
         findsOneWidget,
